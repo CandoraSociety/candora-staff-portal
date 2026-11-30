@@ -1,5 +1,7 @@
 import { PDFDocument, StandardFonts, rgb } from 'npm:pdf-lib@1.17.1';
 import { secrets } from 'base44:runtime';
+import { sendSystemEmail } from './systemMail.ts';
+import { donationThankYouHtml, annualReceiptHtml } from './systemEmailHtml.ts';
 
 // A tax receipt is issued automatically for a gift of this amount or more.
 // Smaller gifts still get the thank-you email and text, with a line saying
@@ -361,48 +363,51 @@ export async function sendDonationThankYou(base44, { donation, donorPhone, appUr
 
   let emailed = false;
   if (email) {
-    try {
-      const result = await base44.asServiceRole.integrations.Core.SendEmail({
-        to: email,
-        template_name: 'DonationThankYou',
-        variables: {
-          first_name: firstNameOf(donation.donor_name),
-          amount: formatMoney(amount),
-          gift_label: giftLabel,
-          campaign_name: donation.campaign_name || 'the general fund',
-          gift_date: longDate(giftDate),
-          frequency_line: monthly
-            ? 'Your monthly gift has been received and will repeat each month until you cancel.'
-            : `Your gift has been received and put to work right away.${giftLine ? ` ${giftLine}` : ''}`,
-          receipt_heading: monthly ? 'Your tax receipt comes once a year' : 'Your tax receipt',
-          receipt_number: receiptBase64 ? receiptNumber : '',
-          receipt_line: monthly
-            ? 'You do not need to do anything. Monthly gifts are not receipted one at a time: one official tax receipt covering every monthly gift you make this year will be emailed to you in early January, and that is the only receipt you will receive for them.'
-            : receiptBase64
-              ? `Your official tax receipt (no. ${receiptNumber}) is attached to this email. Keep it for your tax records.`
-              : `Receipts are issued for gifts of ${formatMoney(RECEIPT_MINIMUM)} or more. Smaller gifts are recorded on your donor file and a consolidated receipt can be issued at year end.`,
-          receipt_sent: receiptBase64 ? 'yes' : 'no',
-          charity_number: branding.charityNumber,
-          contact_email: branding.orgEmail,
-          contact_phone: branding.orgPhone,
-          contact_address: branding.address,
-          campaign_url: campaignUrl,
-          app_url: base,
-        },
-        attachments: receiptBase64
-          ? [{ filename: `Candora-Tax-Receipt-${receiptNumber}.pdf`, content: receiptBase64 }]
-          : undefined,
-        category: 'transactional',
-        from_name: 'Candora Society',
-      });
-      if (result && result.success === false) {
-        console.log('donorThankYou: email refused', result.reason, result.message);
-      } else {
-        emailed = true;
-      }
-    } catch (error) {
-      console.log('donorThankYou: email failed', error.message);
-    }
+    const variables = {
+      first_name: firstNameOf(donation.donor_name),
+      amount: formatMoney(amount),
+      gift_label: giftLabel,
+      campaign_name: donation.campaign_name || 'the general fund',
+      gift_date: longDate(giftDate),
+      frequency_line: monthly
+        ? 'Your monthly gift has been received and will repeat each month until you cancel.'
+        : `Your gift has been received and put to work right away.${giftLine ? ` ${giftLine}` : ''}`,
+      receipt_heading: monthly ? 'Your tax receipt comes once a year' : 'Your tax receipt',
+      receipt_number: receiptBase64 ? receiptNumber : '',
+      receipt_line: monthly
+        ? 'You do not need to do anything. Monthly gifts are not receipted one at a time: one official tax receipt covering every monthly gift you make this year will be emailed to you in early January, and that is the only receipt you will receive for them.'
+        : receiptBase64
+          ? `Your official tax receipt (no. ${receiptNumber}) is attached to this email. Keep it for your tax records.`
+          : `Receipts are issued for gifts of ${formatMoney(RECEIPT_MINIMUM)} or more. Smaller gifts are recorded on your donor file and a consolidated receipt can be issued at year end.`,
+      receipt_sent: receiptBase64 ? 'yes' : 'no',
+      charity_number: branding.charityNumber,
+      contact_email: branding.orgEmail,
+      contact_phone: branding.orgPhone,
+      contact_address: branding.address,
+      campaign_url: campaignUrl,
+      app_url: base,
+    };
+
+    // The shared no-reply mailbox carries donor mail; the app's own sender is
+    // only the fallback while no mailbox is connected.
+    const result = await sendSystemEmail(base44, {
+      to: email,
+      subject: 'Thank you for your gift to Candora Society',
+      html: donationThankYouHtml(variables),
+      templateName: 'DonationThankYou',
+      variables,
+      fromName: 'Candora Society',
+      replyTo: branding.orgEmail,
+      attachment: receiptBase64
+        ? {
+          filename: `Candora-Tax-Receipt-${receiptNumber}.pdf`,
+          content: receiptBase64,
+          content_type: 'application/pdf',
+        }
+        : null,
+    });
+    if (!result.ok) console.log('donorThankYou: email not sent', result.reason);
+    else emailed = true;
   }
 
   let texted = false;
@@ -672,37 +677,36 @@ export async function sendAnnualDonationReceipts(base44, { year, appUrl }) {
     }
 
     let emailed = false;
-    try {
-      const result = await base44.asServiceRole.integrations.Core.SendEmail({
+    {
+      const variables = {
+        first_name: firstNameOf(name),
+        year: String(targetYear),
+        gift_count: String(gifts.length),
+        total: formatMoney(total),
+        receipt_number: receiptNumber,
+        receipt_date: longDate(issueDate),
+        campaign_url: `${base}/donate`,
+        charity_number: branding.charityNumber,
+        contact_email: branding.orgEmail,
+        contact_phone: branding.orgPhone,
+        contact_address: branding.address,
+      };
+      const result = await sendSystemEmail(base44, {
         to: email,
-        template_name: 'DonationAnnualReceipt',
-        variables: {
-          first_name: firstNameOf(name),
-          year: String(targetYear),
-          gift_count: String(gifts.length),
-          total: formatMoney(total),
-          receipt_number: receiptNumber,
-          receipt_date: longDate(issueDate),
-          campaign_url: `${base}/donate`,
-          charity_number: branding.charityNumber,
-          contact_email: branding.orgEmail,
-          contact_phone: branding.orgPhone,
-          contact_address: branding.address,
-        },
-        attachments: [attachment],
-        category: 'transactional',
-        from_name: 'Candora Society',
+        subject: `Your ${targetYear} Candora Society tax receipt`,
+        html: annualReceiptHtml(variables),
+        templateName: 'DonationAnnualReceipt',
+        variables,
+        fromName: 'Candora Society',
+        replyTo: branding.orgEmail,
+        attachment: attachment ? { ...attachment, content_type: 'application/pdf' } : null,
       });
-      if (result && result.success === false) {
-        console.log('donorThankYou: annual receipt refused', result.reason, result.message);
-        receipts.push({ donor_name: name, total, status: 'failed', reason: result.message || result.reason });
+      if (!result.ok) {
+        console.log('donorThankYou: annual receipt not sent', result.reason);
+        receipts.push({ donor_name: name, total, status: 'failed', reason: result.reason });
         continue;
       }
       emailed = true;
-    } catch (error) {
-      console.log('donorThankYou: annual receipt email failed', error.message);
-      receipts.push({ donor_name: name, total, status: 'failed', reason: error.message });
-      continue;
     }
 
     // One receipt number covers every gift it lists.

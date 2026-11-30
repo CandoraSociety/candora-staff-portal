@@ -5,59 +5,13 @@
 // Until that shared mailbox is connected, the app's own email service carries
 // the message — and it also carries any message with an attachment, since only
 // the app service can take a file straight from storage.
-import { graphRequest } from './outlookMail.ts';
+import { sendSystemEmail } from './systemMail.ts';
 
-async function centralMailboxToken(base44) {
-  try {
-    const connection = await base44.asServiceRole.connectors.getConnection('outlook');
-    return connection?.accessToken || null;
-  } catch {
-    return null;
-  }
-}
-
-// Sends one family email. Returns { ok, via } — via is 'outlook' when it left
-// through a connected mailbox, 'app' when the app's email service carried it.
+// Sends one family email through the shared Candora mailbox, falling back to the
+// app's email service when no mailbox is connected. Returns { ok, via } — via is
+// 'outlook' when it left through a connected mailbox, 'app' otherwise.
 export async function sendFamilyEmail(base44, { to, subject, html, templateName, variables, fromName, attachment = null }) {
-  if (to && html && !attachment?.file_uri) {
-    const accessToken = await centralMailboxToken(base44);
-    if (accessToken) {
-      try {
-        await graphRequest(accessToken, '/me/sendMail', {
-          method: 'POST',
-          body: JSON.stringify({
-            message: {
-              subject,
-              body: { contentType: 'HTML', content: html },
-              toRecipients: [{ emailAddress: { address: to } }],
-            },
-            saveToSentItems: true,
-          }),
-        });
-        return { ok: true, via: 'outlook' };
-      } catch (error) {
-        console.log(`Outlook send failed for ${to}, falling back to app email:`, error.message);
-      }
-    }
-  }
-
-  try {
-    const sent = await base44.asServiceRole.integrations.Core.SendEmail({
-      to,
-      ...(templateName ? { template_name: templateName, variables } : { subject, html }),
-      category: 'transactional',
-      from_name: fromName,
-      ...(attachment?.file_uri
-        ? { attachments: [{ filename: attachment.name || 'attachment', file_url: attachment.file_uri }] }
-        : {}),
-    });
-    if (sent && sent.success === false) {
-      return { ok: false, reason: sent.message || `The email could not be sent (${sent.reason || 'refused'}).` };
-    }
-    return { ok: true, via: 'app' };
-  } catch (error) {
-    return { ok: false, reason: error.message };
-  }
+  return sendSystemEmail(base44, { to, subject, html, templateName, variables, fromName, attachment });
 }
 
 const escapeHtml = (value) => String(value ?? '')

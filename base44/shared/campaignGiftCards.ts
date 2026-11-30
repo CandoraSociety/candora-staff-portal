@@ -6,6 +6,8 @@
 
 import { sendGiftShopText, waitForTextStatus } from './giftShopSms.ts';
 import { getGiftCardContent, themeGiftWording } from './campaignGiftCardContent.ts';
+import { sendSystemEmail } from './systemMail.ts';
+import { giftCardHtml, giftCardDonorCopyHtml } from './systemEmailHtml.ts';
 
 export function newGiftToken() {
   const bytes = crypto.getRandomValues(new Uint8Array(18));
@@ -128,21 +130,17 @@ export async function deliverGiftCard(base44, card) {
   let emailed = false;
   let emailFailure = '';
   if (recipientEmail) {
-    try {
-      const result = await base44.asServiceRole.integrations.Core.SendEmail({
-        to: recipientEmail,
-        template_name: 'CampaignGiftCard',
-        category: 'transactional',
-        variables: { ...shared, recipient_name: card.recipient_name, donor_line: donorLine },
-      });
-      if (result?.success === false) {
-        emailFailure = result.reason || result.message || 'The card email could not be sent.';
-      } else {
-        emailed = true;
-      }
-    } catch (error) {
-      emailFailure = error?.message || 'The card email could not be sent.';
-    }
+    const variables = { ...shared, recipient_name: card.recipient_name, donor_line: donorLine };
+    const result = await sendSystemEmail(base44, {
+      to: recipientEmail,
+      subject: `${donorLine} sent you a gift from Candora Society`,
+      html: giftCardHtml(variables),
+      templateName: 'CampaignGiftCard',
+      variables,
+      fromName: 'Candora Society',
+    });
+    if (!result.ok) emailFailure = result.reason || 'The card email could not be sent.';
+    else emailed = true;
   }
 
   // 2. The supporter's own watermarked copy — the backup that still reaches the
@@ -150,24 +148,24 @@ export async function deliverGiftCard(base44, card) {
   let donorCopied = false;
   const donorEmail = clean(card.donor_email, 200);
   if (donorEmail) {
-    try {
-      const result = await base44.asServiceRole.integrations.Core.SendEmail({
-        to: donorEmail,
-        template_name: 'CampaignGiftCardDonorCopy',
-        category: 'transactional',
-        variables: {
-          ...shared,
-          recipient_name: card.recipient_name,
-          recipient_email: recipientEmail,
-          sent_line: recipientEmail
-            ? `The card was emailed to ${recipientName} at ${recipientEmail}.`
-            : `No email address was given for ${recipientName}.`,
-        },
-      });
-      if (!(result && result.success === false)) donorCopied = true;
-    } catch (error) {
-      console.log('campaignGiftCards: donor copy failed', error?.message || error);
-    }
+    const variables = {
+      ...shared,
+      recipient_name: card.recipient_name,
+      recipient_email: recipientEmail,
+      sent_line: recipientEmail
+        ? `The card was emailed to ${recipientName} at ${recipientEmail}.`
+        : `No email address was given for ${recipientName}.`,
+    };
+    const result = await sendSystemEmail(base44, {
+      to: donorEmail,
+      subject: `Your gift card to ${recipientName}`,
+      html: giftCardDonorCopyHtml(variables),
+      templateName: 'CampaignGiftCardDonorCopy',
+      variables,
+      fromName: 'Candora Society',
+    });
+    if (result.ok) donorCopied = true;
+    else console.log('campaignGiftCards: donor copy failed', result.reason);
   }
 
   // 3. The text, when a mobile number was given — whatever the email did.
