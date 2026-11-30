@@ -6,9 +6,9 @@
 // from the one shared Candora mailbox (the no-reply address), so a bounce lands
 // on that mailbox instead of on the app's ability to reach everyone else.
 //
-// The shared mailbox is the app's shared Outlook connection. Until it is
-// connected, the app's own email service carries the message, so nothing stops
-// going out in the meantime.
+// Order: Brevo (our own sending service, used as soon as BREVO_API_KEY is set),
+// then the shared mailbox, then the app's own email service — so nothing stops
+// going out while a sender is being set up.
 import { graphRequest } from './outlookMail.ts';
 
 // The shared connection's own mailbox. Null when no shared mailbox is connected.
@@ -18,6 +18,68 @@ export async function systemMailboxToken(base44) {
     return connection?.accessToken || null;
   } catch {
     return null;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Brevo — the organization's own sending service
+// ---------------------------------------------------------------------------
+// This is the sender of record: our own verified domain, our own reputation and
+// our own quota, so nothing another app does can pause our mail. It takes over
+// the moment BREVO_API_KEY is set; until then everything keeps working exactly
+// as before (shared mailbox, then the app's email service).
+const BREVO_ENDPOINT = 'https://api.brevo.com/v3/smtp/email';
+
+function brevoKey() {
+  try {
+    return Deno.env.get('BREVO_API_KEY') || null;
+  } catch {
+    return null;
+  }
+}
+
+function brevoSenderEmail() {
+  try {
+    return Deno.env.get('BREVO_SENDER_EMAIL') || 'noreply@candora360.ca';
+  } catch {
+    return 'noreply@candora360.ca';
+  }
+}
+
+// One message through Brevo. Attachments travel as base64, so a stored file
+// (file_uri) still has to go through the app service instead.
+async function sendViaBrevo({ to, subject, html, fromName, replyTo, attachment }: any) {
+  const key = brevoKey();
+  if (!key) return { ok: false, reason: 'no_brevo_key' };
+
+  const body: any = {
+    sender: { name: fromName || 'Candora Society', email: brevoSenderEmail() },
+    to: [{ email: to }],
+    subject: subject || '',
+    htmlContent: html,
+  };
+  if (replyTo) body.replyTo = { email: replyTo };
+  if (attachment?.content) {
+    body.attachment = [{ name: attachment.filename || 'attachment', content: attachment.content }];
+  }
+
+  try {
+    const res = await fetch(BREVO_ENDPOINT, {
+      method: 'POST',
+      headers: {
+        'api-key': key,
+        'content-type': 'application/json',
+        accept: 'application/json',
+      },
+      body: JSON.stringify(body),
+    });
+    if (!res.ok) {
+      const data = await res.json().catch(() => ({}));
+      return { ok: false, reason: data?.message || `Brevo refused the message (${res.status})` };
+    }
+    return { ok: true, via: 'brevo' };
+  } catch (error) {
+    return { ok: false, reason: error.message };
   }
 }
 
@@ -40,6 +102,12 @@ export async function sendSystemEmail(base44, {
   const storedFile = !!attachment?.file_uri;
 
   if (to && html && !storedFile) {
+    const brevo = await sendViaBrevo({ to, subject, html, fromName, replyTo, attachment });
+    if (brevo.ok) return brevo;
+    if (brevo.reason !== 'no_brevo_key') {
+      console.log(`Brevo send failed for ${to}, trying the shared mailbox:`, brevo.reason);
+    }
+
     const accessToken = await systemMailboxToken(base44);
     if (accessToken) {
       try {
