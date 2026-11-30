@@ -1,4 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
+import { sendSystemEmail } from '../../shared/systemMail.ts';
+import { volunteerDecisionHtml } from '../../shared/publicEmailHtml.ts';
 
 // A staff decision on a volunteer application. Nothing is ever approved by the
 // website, so this is the only place an application changes status — and the
@@ -54,19 +56,20 @@ export default async function (req) {
     });
 
     try {
-      await svc.integrations.Core.SendEmail({
+      const variables = {
+        first_name: String(application.full_name || '').split(/\s+/)[0] || 'there',
+        full_name: application.full_name || '',
+        role_title: application.role_title || '',
+        status_line: copy.line,
+        next_step: reason || copy.next,
+        cta_url: 'https://candora360.ca/get-involved',
+        cta_label: 'Get Involved',
+      };
+      await sendSystemEmail(base44, {
         to: application.email,
-        template_name: 'VolunteerApplicationDecision',
-        category: 'transactional',
-        variables: {
-          first_name: String(application.full_name || '').split(/\s+/)[0] || 'there',
-          full_name: application.full_name || '',
-          role_title: application.role_title || '',
-          status_line: copy.line,
-          next_step: reason || copy.next,
-          cta_url: 'https://candora360.ca/get-involved',
-          cta_label: 'Get Involved',
-        },
+        subject: 'An update on your volunteer application',
+        html: volunteerDecisionHtml(variables),
+        fromName: 'Candora Society',
       });
     } catch (error) {
       console.log('volunteer decision email failed', error?.message || error);

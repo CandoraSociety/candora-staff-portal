@@ -1,4 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.31';
+import { sendSystemEmail } from '../../shared/systemMail.ts';
+import { cohortApprovedHtml } from '../../shared/publicEmailHtml.ts';
 
 Deno.serve(async (req) => {
   try {
@@ -56,11 +58,22 @@ Deno.serve(async (req) => {
     });
 
     // Send email notification to the cohort contact
-    await base44.integrations.Core.SendEmail({
+    const emailVariables = {
+      contact_name: cohortRequest.contact_name || '',
+      organization_name: cohortRequest.organization_name || '',
+      organization_type: cohortRequest.organization_type || '',
+      volunteer_count: String(cohortRequest.number_of_volunteers || ''),
+      areas_of_interest: (cohortRequest.areas_of_interest || []).join(', '),
+      cta_url: 'https://candora360.ca/volunteer-portal',
+      cta_label: 'Open the volunteer portal',
+    };
+    const sent = await sendSystemEmail(base44, {
       to: cohortRequest.contact_email,
       subject: `Your Cohort Volunteer Request Has Been Approved!`,
-      body: `Dear ${cohortRequest.contact_name},\n\nGreat news! Your volunteer cohort request for ${cohortRequest.organization_name} has been approved.\n\nWe've created a dedicated portal for your group. You can now access volunteer resources, sign up for shifts, and track your group's hours.\n\nOrganization: ${cohortRequest.organization_name}\nOrganization Type: ${cohortRequest.organization_type}\nExpected Volunteers: ${cohortRequest.number_of_volunteers}\nAreas of Interest: ${cohortRequest.areas_of_interest.join(', ')}\n\nIf you have any questions, please don't hesitate to reach out.\n\nThank you for your commitment to making a difference!\n\nBest regards,\nThe Candora Society Volunteer Team`,
+      html: cohortApprovedHtml(emailVariables),
+      fromName: 'Candora Society Volunteer Team',
     });
+    if (!sent.ok) console.log('cohort approval email not sent', sent.reason);
 
     return Response.json({ 
       success: true, 

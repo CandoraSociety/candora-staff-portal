@@ -6,6 +6,8 @@
 import { slotLabel, GIFT_SHOP_PROGRAM_NAME } from './giftShopInvites.ts';
 import { greetText, sendGiftShopText } from './giftShopSms.ts';
 import { syncParticipantToCentralDb } from './centralDbSync.ts';
+import { sendSystemEmail } from './systemMail.ts';
+import { giftShopConfirmationHtml } from './publicEmailHtml.ts';
 
 // The date and venue come from the event setup wizard's record, so starting
 // next year's event updates them everywhere. These are the fallbacks used
@@ -299,23 +301,24 @@ export async function sendRegistrationConfirmation(base44, rows) {
 
   if (email) {
     try {
-      const sent = await base44.integrations.Core.SendEmail({
+      const variables = {
+        guardian_name: first.parent_guardian_name || 'there',
+        checkin_code: code,
+        registration_details: details,
+        time_label: slotLabel(first.time_slot),
+        event_date: event.event_date,
+        event_location: event.event_location,
+        contact_email: GIFT_SHOP_CONTACT_EMAIL,
+      };
+      const sent = await sendSystemEmail(base44, {
         to: email,
-        template_name: 'GiftShopRegistrationConfirmation',
-        variables: {
-          guardian_name: first.parent_guardian_name || 'there',
-          checkin_code: code,
-          registration_details: details,
-          time_label: slotLabel(first.time_slot),
-          event_date: event.event_date,
-          event_location: event.event_location,
-          contact_email: GIFT_SHOP_CONTACT_EMAIL,
-        },
-        category: 'transactional',
-        from_name: 'CANDORA - Kids Gift Shop',
+        subject: 'You are registered for the Kids Gift Shop',
+        html: giftShopConfirmationHtml(variables),
+        fromName: 'CANDORA - Kids Gift Shop',
+        replyTo: GIFT_SHOP_CONTACT_EMAIL,
       });
 
-      if (sent && sent.success === false) reason = sent.reason || 'refused';
+      if (!sent.ok) reason = sent.reason || 'refused';
       else emailed = true;
     } catch (error) {
       console.log('Gift shop confirmation email failed:', error.message);

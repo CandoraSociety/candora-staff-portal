@@ -11,11 +11,11 @@ const esc = (value) => String(value ?? '')
   .replace(/>/g, '&gt;')
   .replace(/"/g, '&quot;');
 
-const paragraph = (text, { muted = false, size = 16 } = {}) => (text
+export const paragraph = (text, { muted = false, size = 16 } = {}) => (text
   ? `<p style="margin:0 0 14px;font-size:${size}px;line-height:1.65;color:${muted ? '#626784' : '#080c21'};font-family:Arial,sans-serif;">${esc(text)}</p>`
   : '');
 
-const card = (label, value) => `
+export const card = (label, value) => `
   <td style="padding:0 6px 14px;vertical-align:top;width:50%;">
     <div style="border:1px solid #dadce7;border-radius:10px;padding:16px 18px;background:#ffffff;">
       <p style="margin:0 0 6px;font-size:11px;letter-spacing:2px;text-transform:uppercase;font-weight:700;color:#0a0f29;font-family:Arial,sans-serif;">${esc(label)}</p>
@@ -23,17 +23,17 @@ const card = (label, value) => `
     </div>
   </td>`;
 
-const cardRow = (...cards) => `
+export const cardRow = (...cards) => `
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>${cards.filter(Boolean).join('')}</tr></table>`;
 
-const note = (title, text) => (text
+export const note = (title, text) => (text
   ? `<div style="background:#fffbeb;border-radius:10px;padding:18px 20px;margin:0 0 14px;">
       ${title ? `<p style="margin:0 0 8px;font-size:11px;letter-spacing:2px;text-transform:uppercase;font-weight:700;color:#0a0f29;font-family:Arial,sans-serif;">${esc(title)}</p>` : ''}
       <p style="margin:0;font-size:15px;line-height:1.6;color:#080c21;font-family:Arial,sans-serif;">${esc(text)}</p>
     </div>`
   : '');
 
-const button = (label, url) => (url
+export const button = (label, url) => (url
   ? `<p style="margin:0 0 18px;"><a href="${esc(url)}" style="display:inline-block;background:#0a0f29;color:#fccf03;font-size:15px;font-weight:700;text-decoration:none;padding:14px 30px;border-radius:10px;font-family:Arial,sans-serif;">${esc(label)}</a></p>`
   : '');
 

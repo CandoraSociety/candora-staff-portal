@@ -3,6 +3,21 @@ import {
   programPlaceLine,
   programLink,
 } from './websitePrograms.ts';
+import { sendSystemEmail } from './systemMail.ts';
+import { programEmailHtml } from './publicEmailHtml.ts';
+
+// The subject each program email carries, matching its template's title.
+function programSubject(template, variables) {
+  const name = variables.program_name;
+  switch (template) {
+    case 'ProgramRegistrationConfirmed': return `Your seat is held for ${name}`;
+    case 'ProgramWaitlisted': return `You are on the waitlist for ${name}`;
+    case 'ProgramApproved': return `You are approved for ${name}`;
+    case 'ProgramDeclined': return `About your registration for ${name}`;
+    case 'ProgramWaitlistOffer': return `A seat has opened in ${name}`;
+    default: return `We have your registration for ${name}`;
+  }
+}
 
 // Sends one program email, filling in the lines every one of them needs so the
 // program, its time and its place always read the same as they do on the page.
@@ -27,14 +42,16 @@ export async function sendProgramEmail(base44, { template, to, program, session,
   };
 
   try {
-    const result = await base44.asServiceRole.integrations.Core.SendEmail({
+    // Leaves through the organization's own sender (Brevo) — the app's built-in
+    // sender is only the fallback, so a paused platform sender never stops these.
+    const result = await sendSystemEmail(base44, {
       to: address,
-      template_name: template,
-      category: 'transactional',
-      variables,
+      subject: programSubject(template, variables),
+      html: programEmailHtml(template, variables),
+      fromName: 'Candora Society',
     });
-    if (result && result.success === false) {
-      console.log('program email not sent', template, result.reason || result.message);
+    if (!result.ok) {
+      console.log('program email not sent', template, result.reason);
     }
   } catch (error) {
     console.log('program email failed', template, error?.message || error);

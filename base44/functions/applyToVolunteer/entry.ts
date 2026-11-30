@@ -1,4 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
+import { sendSystemEmail } from '../../shared/systemMail.ts';
+import { volunteerReceivedHtml, volunteerAlertHtml } from '../../shared/publicEmailHtml.ts';
 
 // A volunteer application from the website. It is stored as submitted and nothing
 // else: nobody is ever approved automatically, and the applicant and the role's
@@ -70,11 +72,11 @@ export default async function (req) {
     };
 
     try {
-      await svc.integrations.Core.SendEmail({
+      await sendSystemEmail(base44, {
         to: email,
-        template_name: 'VolunteerApplicationReceived',
-        category: 'transactional',
-        variables,
+        subject: 'We have your application to volunteer',
+        html: volunteerReceivedHtml(variables),
+        fromName: 'Candora Society',
       });
     } catch (error) {
       console.log('volunteer receipt email failed', error?.message || error);
@@ -82,21 +84,23 @@ export default async function (req) {
 
     if (role.coordinator_email) {
       try {
-        await svc.integrations.Core.SendEmail({
+        const alertVariables = {
+          ...variables,
+          applicant_name: fullName,
+          applicant_email: email,
+          applicant_phone: record.phone || 'not given',
+          availability_line: record.availability || 'not given',
+          skills_line: record.skills || 'not given',
+          experience_line: record.experience || 'not given',
+          references_line: record.references || 'not given',
+          coordinator_name: role.coordinator_name || 'there',
+        };
+        await sendSystemEmail(base44, {
           to: role.coordinator_email,
-          template_name: 'VolunteerApplicationAlert',
-          category: 'transactional',
-          variables: {
-            ...variables,
-            applicant_name: fullName,
-            applicant_email: email,
-            applicant_phone: record.phone || 'not given',
-            availability_line: record.availability || 'not given',
-            skills_line: record.skills || 'not given',
-            experience_line: record.experience || 'not given',
-            references_line: record.references || 'not given',
-            coordinator_name: role.coordinator_name || 'there',
-          },
+          subject: `New volunteer application: ${role.title || ''}`,
+          html: volunteerAlertHtml(alertVariables),
+          fromName: 'Candora Society',
+          replyTo: email,
         });
       } catch (error) {
         console.log('volunteer coordinator email failed', error?.message || error);
