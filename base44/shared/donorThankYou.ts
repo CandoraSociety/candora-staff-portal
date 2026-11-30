@@ -303,9 +303,11 @@ async function sendText(rawPhone, body) {
 // on file, and the receipt number written back onto the donation so the donor
 // portal shows it as receipted. Never throws — the payment is already recorded,
 // so a thank-you that could not go out is only logged.
-export async function sendDonationThankYou(base44, { donation, donorPhone, appUrl, campaignSlug, gift = null }) {
+export async function sendDonationThankYou(base44, { donation, donorPhone, appUrl, campaignSlug, gift = null, resend = false }) {
   if (!donation?.id) return { sent: false, reason: 'no_donation' };
-  if (donation.receipt_issued && donation.receipt_number) {
+  // A resend is staff sending the same thank-you again — it keeps the receipt
+  // number already issued instead of receipting the gift a second time.
+  if (!resend && donation.receipt_issued && donation.receipt_number) {
     return { sent: false, reason: 'already_thanked' };
   }
 
@@ -331,7 +333,9 @@ export async function sendDonationThankYou(base44, { donation, donorPhone, appUr
   let receiptBase64 = null;
 
   if (receiptWanted) {
-    receiptNumber = await nextReceiptNumber(base44, giftDate);
+    receiptNumber = resend && donation.receipt_number
+      ? donation.receipt_number
+      : await nextReceiptNumber(base44, giftDate);
     try {
       const bytes = await buildReceiptPdf({
         receiptNumber,
@@ -411,7 +415,9 @@ export async function sendDonationThankYou(base44, { donation, donorPhone, appUr
   }
 
   let texted = false;
-  if (phone && !donor?.do_not_contact) {
+  // On a resend the email is the point: a text only goes out when staff gave a
+  // number for it, so a family is never texted twice by accident.
+  if (phone && !donor?.do_not_contact && (!resend || donorPhone)) {
     const thanks = `Thank you ${firstNameOf(donation.donor_name)}! Candora received your ${formatMoney(amount)} gift to ${donation.campaign_name || 'the general fund'}.`
       + (giftLine ? ` ${giftLine}` : '')
       + (monthly
