@@ -38,11 +38,16 @@ function brevoKey() {
   }
 }
 
+// Brevo only accepts a sender that has been validated in the Brevo account.
+// Until BREVO_SENDER_EMAIL names one of those, Brevo cannot be used: it answers
+// 200 and then rejects the message in the background, which would look like a
+// successful send while nothing arrived. Without the sender set we fall through
+// to the shared mailbox instead.
 function brevoSenderEmail() {
   try {
-    return Deno.env.get('BREVO_SENDER_EMAIL') || 'noreply@candora360.ca';
+    return Deno.env.get('BREVO_SENDER_EMAIL') || null;
   } catch {
-    return 'noreply@candora360.ca';
+    return null;
   }
 }
 
@@ -51,9 +56,11 @@ function brevoSenderEmail() {
 async function sendViaBrevo({ to, subject, html, fromName, replyTo, attachment }: any) {
   const key = brevoKey();
   if (!key) return { ok: false, reason: 'no_brevo_key' };
+  const sender = brevoSenderEmail();
+  if (!sender) return { ok: false, reason: 'no_brevo_sender' };
 
   const body: any = {
-    sender: { name: fromName || 'Candora Society', email: brevoSenderEmail() },
+    sender: { name: fromName || 'Candora Society', email: sender },
     to: [{ email: to }],
     subject: subject || '',
     htmlContent: html,
@@ -104,7 +111,7 @@ export async function sendSystemEmail(base44, {
   if (to && html && !storedFile) {
     const brevo = await sendViaBrevo({ to, subject, html, fromName, replyTo, attachment });
     if (brevo.ok) return brevo;
-    if (brevo.reason !== 'no_brevo_key') {
+    if (brevo.reason !== 'no_brevo_key' && brevo.reason !== 'no_brevo_sender') {
       console.log(`Brevo send failed for ${to}, trying the shared mailbox:`, brevo.reason);
     }
 
