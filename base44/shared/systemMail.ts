@@ -39,10 +39,10 @@ function brevoKey() {
 }
 
 // Brevo only accepts a sender that has been validated in the Brevo account.
-// graham.currie@candorasociety.com is validated there today, so it carries mail
-// until BREVO_SENDER_EMAIL names another validated address (for example
-// noreply@candora360.ca once that domain is authenticated in Brevo).
-const BREVO_VALIDATED_SENDER = 'graham.currie@candorasociety.com';
+// candora360.ca is authenticated there and noreply@candora360.ca is the
+// organization's own sending address, so it carries all mail. A validated
+// sender named in BREVO_SENDER_EMAIL still takes precedence.
+const BREVO_VALIDATED_SENDER = 'noreply@candora360.ca';
 
 function brevoSenderEmail() {
   try {
