@@ -7,6 +7,8 @@ import { format } from 'date-fns';
 import { cn } from '@/lib/utils';
 import ResendReceiptButton from '@/components/finance/ResendReceiptButton';
 import PreviewReceiptButton from '@/components/finance/PreviewReceiptButton';
+import BulkResendReceiptsBar from '@/components/finance/BulkResendReceiptsBar';
+import { Checkbox } from '@/components/ui/checkbox';
 
 export const donationMoney = (value) =>
   new Intl.NumberFormat('en-CA', { style: 'currency', currency: 'CAD' }).format(Number(value) || 0);
@@ -104,6 +106,7 @@ function GiftDetails({ gift }) {
 export default function DonationsTable() {
   const qc = useQueryClient();
   const [expanded, setExpanded] = useState({});
+  const [selected, setSelected] = useState([]);
 
   const { data: gifts, isLoading } = useQuery({
     queryKey: ['finance-donation-feed'],
@@ -121,6 +124,18 @@ export default function DonationsTable() {
   const rows = gifts?.items || [];
   const toggle = (id) => setExpanded((prev) => ({ ...prev, [id]: !prev[id] }));
 
+  // Only gifts with an email address on file can be sent a receipt.
+  const selectableRows = rows.filter((gift) => gift.donor_email);
+  const selectedGifts = selectableRows.filter((gift) => selected.includes(gift.id));
+  const allSelected = selectableRows.length > 0 && selectedGifts.length === selectableRows.length;
+  const someSelected = selectedGifts.length > 0 && !allSelected;
+
+  const toggleSelected = (id) =>
+    setSelected((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+  const toggleAll = () =>
+    setSelected(allSelected ? [] : selectableRows.map((gift) => gift.id));
+  const refresh = () => qc.invalidateQueries({ queryKey: ['finance-donation-feed'] });
+
   return (
     <Card>
       <CardHeader className="flex flex-row items-center justify-between gap-3">
@@ -130,6 +145,13 @@ export default function DonationsTable() {
         </span>
       </CardHeader>
       <CardContent>
+        {selectedGifts.length > 0 && (
+          <BulkResendReceiptsBar
+            gifts={selectedGifts}
+            onDone={refresh}
+            onClear={() => setSelected([])}
+          />
+        )}
         {isLoading ? (
           <p className="text-sm text-muted-foreground text-center py-6">Loading donations…</p>
         ) : rows.length === 0 ? (
@@ -139,6 +161,15 @@ export default function DonationsTable() {
             <table className="w-full text-sm">
               <thead>
                 <tr className="text-left text-xs uppercase tracking-wide text-muted-foreground border-b">
+                  <th className="py-2 pr-2 w-8">
+                    <Checkbox
+                      checked={allSelected ? true : someSelected ? 'indeterminate' : false}
+                      onCheckedChange={toggleAll}
+                      disabled={selectableRows.length === 0}
+                      aria-label="Select all donations with an email address"
+                      title="Select all donations that have an email address"
+                    />
+                  </th>
                   <th className="py-2 pr-3 font-medium whitespace-nowrap">Date</th>
                   <th className="py-2 pr-3 font-medium">Donor</th>
                   <th className="py-2 pr-3 font-medium hidden sm:table-cell">Campaign</th>
@@ -156,6 +187,15 @@ export default function DonationsTable() {
                         className="border-b last:border-0 cursor-pointer hover:bg-muted/40 transition-colors"
                         onClick={() => toggle(gift.id)}
                       >
+                        <td className="py-3 pr-2" onClick={(event) => event.stopPropagation()}>
+                          <Checkbox
+                            checked={selected.includes(gift.id)}
+                            onCheckedChange={() => toggleSelected(gift.id)}
+                            disabled={!gift.donor_email}
+                            aria-label={`Select the gift from ${gift.donor_name || 'this supporter'}`}
+                            title={gift.donor_email || 'No email address on this gift'}
+                          />
+                        </td>
                         <td className="py-3 pr-3 whitespace-nowrap text-muted-foreground">{giftDateLabel(gift)}</td>
                         <td className="py-3 pr-3">
                           <span className="font-medium">
@@ -182,10 +222,7 @@ export default function DonationsTable() {
                               <PreviewReceiptButton gift={gift} />
                             )}
                             {gift.donor_email ? (
-                              <ResendReceiptButton
-                                gift={gift}
-                                onSent={() => qc.invalidateQueries({ queryKey: ['finance-donation-feed'] })}
-                              />
+                              <ResendReceiptButton gift={gift} onSent={refresh} />
                             ) : null}
                           </div>
                         </td>
@@ -200,7 +237,7 @@ export default function DonationsTable() {
                       </tr>
                       {open && (
                         <tr className="border-b last:border-0">
-                          <td colSpan={6} className="p-2">
+                          <td colSpan={7} className="p-2">
                             <GiftDetails gift={gift} />
                           </td>
                         </tr>
