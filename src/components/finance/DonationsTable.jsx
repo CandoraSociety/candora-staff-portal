@@ -5,6 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Gift, ChevronDown } from 'lucide-react';
 import { format } from 'date-fns';
 import { cn } from '@/lib/utils';
+import ResendReceiptButton from '@/components/finance/ResendReceiptButton';
 
 export const donationMoney = (value) =>
   new Intl.NumberFormat('en-CA', { style: 'currency', currency: 'CAD' }).format(Number(value) || 0);
@@ -141,6 +142,7 @@ export default function DonationsTable() {
                   <th className="py-2 pr-3 font-medium">Donor</th>
                   <th className="py-2 pr-3 font-medium hidden sm:table-cell">Campaign</th>
                   <th className="py-2 pr-3 font-medium text-right whitespace-nowrap">Amount</th>
+                  <th className="py-2 pr-2 font-medium" />
                   <th className="py-2 w-8" />
                 </tr>
               </thead>
@@ -173,6 +175,14 @@ export default function DonationsTable() {
                         <td className="py-3 pr-3 text-right font-semibold whitespace-nowrap">
                           {donationMoney(gift.amount)}
                         </td>
+                        <td className="py-3 pr-2">
+                          {gift.donor_email ? (
+                            <ResendReceiptButton
+                              gift={gift}
+                              onSent={() => qc.invalidateQueries({ queryKey: ['finance-donation-feed'] })}
+                            />
+                          ) : null}
+                        </td>
                         <td className="py-3">
                           <ChevronDown
                             className={cn(
@@ -184,7 +194,7 @@ export default function DonationsTable() {
                       </tr>
                       {open && (
                         <tr className="border-b last:border-0">
-                          <td colSpan={5} className="p-2">
+                          <td colSpan={6} className="p-2">
                             <GiftDetails gift={gift} />
                           </td>
                         </tr>
