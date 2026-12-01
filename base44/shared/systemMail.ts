@@ -39,15 +39,16 @@ function brevoKey() {
 }
 
 // Brevo only accepts a sender that has been validated in the Brevo account.
-// Until BREVO_SENDER_EMAIL names one of those, Brevo cannot be used: it answers
-// 200 and then rejects the message in the background, which would look like a
-// successful send while nothing arrived. Without the sender set we fall through
-// to the shared mailbox instead.
+// graham.currie@candorasociety.com is validated there today, so it carries mail
+// until BREVO_SENDER_EMAIL names another validated address (for example
+// noreply@candora360.ca once that domain is authenticated in Brevo).
+const BREVO_VALIDATED_SENDER = 'graham.currie@candorasociety.com';
+
 function brevoSenderEmail() {
   try {
-    return Deno.env.get('BREVO_SENDER_EMAIL') || null;
+    return Deno.env.get('BREVO_SENDER_EMAIL') || BREVO_VALIDATED_SENDER;
   } catch {
-    return null;
+    return BREVO_VALIDATED_SENDER;
   }
 }
 
