@@ -6,6 +6,7 @@ import { Gift, ChevronDown } from 'lucide-react';
 import { format } from 'date-fns';
 import { cn } from '@/lib/utils';
 import ResendReceiptButton from '@/components/finance/ResendReceiptButton';
+import PreviewReceiptButton from '@/components/finance/PreviewReceiptButton';
 
 export const donationMoney = (value) =>
   new Intl.NumberFormat('en-CA', { style: 'currency', currency: 'CAD' }).format(Number(value) || 0);
@@ -176,12 +177,17 @@ export default function DonationsTable() {
                           {donationMoney(gift.amount)}
                         </td>
                         <td className="py-3 pr-2">
-                          {gift.donor_email ? (
-                            <ResendReceiptButton
-                              gift={gift}
-                              onSent={() => qc.invalidateQueries({ queryKey: ['finance-donation-feed'] })}
-                            />
-                          ) : null}
+                          <div className="flex items-center gap-1.5">
+                            {gift.donation_type !== 'recurring_monthly' && (
+                              <PreviewReceiptButton gift={gift} />
+                            )}
+                            {gift.donor_email ? (
+                              <ResendReceiptButton
+                                gift={gift}
+                                onSent={() => qc.invalidateQueries({ queryKey: ['finance-donation-feed'] })}
+                              />
+                            ) : null}
+                          </div>
                         </td>
                         <td className="py-3">
                           <ChevronDown

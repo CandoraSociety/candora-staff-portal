@@ -450,6 +450,53 @@ export async function sendDonationThankYou(base44, { donation, donorPhone, appUr
   return { sent: emailed || texted, emailed, texted, receipt_number: receiptNumber || null };
 }
 
+// The same receipt a gift produces, drawn for staff to read before it goes out.
+// Nothing is written: the number is the one already issued to the gift, or the
+// next one in the year's sequence, so the preview reads exactly as the emailed
+// attachment will.
+export async function buildDonationReceiptPreview(base44, donation) {
+  if (!donation?.id) return { ok: false, reason: 'no_donation' };
+
+  const donor = donation.donor_id
+    ? await base44.asServiceRole.entities.Donor.get(donation.donor_id).catch(() => null)
+    : null;
+
+  const amount = Number(donation.amount) || 0;
+  const monthly = donation.donation_type === 'recurring_monthly';
+  const giftDate = donation.donation_date || new Date().toISOString().slice(0, 10);
+  const issued = !!(donation.receipt_issued && donation.receipt_number);
+  const branding = await loadBranding(base44);
+  const receiptNumber = issued ? donation.receipt_number : await nextReceiptNumber(base44, giftDate);
+
+  const bytes = await buildReceiptPdf({
+    receiptNumber,
+    receiptDate: giftDate,
+    giftDate,
+    donorName: donation.donor_name,
+    donorEmail: String(donation.donor_email || donor?.email || '').trim(),
+    amount,
+    giftLabel: donation.product_name || (monthly ? 'Monthly gift' : 'Donation'),
+    campaignName: donation.campaign_name,
+    monthly,
+    charityNumber: branding.charityNumber,
+    address: branding.address,
+    orgEmail: branding.orgEmail,
+    orgPhone: branding.orgPhone,
+    logoBytes: branding.logoBytes,
+  });
+
+  return {
+    ok: true,
+    base64: toBase64(bytes),
+    filename: `Candora-Tax-Receipt-${receiptNumber}.pdf`,
+    receipt_number: receiptNumber,
+    issued,
+    monthly,
+    // Whether this gift would actually be receipted when the thank-you goes out.
+    would_issue: !monthly && amount >= RECEIPT_MINIMUM && donor?.receipt_preference !== 'none',
+  };
+}
+
 // ---------------------------------------------------------------------------
 // One receipt a year for monthly donors
 // ---------------------------------------------------------------------------
