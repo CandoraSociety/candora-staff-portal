@@ -52,6 +52,25 @@ function brevoSenderEmail() {
   }
 }
 
+// Receiving servers score a message better when it carries a plain-text part
+// alongside the HTML, so one is built from the HTML for every Brevo send.
+function htmlToText(html: string) {
+  return String(html || '')
+    .replace(/<(script|style)[\s\S]*?<\/\1>/gi, '')
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<\/(p|div|tr|h1|h2|h3|h4|li|table)>/gi, '\n')
+    .replace(/<[^>]+>/g, '')
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/&amp;/gi, '&')
+    .replace(/&lt;/gi, '<')
+    .replace(/&gt;/gi, '>')
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;/gi, "'")
+    .replace(/[ \t]+/g, ' ')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
 // One message through Brevo. Attachments travel as base64, so a stored file
 // (file_uri) still has to go through the app service instead.
 async function sendViaBrevo({ to, subject, html, fromName, replyTo, attachment }: any) {
@@ -65,6 +84,7 @@ async function sendViaBrevo({ to, subject, html, fromName, replyTo, attachment }
     to: [{ email: to }],
     subject: subject || '',
     htmlContent: html,
+    textContent: htmlToText(html),
   };
   if (replyTo) body.replyTo = { email: replyTo };
   if (attachment?.content) {
