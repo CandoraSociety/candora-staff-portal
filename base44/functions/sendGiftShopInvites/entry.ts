@@ -67,6 +67,25 @@ Deno.serve(async (req) => {
     const seen = new Set();
     const seenPhones = new Set();
 
+    // Every family already in the pre-registration list, so uploading the same
+    // list again never opens a second card for anyone.
+    let existingInvites: any[] = [];
+    try {
+      const page: any = await base44.asServiceRole.entities.GiftShopInvite.list('-created_date', 500);
+      existingInvites = Array.isArray(page) ? page : (page?.items || []);
+    } catch (error) {
+      console.log('Could not read the existing pre-registration list:', error.message);
+    }
+    const listEmails = new Set();
+    const listPhones = new Set();
+    for (const row of existingInvites) {
+      const mail = String(row.guardian_email || '').trim().toLowerCase();
+      if (mail) listEmails.add(mail);
+      const digits = String(row.guardian_phone || '').replace(/\D/g, '').slice(-10);
+      if (digits.length === 10) listPhones.add(digits);
+    }
+    console.log(`Pre-registration list: ${existingInvites.length} families already in it (${listEmails.size} emails, ${listPhones.size} phones).`);
+
     // Two ways in: a fresh list, where each family gets a new link, or
     // invitations already in the list, where the existing link is reused and
     // only the message goes out.
@@ -157,6 +176,18 @@ Deno.serve(async (req) => {
         continue;
       }
       if (phoneKey && phoneKey.length === 10) seenPhones.add(phoneKey);
+
+      // A family already in the list keeps its card — no second invitation.
+      if (!existing) {
+        if (emailKey && listEmails.has(emailKey)) {
+          results.push({ guardian_name: name, guardian_email: email, status: 'skipped', message: 'This family is already in the pre-registration list.' });
+          continue;
+        }
+        if (phoneKey && phoneKey.length === 10 && listPhones.has(phoneKey)) {
+          results.push({ guardian_name: name, guardian_email: email, guardian_phone: phone, status: 'skipped', message: 'This family is already in the pre-registration list.' });
+          continue;
+        }
+      }
 
       const token = existing?.token || newToken();
       const link = `${appUrl}/functions/giftShopInviteForm?token=${token}`;
