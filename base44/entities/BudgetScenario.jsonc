@@ -1,0 +1,172 @@
+{
+  "name": "BudgetScenario",
+  "type": "object",
+  "description": "One what-if scenario built from existing budgets. It holds a snapshot of the budgets' lines and every move of money made between them, so staff can experiment with shifting amounts around without changing the real budgets, see where a move would break a funder's rules, and open any line to see where its money came from.",
+  "properties": {
+    "name": {
+      "type": "string",
+      "description": "How the scenario is labelled, e.g. Winter staffing options"
+    },
+    "budget_ids": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "The budgets this scenario was built from"
+    },
+    "budget_names": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Names of those budgets at the time the scenario was created"
+    },
+    "lines": {
+      "type": "array",
+      "description": "The scenario's working copy of the budgets' lines",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "budget_id": {
+            "type": "string"
+          },
+          "budget_name": {
+            "type": "string"
+          },
+          "section_name": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "category": {
+            "type": "string"
+          },
+          "base_amount": {
+            "type": "number",
+            "description": "The line's amount as it stood in the real budget"
+          },
+          "amount": {
+            "type": "number",
+            "description": "The line's amount now, after every move in this scenario"
+          },
+          "restricted": {
+            "type": "boolean",
+            "default": false
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ]
+      }
+    },
+    "movements": {
+      "type": "array",
+      "description": "Every move of money made in this scenario, newest last",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "from_line_id": {
+            "type": "string"
+          },
+          "from_label": {
+            "type": "string",
+            "description": "How the source line read when the money moved"
+          },
+          "to_line_id": {
+            "type": "string"
+          },
+          "to_label": {
+            "type": "string"
+          },
+          "amount": {
+            "type": "number"
+          },
+          "note": {
+            "type": "string"
+          },
+          "created_by_name": {
+            "type": "string"
+          },
+          "created_date": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "amount"
+        ]
+      }
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "draft",
+        "final"
+      ],
+      "enumColors": [
+        "gray",
+        "green"
+      ],
+      "default": "draft"
+    },
+    "notes": {
+      "type": "string"
+    },
+    "created_by_name": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "name"
+  ],
+  "rls": {
+    "read": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "create": {
+      "created_by_id": "{{user.id}}"
+    },
+    "update": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    }
+  }
+}

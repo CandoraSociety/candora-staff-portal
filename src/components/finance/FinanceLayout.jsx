@@ -20,7 +20,7 @@ const NAV_ITEMS = [
     ],
   },
   { path: '/finance/cash-flow',    label: 'Cash Flow',               icon: TrendingUp },
-  { path: '/finance/budgets',      label: 'Budgets',                 icon: PiggyBank },
+  { path: '/finance/budgets',      label: 'Budgets & Contracts',     icon: PiggyBank },
   { path: '/finance/food',         label: 'Food Services',            icon: UtensilsCrossed },
   { path: '/finance/donations',    label: 'Donations & Fundraising',   icon: Heart },
   { path: '/finance/e-signatures', label: 'E-Signatures',             icon: PenTool },

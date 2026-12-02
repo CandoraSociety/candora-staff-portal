@@ -1,0 +1,204 @@
+{
+  "name": "Budget",
+  "type": "object",
+  "description": "One budget the finance team works with \u2014 the master organizational budget, a funder or contract budget, or a project or event budget. It holds the sections and line items that make the budget up, so it can be read, exported and experimented with in the portal without touching the original workbook.",
+  "properties": {
+    "name": {
+      "type": "string",
+      "description": "How the budget is labelled, e.g. Master Budget 2026 or Christcity Lease 2026"
+    },
+    "budget_type": {
+      "type": "string",
+      "enum": [
+        "master",
+        "contract",
+        "project",
+        "event",
+        "department"
+      ],
+      "enumColors": [
+        "blue",
+        "purple",
+        "green",
+        "pink",
+        "gray"
+      ],
+      "default": "project",
+      "description": "master = the organization's overall budget; contract = a funder or contract budget; project / event / department = a specific area's budget"
+    },
+    "fiscal_year": {
+      "type": "string",
+      "description": "Fiscal year the budget belongs to, e.g. 2026"
+    },
+    "funder_name": {
+      "type": "string",
+      "description": "Funder, contract counterparty or department the budget belongs to"
+    },
+    "period_start": {
+      "type": "string",
+      "format": "date"
+    },
+    "period_end": {
+      "type": "string",
+      "format": "date"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "draft",
+        "active",
+        "closed"
+      ],
+      "enumColors": [
+        "gray",
+        "green",
+        "blue"
+      ],
+      "default": "draft"
+    },
+    "sections": {
+      "type": "array",
+      "description": "The sections the budget is grouped into, in the order they read",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "display_order": {
+            "type": "number",
+            "default": 0
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ]
+      }
+    },
+    "lines": {
+      "type": "array",
+      "description": "The budget's line items. Each one belongs to a section and carries its budgeted amount.",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "section_id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "category": {
+            "type": "string",
+            "description": "How the line is categorized, e.g. Salaries, Programs, Operations"
+          },
+          "amount": {
+            "type": "number",
+            "default": 0
+          },
+          "restricted": {
+            "type": "boolean",
+            "default": false,
+            "description": "True when the funder restricts this line to its own purpose"
+          },
+          "notes": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ]
+      }
+    },
+    "total_amount": {
+      "type": "number",
+      "description": "Sum of every line's amount, kept on the record for lists and totals"
+    },
+    "agreement_id": {
+      "type": "string",
+      "description": "Funder agreement whose movement rules and dates govern this budget"
+    },
+    "source_kind": {
+      "type": "string",
+      "enum": [
+        "manual",
+        "excel"
+      ],
+      "enumColors": [
+        "gray",
+        "blue"
+      ],
+      "default": "manual",
+      "description": "manual = built in the portal; excel = recreated from an uploaded workbook"
+    },
+    "source_file_name": {
+      "type": "string"
+    },
+    "source_file_uri": {
+      "type": "string",
+      "description": "The uploaded workbook in private storage"
+    },
+    "sharepoint_path": {
+      "type": "string",
+      "description": "Folder in SharePoint the original workbook was filed in"
+    },
+    "notes": {
+      "type": "string"
+    },
+    "created_by_name": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "name",
+    "budget_type"
+  ],
+  "rls": {
+    "read": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "create": {
+      "created_by_id": "{{user.id}}"
+    },
+    "update": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    }
+  }
+}

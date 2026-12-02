@@ -1,29 +1,50 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { PiggyBank } from 'lucide-react';
-import { Card, CardContent } from '@/components/ui/card';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import BudgetsTab from '@/components/finance/budgets/BudgetsTab';
+import FunderAgreementsTab from '@/components/finance/budgets/FunderAgreementsTab';
+import ScenarioLabTab from '@/components/finance/budgets/ScenarioLabTab';
 
 export default function FinanceBudgets() {
+  const [tab, setTab] = useState('budgets');
+  const [seedBudgetId, setSeedBudgetId] = useState(null);
+
   return (
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-bold text-foreground flex items-center gap-2">
-          <PiggyBank className="h-6 w-6 text-primary" /> Budgets
+          <PiggyBank className="h-6 w-6 text-primary" /> Budgets &amp; Contracts
         </h1>
         <p className="text-sm text-muted-foreground mt-1">
-          Organizational budget tracking &amp; planning.
+          Master, contract, project and event budgets, the agreements behind them, and a place to try
+          changes before they are made.
         </p>
       </div>
 
-      <Card>
-        <CardContent className="p-10 text-center">
-          <PiggyBank className="h-12 w-12 text-muted-foreground/40 mx-auto mb-4" />
-          <h2 className="text-lg font-semibold text-foreground">Coming soon</h2>
-          <p className="text-sm text-muted-foreground mt-1 max-w-md mx-auto">
-            Budget management for the Finance Portal is being planned. Check back here for
-            department and program budget tracking.
-          </p>
-        </CardContent>
-      </Card>
+      <Tabs value={tab} onValueChange={setTab}>
+        <TabsList>
+          <TabsTrigger value="budgets">Budgets</TabsTrigger>
+          <TabsTrigger value="agreements">Funder agreements</TabsTrigger>
+          <TabsTrigger value="scenarios">Budget scenarios</TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="budgets" className="mt-4">
+          <BudgetsTab
+            onExperiment={(id) => {
+              setSeedBudgetId(id);
+              setTab('scenarios');
+            }}
+          />
+        </TabsContent>
+
+        <TabsContent value="agreements" className="mt-4">
+          <FunderAgreementsTab />
+        </TabsContent>
+
+        <TabsContent value="scenarios" className="mt-4">
+          <ScenarioLabTab seedBudgetId={seedBudgetId} onSeedConsumed={() => setSeedBudgetId(null)} />
+        </TabsContent>
+      </Tabs>
     </div>
   );
 }

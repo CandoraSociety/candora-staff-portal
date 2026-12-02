@@ -1,0 +1,267 @@
+import React, { useEffect, useState } from 'react';
+import { base44 } from '@/api/base44Client';
+import {
+  Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter,
+} from '@/components/ui/dialog';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
+import {
+  Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
+} from '@/components/ui/select';
+import { Plus, Trash2 } from 'lucide-react';
+import { formatMoney, newId } from '@/lib/budgetExcel';
+
+const TYPES = [
+  { value: 'master', label: 'Master budget' },
+  { value: 'contract', label: 'Contract / funder budget' },
+  { value: 'project', label: 'Project budget' },
+  { value: 'event', label: 'Event budget' },
+  { value: 'department', label: 'Department budget' },
+];
+
+const blankSection = () => ({ id: newId(), name: 'New section', display_order: 0 });
+const blankLine = (sectionId) => ({
+  id: newId(), section_id: sectionId, name: '', category: '', amount: 0, restricted: false,
+});
+
+export default function BudgetFormDialog({ open, onOpenChange, budget, agreements = [], onSaved }) {
+  const [fields, setFields] = useState({
+    name: '', budget_type: 'project', fiscal_year: String(new Date().getFullYear()),
+    funder_name: '', period_start: '', period_end: '', agreement_id: '', notes: '',
+  });
+  const [sections, setSections] = useState([]);
+  const [lines, setLines] = useState([]);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    if (!open) return;
+    if (budget) {
+      setFields({
+        name: budget.name || '',
+        budget_type: budget.budget_type || 'project',
+        fiscal_year: budget.fiscal_year || '',
+        funder_name: budget.funder_name || '',
+        period_start: budget.period_start || '',
+        period_end: budget.period_end || '',
+        agreement_id: budget.agreement_id || '',
+        notes: budget.notes || '',
+      });
+      setSections(budget.sections || []);
+      setLines(budget.lines || []);
+    } else {
+      const first = blankSection();
+      setFields({
+        name: '', budget_type: 'project', fiscal_year: String(new Date().getFullYear()),
+        funder_name: '', period_start: '', period_end: '', agreement_id: '', notes: '',
+      });
+      setSections([{ ...first, name: 'Programs' }]);
+      setLines([blankLine(first.id)]);
+    }
+    setError('');
+  }, [open, budget]);
+
+  const setField = (key, value) => setFields((prev) => ({ ...prev, [key]: value }));
+
+  const updateLine = (id, key, value) =>
+    setLines((prev) => prev.map((line) => (line.id === id ? { ...line, [key]: value } : line)));
+
+  const addSection = () => setSections((prev) => [...prev, blankSection()]);
+
+  const removeSection = (id) => {
+    setSections((prev) => prev.filter((section) => section.id !== id));
+    setLines((prev) => prev.filter((line) => line.section_id !== id));
+  };
+
+  const total = lines.reduce((sum, line) => sum + (Number(line.amount) || 0), 0);
+
+  const save = async () => {
+    if (!fields.name.trim()) {
+      setError('Give the budget a name.');
+      return;
+    }
+    setSaving(true);
+    setError('');
+    try {
+      const me = await base44.auth.me().catch(() => null);
+      const cleanSections = sections.map((section, index) => ({ ...section, display_order: index }));
+      const payload = {
+        ...fields,
+        name: fields.name.trim(),
+        agreement_id: fields.agreement_id || '',
+        sections: cleanSections,
+        lines: lines
+          .filter((line) => line.name.trim())
+          .map((line) => ({ ...line, amount: Number(line.amount) || 0 })),
+        total_amount: total,
+        source_kind: budget?.source_kind || 'manual',
+        created_by_name: budget?.created_by_name || me?.full_name || me?.email || '',
+      };
+      if (budget) await base44.entities.Budget.update(budget.id, payload);
+      else await base44.entities.Budget.create(payload);
+      onSaved?.();
+      onOpenChange(false);
+    } catch (err) {
+      setError(err.message || 'Could not save the budget.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-4xl max-h-[88vh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle>{budget ? 'Edit budget' : 'New budget'}</DialogTitle>
+        </DialogHeader>
+
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div className="sm:col-span-2">
+            <Label>Budget name</Label>
+            <Input value={fields.name} onChange={(e) => setField('name', e.target.value)} placeholder="Master Budget 2026" />
+          </div>
+          <div>
+            <Label>Type</Label>
+            <Select value={fields.budget_type} onValueChange={(value) => setField('budget_type', value)}>
+              <SelectTrigger><SelectValue /></SelectTrigger>
+              <SelectContent>
+                {TYPES.map((type) => (
+                  <SelectItem key={type.value} value={type.value}>{type.label}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div>
+            <Label>Fiscal year</Label>
+            <Input value={fields.fiscal_year} onChange={(e) => setField('fiscal_year', e.target.value)} placeholder="2026" />
+          </div>
+          <div>
+            <Label>Funder / owner</Label>
+            <Input value={fields.funder_name} onChange={(e) => setField('funder_name', e.target.value)} placeholder="PHAC, Christcity, internal…" />
+          </div>
+          <div>
+            <Label>Linked funder agreement</Label>
+            <Select
+              value={fields.agreement_id || 'none'}
+              onValueChange={(value) => setField('agreement_id', value === 'none' ? '' : value)}
+            >
+              <SelectTrigger><SelectValue placeholder="None" /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="none">None</SelectItem>
+                {agreements.map((agreement) => (
+                  <SelectItem key={agreement.id} value={agreement.id}>{agreement.name}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div>
+            <Label>Period start</Label>
+            <Input type="date" value={fields.period_start} onChange={(e) => setField('period_start', e.target.value)} />
+          </div>
+          <div>
+            <Label>Period end</Label>
+            <Input type="date" value={fields.period_end} onChange={(e) => setField('period_end', e.target.value)} />
+          </div>
+        </div>
+
+        <div className="space-y-3">
+          <div className="flex items-center justify-between">
+            <h3 className="text-sm font-semibold">Sections and line items</h3>
+            <Button size="sm" variant="outline" onClick={addSection}>
+              <Plus className="h-4 w-4" /> Add section
+            </Button>
+          </div>
+
+          {sections.map((section) => {
+            const sectionLines = lines.filter((line) => line.section_id === section.id);
+            const sectionTotal = sectionLines.reduce((sum, line) => sum + (Number(line.amount) || 0), 0);
+            return (
+              <div key={section.id} className="rounded-lg border">
+                <div className="flex items-center gap-2 bg-muted/40 px-3 py-2">
+                  <Input
+                    className="h-8 max-w-xs"
+                    value={section.name}
+                    onChange={(e) =>
+                      setSections((prev) =>
+                        prev.map((item) => (item.id === section.id ? { ...item, name: e.target.value } : item)),
+                      )
+                    }
+                  />
+                  <span className="ml-auto text-sm font-medium tabular-nums">{formatMoney(sectionTotal)}</span>
+                  <Button size="icon" variant="ghost" onClick={() => removeSection(section.id)}>
+                    <Trash2 className="h-4 w-4 text-destructive" />
+                  </Button>
+                </div>
+                <div className="divide-y">
+                  {sectionLines.map((line) => (
+                    <div key={line.id} className="grid grid-cols-12 items-center gap-2 px-3 py-1.5">
+                      <Input
+                        className="col-span-4 h-8"
+                        placeholder="Line item"
+                        value={line.name}
+                        onChange={(e) => updateLine(line.id, 'name', e.target.value)}
+                      />
+                      <Input
+                        className="col-span-3 h-8"
+                        placeholder="Category"
+                        value={line.category || ''}
+                        onChange={(e) => updateLine(line.id, 'category', e.target.value)}
+                      />
+                      <Input
+                        className="col-span-2 h-8 text-right"
+                        type="number"
+                        step="0.01"
+                        value={line.amount}
+                        onChange={(e) => updateLine(line.id, 'amount', e.target.value)}
+                      />
+                      <label className="col-span-2 flex items-center gap-1 text-xs text-muted-foreground">
+                        <input
+                          type="checkbox"
+                          checked={!!line.restricted}
+                          onChange={(e) => updateLine(line.id, 'restricted', e.target.checked)}
+                        />
+                        Restricted
+                      </label>
+                      <Button
+                        size="icon"
+                        variant="ghost"
+                        className="col-span-1"
+                        onClick={() => setLines((prev) => prev.filter((item) => item.id !== line.id))}
+                      >
+                        <Trash2 className="h-4 w-4 text-destructive" />
+                      </Button>
+                    </div>
+                  ))}
+                </div>
+                <div className="px-3 py-2">
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => setLines((prev) => [...prev, blankLine(section.id)])}
+                  >
+                    <Plus className="h-4 w-4" /> Add line
+                  </Button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+
+        <div>
+          <Label>Notes</Label>
+          <Textarea rows={2} value={fields.notes} onChange={(e) => setField('notes', e.target.value)} />
+        </div>
+
+        {error && <p className="text-sm text-destructive">{error}</p>}
+
+        <DialogFooter className="items-center gap-3">
+          <span className="mr-auto text-sm font-semibold">Total: {formatMoney(total)}</span>
+          <Button variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
+          <Button onClick={save} disabled={saving}>{saving ? 'Saving…' : 'Save budget'}</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}

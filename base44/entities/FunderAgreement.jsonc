@@ -1,0 +1,258 @@
+{
+  "name": "FunderAgreement",
+  "type": "object",
+  "description": "One funder agreement or contract, with the important details pulled out of the uploaded document \u2014 reporting deadlines, the payment schedule, other dates that matter, and the rules about how money may be moved between budget sections before an amendment is needed. Dates are shown in the portal as a list and on a calendar.",
+  "properties": {
+    "name": {
+      "type": "string",
+      "description": "How the agreement is labelled, e.g. Christcity Lease 2026 or PHAC Contribution Agreement"
+    },
+    "funder_name": {
+      "type": "string",
+      "description": "Funder or counterparty the agreement is with"
+    },
+    "agreement_type": {
+      "type": "string",
+      "enum": [
+        "contract",
+        "grant",
+        "lease",
+        "service_agreement",
+        "other"
+      ],
+      "enumColors": [
+        "purple",
+        "green",
+        "blue",
+        "pink",
+        "gray"
+      ],
+      "default": "contract"
+    },
+    "budget_id": {
+      "type": "string",
+      "description": "Budget this agreement governs, when one is linked"
+    },
+    "budget_name": {
+      "type": "string",
+      "description": "Budget name at the time it was linked"
+    },
+    "effective_date": {
+      "type": "string",
+      "format": "date"
+    },
+    "end_date": {
+      "type": "string",
+      "format": "date"
+    },
+    "total_value": {
+      "type": "number",
+      "description": "Total value of the agreement, when the document states one"
+    },
+    "file_name": {
+      "type": "string"
+    },
+    "file_uri": {
+      "type": "string",
+      "description": "The uploaded agreement document in private storage"
+    },
+    "sharepoint_path": {
+      "type": "string",
+      "description": "Folder in SharePoint the document was filed in"
+    },
+    "reporting_deadlines": {
+      "type": "array",
+      "description": "Reports the funder requires, with what each one has to contain",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "due_date": {
+            "type": "string",
+            "format": "date"
+          },
+          "details": {
+            "type": "string",
+            "description": "What the report must cover, how it is submitted and to whom"
+          }
+        },
+        "required": [
+          "id",
+          "title"
+        ]
+      }
+    },
+    "payment_schedule": {
+      "type": "array",
+      "description": "When money is expected, how much, and on what conditions",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "due_date": {
+            "type": "string",
+            "format": "date"
+          },
+          "amount": {
+            "type": "number"
+          },
+          "details": {
+            "type": "string",
+            "description": "What has to happen before this payment is released, and how it is made"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "scheduled",
+              "received"
+            ],
+            "enumColors": [
+              "yellow",
+              "green"
+            ],
+            "default": "scheduled"
+          }
+        },
+        "required": [
+          "id",
+          "label"
+        ]
+      }
+    },
+    "other_dates": {
+      "type": "array",
+      "description": "Any other dates the agreement makes important \u2014 renewal notice, audit, site visit, final report",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "details": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title"
+        ]
+      }
+    },
+    "movement_rules": {
+      "type": "array",
+      "description": "How much money may be moved between budget lines or sections without asking the funder for an amendment",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "section_name": {
+            "type": "string",
+            "description": "Budget section the rule applies to, e.g. Salaries and Benefits. Leave empty for a rule that applies to the whole budget."
+          },
+          "max_percent": {
+            "type": "number",
+            "description": "The percentage that may be moved before an amendment is required"
+          },
+          "basis": {
+            "type": "string",
+            "enum": [
+              "section",
+              "total"
+            ],
+            "enumColors": [
+              "blue",
+              "purple"
+            ],
+            "default": "section",
+            "description": "section = percent of that section's total; total = percent of the whole agreement or budget"
+          },
+          "note": {
+            "type": "string",
+            "description": "The wording of the restriction, and what has to happen if it is exceeded"
+          }
+        },
+        "required": [
+          "id",
+          "max_percent"
+        ]
+      }
+    },
+    "restricted_summary": {
+      "type": "string",
+      "description": "Plain-language summary of what the funder does and does not allow, as read from the agreement"
+    },
+    "notes": {
+      "type": "string"
+    },
+    "parsed_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "created_by_name": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "name"
+  ],
+  "rls": {
+    "read": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "create": {
+      "created_by_id": "{{user.id}}"
+    },
+    "update": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    }
+  }
+}
