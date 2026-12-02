@@ -5,6 +5,8 @@ import BudgetsTab from '@/components/finance/budgets/BudgetsTab';
 import FunderAgreementsTab from '@/components/finance/budgets/FunderAgreementsTab';
 import FundersTab from '@/components/finance/budgets/FundersTab';
 import ScenarioLabTab from '@/components/finance/budgets/ScenarioLabTab';
+import MasterBudgetTab from '@/components/finance/budgets/MasterBudgetTab';
+import CashFlowCalendarTab from '@/components/finance/budgets/CashFlowCalendarTab';
 
 export default function FinanceBudgets() {
   const [tab, setTab] = useState('budgets');
@@ -23,8 +25,10 @@ export default function FinanceBudgets() {
       </div>
 
       <Tabs value={tab} onValueChange={setTab}>
-        <TabsList>
+        <TabsList className="flex h-auto flex-wrap justify-start">
           <TabsTrigger value="budgets">Budgets</TabsTrigger>
+          <TabsTrigger value="master">Master budget</TabsTrigger>
+          <TabsTrigger value="cashflow">Cash flow calendar</TabsTrigger>
           <TabsTrigger value="agreements">Funder agreements</TabsTrigger>
           <TabsTrigger value="funders">Funders</TabsTrigger>
           <TabsTrigger value="scenarios">Budget scenarios</TabsTrigger>
@@ -37,6 +41,14 @@ export default function FinanceBudgets() {
               setTab('scenarios');
             }}
           />
+        </TabsContent>
+
+        <TabsContent value="master" className="mt-4">
+          <MasterBudgetTab />
+        </TabsContent>
+
+        <TabsContent value="cashflow" className="mt-4">
+          <CashFlowCalendarTab />
         </TabsContent>
 
         <TabsContent value="agreements" className="mt-4">

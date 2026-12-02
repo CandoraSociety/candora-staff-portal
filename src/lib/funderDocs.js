@@ -1,4 +1,5 @@
 import { format, parseISO } from 'date-fns';
+import { toast } from 'sonner';
 import { base44 } from '@/api/base44Client';
 import { formatMoney } from '@/lib/budgetExcel';
 
@@ -273,7 +274,11 @@ export function groupByFunder(agreements = [], budgets = []) {
  * window is involved, so nothing can be blocked by the browser or the preview frame.
  */
 export async function openPrivateFile(fileUri, fileName = '') {
-  if (!fileUri) return;
+  if (!fileUri) {
+    toast.error('No document is attached to this record.');
+    return;
+  }
+
   const { signed_url } = await base44.integrations.Core.CreateFileSignedUrl({ file_uri: fileUri });
 
   try {
@@ -288,8 +293,10 @@ export async function openPrivateFile(fileUri, fileName = '') {
     link.click();
     link.remove();
     setTimeout(() => URL.revokeObjectURL(url), 60000);
+    toast.success(fileName ? `Downloading ${fileName}` : 'Downloading the document');
   } catch {
     // If the browser refuses the fetch, hand the short-lived link to a tab instead.
+    toast.info('Opening the document in a new tab');
     window.open(signed_url, '_blank', 'noopener');
   }
 }
