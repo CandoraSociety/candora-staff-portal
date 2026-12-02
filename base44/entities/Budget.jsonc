@@ -164,26 +164,131 @@
     "read": {
       "$or": [
         {
-          "created_by_id": "{{user.id}}"
+          "user_condition": {
+            "role": "super_admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "executive_director"
+          }
         },
         {
           "user_condition": {
             "role": "admin"
           }
+        },
+        {
+          "user_condition": {
+            "role": "manager"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "team_lead"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "frontline_staff"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "board"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "extended"
+          }
         }
       ]
     },
     "create": {
-      "created_by_id": "{{user.id}}"
-    },
-    "update": {
       "$or": [
         {
-          "created_by_id": "{{user.id}}"
+          "user_condition": {
+            "role": "super_admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "executive_director"
+          }
         },
         {
           "user_condition": {
             "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "manager"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "team_lead"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "frontline_staff"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "board"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "extended"
+          }
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "super_admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "executive_director"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "manager"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "team_lead"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "frontline_staff"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "board"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "extended"
           }
         }
       ]
@@ -191,11 +296,43 @@
     "delete": {
       "$or": [
         {
-          "created_by_id": "{{user.id}}"
+          "user_condition": {
+            "role": "super_admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "executive_director"
+          }
         },
         {
           "user_condition": {
             "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "manager"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "team_lead"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "frontline_staff"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "board"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "extended"
           }
         }
       ]
