@@ -2,12 +2,14 @@ import React, { useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
 import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
 import { Card, CardContent } from '@/components/ui/card';
-import { FileSignature, Upload } from 'lucide-react';
+import { FileSignature, FolderOpen, Upload } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import AgreementDetail from './AgreementDetail';
 import AgreementUploadDialog from './AgreementUploadDialog';
 import { formatMoney } from '@/lib/budgetExcel';
+import { groupByFunder, openPrivateFile } from '@/lib/funderDocs';
 
 export default function FunderAgreementsTab() {
   const qc = useQueryClient();
@@ -31,6 +33,12 @@ export default function FunderAgreementsTab() {
   });
 
   const rows = agreements || [];
+
+  const currentIds = new Set(
+    groupByFunder(rows, [])
+      .map((funder) => funder.currentAgreement?.id)
+      .filter(Boolean),
+  );
 
   useEffect(() => {
     if (!selectedId && rows.length) setSelectedId(rows[0].id);
@@ -65,16 +73,26 @@ export default function FunderAgreementsTab() {
             ) : (
               <ul className="space-y-1">
                 {rows.map((agreement) => (
-                  <li key={agreement.id}>
+                  <li key={agreement.id} className="flex items-start gap-1">
                     <button
                       type="button"
                       onClick={() => setSelectedId(agreement.id)}
                       className={cn(
-                        'w-full rounded-md px-3 py-2 text-left transition-colors hover:bg-muted/60',
+                        'min-w-0 flex-1 rounded-md px-3 py-2 text-left transition-colors hover:bg-muted/60',
                         agreement.id === selectedId && 'bg-muted',
                       )}
                     >
-                      <span className="block text-sm font-medium">{agreement.name}</span>
+                      <span className="flex items-center gap-1.5 text-sm font-medium">
+                        <span className="truncate">{agreement.name}</span>
+                        {currentIds.has(agreement.id) && (
+                          <Badge
+                            variant="outline"
+                            className="shrink-0 border-emerald-200 bg-emerald-50 text-[10px] uppercase tracking-wide text-emerald-700"
+                          >
+                            Current
+                          </Badge>
+                        )}
+                      </span>
                       <span className="block text-xs text-muted-foreground">
                         {agreement.funder_name || 'Funder not set'}
                         {agreement.total_value ? ` · ${formatMoney(agreement.total_value)}` : ''}
@@ -84,6 +102,17 @@ export default function FunderAgreementsTab() {
                         {(agreement.payment_schedule || []).length} payments
                       </span>
                     </button>
+                    {agreement.file_uri && (
+                      <Button
+                        size="icon"
+                        variant="ghost"
+                        className="mt-1 shrink-0"
+                        title="Open the agreement document"
+                        onClick={() => openPrivateFile(agreement.file_uri)}
+                      >
+                        <FolderOpen className="h-4 w-4" />
+                      </Button>
+                    )}
                   </li>
                 ))}
               </ul>

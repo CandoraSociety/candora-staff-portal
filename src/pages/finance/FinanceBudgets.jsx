@@ -3,6 +3,7 @@ import { PiggyBank } from 'lucide-react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import BudgetsTab from '@/components/finance/budgets/BudgetsTab';
 import FunderAgreementsTab from '@/components/finance/budgets/FunderAgreementsTab';
+import FundersTab from '@/components/finance/budgets/FundersTab';
 import ScenarioLabTab from '@/components/finance/budgets/ScenarioLabTab';
 
 export default function FinanceBudgets() {
@@ -25,6 +26,7 @@ export default function FinanceBudgets() {
         <TabsList>
           <TabsTrigger value="budgets">Budgets</TabsTrigger>
           <TabsTrigger value="agreements">Funder agreements</TabsTrigger>
+          <TabsTrigger value="funders">Funders</TabsTrigger>
           <TabsTrigger value="scenarios">Budget scenarios</TabsTrigger>
         </TabsList>
 
@@ -39,6 +41,10 @@ export default function FinanceBudgets() {
 
         <TabsContent value="agreements" className="mt-4">
           <FunderAgreementsTab />
+        </TabsContent>
+
+        <TabsContent value="funders" className="mt-4">
+          <FundersTab />
         </TabsContent>
 
         <TabsContent value="scenarios" className="mt-4">

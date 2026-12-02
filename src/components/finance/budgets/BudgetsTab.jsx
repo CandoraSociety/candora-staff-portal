@@ -8,8 +8,9 @@ import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from '@/components/ui/table';
 import {
-  Download, FlaskConical, Pencil, PiggyBank, Plus, Trash2, Upload,
+  Download, FileText, FlaskConical, FolderOpen, Pencil, PiggyBank, Plus, Trash2, Upload,
 } from 'lucide-react';
+import { groupByFunder, openPrivateFile } from '@/lib/funderDocs';
 import BudgetFormDialog from './BudgetFormDialog';
 import BudgetImportDialog from './BudgetImportDialog';
 import BudgetDetailDialog from './BudgetDetailDialog';
@@ -59,6 +60,11 @@ export default function BudgetsTab({ onExperiment }) {
     () => Object.fromEntries((agreements || []).map((agreement) => [agreement.id, agreement])),
     [agreements],
   );
+
+  const currentBudgetIds = useMemo(() => {
+    const funders = groupByFunder(agreements || [], rows);
+    return new Set(funders.map((funder) => funder.currentBudget?.id).filter(Boolean));
+  }, [agreements, rows]);
 
   const refresh = () => qc.invalidateQueries({ queryKey: ['finance-budgets'] });
 
@@ -115,7 +121,7 @@ export default function BudgetsTab({ onExperiment }) {
                     <TableHead className="hidden md:table-cell">Funder / owner</TableHead>
                     <TableHead className="hidden sm:table-cell">Year</TableHead>
                     <TableHead className="text-right">Total</TableHead>
-                    <TableHead className="w-[190px]" />
+                    <TableHead className="w-[230px]" />
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -141,9 +147,31 @@ export default function BudgetsTab({ onExperiment }) {
                         </Badge>
                       </TableCell>
                       <TableCell className="hidden md:table-cell text-sm text-muted-foreground">
-                        {budget.funder_name || '—'}
+                        <div className="flex items-center gap-1.5">
+                          <span>{budget.funder_name || '—'}</span>
+                          {currentBudgetIds.has(budget.id) && (
+                            <Badge
+                              variant="outline"
+                              className="border-emerald-200 bg-emerald-50 text-[10px] uppercase tracking-wide text-emerald-700"
+                            >
+                              Current
+                            </Badge>
+                          )}
+                        </div>
                         {budget.agreement_id && agreementById[budget.agreement_id] && (
-                          <span className="block text-xs">Agreement linked</span>
+                          agreementById[budget.agreement_id].file_uri ? (
+                            <button
+                              type="button"
+                              className="mt-0.5 flex items-center gap-1 text-xs text-foreground hover:underline"
+                              title="Open the agreement document"
+                              onClick={() => openPrivateFile(agreementById[budget.agreement_id].file_uri)}
+                            >
+                              <FileText className="h-3 w-3" />
+                              {agreementById[budget.agreement_id].name}
+                            </button>
+                          ) : (
+                            <span className="block text-xs">{agreementById[budget.agreement_id].name}</span>
+                          )
                         )}
                       </TableCell>
                       <TableCell className="hidden sm:table-cell text-sm text-muted-foreground">
@@ -154,6 +182,16 @@ export default function BudgetsTab({ onExperiment }) {
                       </TableCell>
                       <TableCell>
                         <div className="flex items-center justify-end gap-1">
+                          {budget.source_file_uri && (
+                            <Button
+                              size="icon"
+                              variant="ghost"
+                              title="Open the budget document"
+                              onClick={() => openPrivateFile(budget.source_file_uri)}
+                            >
+                              <FolderOpen className="h-4 w-4" />
+                            </Button>
+                          )}
                           <Button
                             size="icon"
                             variant="ghost"
@@ -226,6 +264,7 @@ export default function BudgetsTab({ onExperiment }) {
         open={!!detail}
         onOpenChange={(next) => !next && setDetail(null)}
         agreement={detail?.agreement_id ? agreementById[detail.agreement_id] : null}
+        isCurrent={!!detail && currentBudgetIds.has(detail.id)}
       />
     </div>
   );

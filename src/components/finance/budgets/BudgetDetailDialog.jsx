@@ -4,11 +4,12 @@ import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter,
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
 import { Download, FileSpreadsheet } from 'lucide-react';
 import { downloadBudgetWorkbook, formatMoney } from '@/lib/budgetExcel';
 import { sectionSummaries } from '@/lib/budgetMath';
 
-export default function BudgetDetailDialog({ budget, open, onOpenChange, agreement }) {
+export default function BudgetDetailDialog({ budget, open, onOpenChange, agreement, isCurrent = false }) {
   const [opening, setOpening] = useState(false);
 
   if (!budget) return null;
@@ -35,7 +36,17 @@ export default function BudgetDetailDialog({ budget, open, onOpenChange, agreeme
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-3xl max-h-[85vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>{budget.name}</DialogTitle>
+          <DialogTitle className="flex flex-wrap items-center gap-2">
+            {budget.name}
+            {isCurrent && (
+              <Badge
+                variant="outline"
+                className="border-emerald-200 bg-emerald-50 text-[10px] uppercase tracking-wide text-emerald-700"
+              >
+                Current budget
+              </Badge>
+            )}
+          </DialogTitle>
         </DialogHeader>
 
         <div className="flex flex-wrap gap-x-6 gap-y-1 text-sm text-muted-foreground">
