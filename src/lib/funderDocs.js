@@ -151,24 +151,82 @@ const buildDocuments = (group, currentAgreement, currentBudget) => {
   return docs.sort((a, b) => (b.isCurrent ? 1 : 0) - (a.isCurrent ? 1 : 0) || b.order - a.order);
 };
 
-export function groupByFunder(agreements = [], budgets = []) {
-  const groups = new Map();
+/**
+ * The name a card carries. The current agreement's wording wins, then whichever
+ * name most of the records use, so a card never flips on a stray spelling.
+ */
+const resolveFunderName = (agreements, budgets, currentAgreement) => {
+  const current = (currentAgreement?.funder_name || '').trim();
+  if (current) return current;
 
-  const ensure = (name) => {
-    const key = funderKey(name);
-    if (!groups.has(key)) {
-      groups.set(key, { key, name: funderLabel(name), agreements: [], budgets: [] });
-    }
-    return groups.get(key);
+  const names = [...agreements, ...budgets]
+    .map((record) => (record.funder_name || '').trim())
+    .filter(Boolean);
+  if (!names.length) return '';
+
+  const counts = new Map();
+  names.forEach((name) => {
+    const key = name.toLowerCase();
+    const entry = counts.get(key) || { name, count: 0 };
+    entry.count += 1;
+    counts.set(key, entry);
+  });
+
+  return [...counts.values()].sort((a, b) => b.count - a.count || a.name.localeCompare(b.name))[0].name;
+};
+
+export function groupByFunder(agreements = [], budgets = []) {
+  const nodes = new Map();
+  agreements.forEach((agreement) => nodes.set(`a:${agreement.id}`, { kind: 'agreement', record: agreement }));
+  budgets.forEach((budget) => nodes.set(`b:${budget.id}`, { kind: 'budget', record: budget }));
+
+  const parent = new Map();
+  [...nodes.keys()].forEach((id) => parent.set(id, id));
+
+  const find = (id) => {
+    let root = id;
+    while (parent.get(root) !== root) root = parent.get(root);
+    return root;
+  };
+  const union = (left, right) => {
+    const leftRoot = find(left);
+    const rightRoot = find(right);
+    if (leftRoot !== rightRoot) parent.set(leftRoot, rightRoot);
   };
 
-  agreements.forEach((agreement) => ensure(agreement.funder_name).agreements.push(agreement));
-  budgets.forEach((budget) => ensure(budget.funder_name).budgets.push(budget));
+  // A link on either side joins the pair, so a linked budget and agreement always
+  // land on the same card even if their funder names were typed differently.
+  agreements.forEach((agreement) => {
+    if (agreement.budget_id && nodes.has(`b:${agreement.budget_id}`)) {
+      union(`a:${agreement.id}`, `b:${agreement.budget_id}`);
+    }
+  });
+  budgets.forEach((budget) => {
+    if (budget.agreement_id && nodes.has(`a:${budget.agreement_id}`)) {
+      union(`b:${budget.id}`, `a:${budget.agreement_id}`);
+    }
+  });
 
-  return [...groups.values()]
-    .map((group) => {
-      const currentAgreement = pickCurrentAgreement(group.agreements);
-      const currentBudget = pickCurrentBudget(group.budgets, currentAgreement);
+  const components = new Map();
+  nodes.forEach((node, id) => {
+    const root = find(id);
+    if (!components.has(root)) components.set(root, []);
+    components.get(root).push(node);
+  });
+
+  return [...components.values()]
+    .map((members) => {
+      const groupAgreements = members.filter((m) => m.kind === 'agreement').map((m) => m.record);
+      const groupBudgets = members.filter((m) => m.kind === 'budget').map((m) => m.record);
+      const currentAgreement = pickCurrentAgreement(groupAgreements);
+      const currentBudget = pickCurrentBudget(groupBudgets, currentAgreement);
+      const name = resolveFunderName(groupAgreements, groupBudgets, currentAgreement);
+      const group = {
+        key: funderKey(name),
+        name: funderLabel(name),
+        agreements: groupAgreements,
+        budgets: groupBudgets,
+      };
       return {
         ...group,
         currentAgreement,

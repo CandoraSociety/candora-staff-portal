@@ -13,6 +13,8 @@ import {
 import { FileSpreadsheet, Plus, Trash2, X } from 'lucide-react';
 import { formatMoney, newId } from '@/lib/budgetExcel';
 import { linkBudgetToAgreement } from '@/lib/budgetLinks';
+import { findFundingConflicts, applyConflictChoices } from '@/lib/funderConflicts';
+import FunderConflictPrompt from './FunderConflictPrompt';
 
 const TYPES = [
   { value: 'master', label: 'Master budget' },
@@ -39,6 +41,7 @@ export default function BudgetFormDialog({ open, onOpenChange, budget, agreement
   const [primaryDoc, setPrimaryDoc] = useState({ name: '', uri: '' });
   const [secondaryDoc, setSecondaryDoc] = useState({ name: '', uri: '' });
   const [uploading, setUploading] = useState('');
+  const [conflictRows, setConflictRows] = useState(null);
 
   useEffect(() => {
     if (!open) return;
@@ -70,6 +73,7 @@ export default function BudgetFormDialog({ open, onOpenChange, budget, agreement
     }
     setError('');
     setUploading('');
+    setConflictRows(null);
   }, [open, budget]);
 
   const setField = (key, value) => setFields((prev) => ({ ...prev, [key]: value }));
@@ -107,6 +111,37 @@ export default function BudgetFormDialog({ open, onOpenChange, budget, agreement
       setError('Give the budget a name.');
       return;
     }
+
+    const linkedAgreement = agreements.find((item) => item.id === fields.agreement_id) || null;
+    if (linkedAgreement) {
+      const rows = findFundingConflicts(
+        {
+          funder_name: fields.funder_name,
+          budget_type: fields.budget_type,
+          period_start: fields.period_start,
+          period_end: fields.period_end,
+          total_amount: total,
+        },
+        linkedAgreement,
+      );
+      if (rows.length) {
+        setConflictRows(rows);
+        return;
+      }
+    }
+
+    await persist();
+  };
+
+  const resolveConflicts = async (choices) => {
+    const rows = conflictRows || [];
+    setConflictRows(null);
+    await persist(choices ? applyConflictChoices(rows, choices) : {});
+  };
+
+  const persist = async (resolution = {}) => {
+    const budgetPatch = resolution.budgetPatch || {};
+    const agreementPatch = resolution.agreementPatch || {};
     setSaving(true);
     setError('');
     try {
@@ -114,6 +149,7 @@ export default function BudgetFormDialog({ open, onOpenChange, budget, agreement
       const cleanSections = sections.map((section, index) => ({ ...section, display_order: index }));
       const payload = {
         ...fields,
+        ...budgetPatch,
         name: fields.name.trim(),
         agreement_id: fields.agreement_id || '',
         sections: cleanSections,
@@ -137,6 +173,9 @@ export default function BudgetFormDialog({ open, onOpenChange, budget, agreement
         agreementId: payload.agreement_id,
         previousAgreementId: budget?.agreement_id || '',
       });
+      if (payload.agreement_id && Object.keys(agreementPatch).length) {
+        await base44.entities.FunderAgreement.update(payload.agreement_id, agreementPatch);
+      }
       onSaved?.();
       onOpenChange(false);
     } catch (err) {
@@ -350,6 +389,15 @@ export default function BudgetFormDialog({ open, onOpenChange, budget, agreement
           <Button onClick={save} disabled={saving}>{saving ? 'Saving…' : 'Save budget'}</Button>
         </DialogFooter>
       </DialogContent>
+
+      <FunderConflictPrompt
+        open={!!conflictRows}
+        rows={conflictRows || []}
+        onOpenChange={(next) => {
+          if (!next) setConflictRows(null);
+        }}
+        onResolve={resolveConflicts}
+      />
     </Dialog>
   );
 }

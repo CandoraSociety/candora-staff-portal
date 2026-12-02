@@ -13,6 +13,8 @@ import {
 import { FileText, Trash2 } from 'lucide-react';
 import { formatMoney, newId } from '@/lib/budgetExcel';
 import { linkBudgetToAgreement } from '@/lib/budgetLinks';
+import { findFundingConflicts, applyConflictChoices } from '@/lib/funderConflicts';
+import FunderConflictPrompt from './FunderConflictPrompt';
 
 const EXTRACT_SCHEMA = {
   type: 'object',
@@ -135,9 +137,11 @@ export default function AgreementUploadDialog({ open, onOpenChange, budgets = []
   const [parsed, setParsed] = useState({
     reporting_deadlines: [], payment_schedule: [], other_dates: [], movement_rules: [],
   });
+  const [conflictRows, setConflictRows] = useState(null);
 
   const reset = () => {
     setFile(null); setFileUri(''); setExtracting(false); setSaving(false); setError(''); setNotice('');
+    setConflictRows(null);
     setFields({
       name: '', funder_name: '', agreement_type: 'contract', effective_date: '', end_date: '',
       total_value: '', budget_id: '', restricted_summary: '',
@@ -206,6 +210,34 @@ export default function AgreementUploadDialog({ open, onOpenChange, budgets = []
       setError('Give the agreement a name.');
       return;
     }
+
+    const linkedBudget = budgets.find((item) => item.id === fields.budget_id) || null;
+    if (linkedBudget) {
+      const rows = findFundingConflicts(linkedBudget, {
+        funder_name: fields.funder_name,
+        agreement_type: fields.agreement_type,
+        effective_date: fields.effective_date,
+        end_date: fields.end_date,
+        total_value: fields.total_value === '' ? undefined : Number(fields.total_value),
+      });
+      if (rows.length) {
+        setConflictRows(rows);
+        return;
+      }
+    }
+
+    await persist();
+  };
+
+  const resolveConflicts = async (choices) => {
+    const rows = conflictRows || [];
+    setConflictRows(null);
+    await persist(choices ? applyConflictChoices(rows, choices) : {});
+  };
+
+  const persist = async (resolution = {}) => {
+    const agreementPatch = resolution.agreementPatch || {};
+    const budgetPatch = resolution.budgetPatch || {};
     setSaving(true);
     setError('');
     try {
@@ -229,11 +261,12 @@ export default function AgreementUploadDialog({ open, onOpenChange, budgets = []
       const budget = budgets.find((item) => item.id === fields.budget_id);
       const created = await base44.entities.FunderAgreement.create({
         name: fields.name.trim(),
-        funder_name: fields.funder_name,
+        funder_name: agreementPatch.funder_name ?? fields.funder_name,
         agreement_type: fields.agreement_type,
-        effective_date: fields.effective_date || undefined,
-        end_date: fields.end_date || undefined,
-        total_value: fields.total_value === '' ? undefined : Number(fields.total_value),
+        effective_date: (agreementPatch.effective_date ?? fields.effective_date) || undefined,
+        end_date: (agreementPatch.end_date ?? fields.end_date) || undefined,
+        total_value:
+          agreementPatch.total_value ?? (fields.total_value === '' ? undefined : Number(fields.total_value)),
         budget_id: fields.budget_id || '',
         budget_name: budget?.name || '',
         file_name: file?.name || '',
@@ -253,6 +286,9 @@ export default function AgreementUploadDialog({ open, onOpenChange, budgets = []
           budgetName: budget?.name || '',
           agreementId: created.id,
         });
+        if (Object.keys(budgetPatch).length) {
+          await base44.entities.Budget.update(fields.budget_id, budgetPatch);
+        }
       }
       onSaved?.();
       reset();
@@ -294,6 +330,7 @@ export default function AgreementUploadDialog({ open, onOpenChange, budgets = []
     <Dialog
       open={open}
       onOpenChange={(next) => {
+        if (!next && conflictRows) return;
         if (!next) reset();
         onOpenChange(next);
       }}
@@ -419,6 +456,15 @@ export default function AgreementUploadDialog({ open, onOpenChange, budgets = []
           </Button>
         </DialogFooter>
       </DialogContent>
+
+      <FunderConflictPrompt
+        open={!!conflictRows}
+        rows={conflictRows || []}
+        onOpenChange={(next) => {
+          if (!next) setConflictRows(null);
+        }}
+        onResolve={resolveConflicts}
+      />
     </Dialog>
   );
 }
