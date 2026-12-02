@@ -214,7 +214,11 @@ export default function BudgetsTab({ onExperiment }) {
       <BudgetImportDialog
         open={importOpen}
         onOpenChange={setImportOpen}
-        onSaved={refresh}
+        agreements={agreements || []}
+        onSaved={() => {
+          refresh();
+          qc.invalidateQueries({ queryKey: ['finance-agreements'] });
+        }}
       />
 
       <BudgetDetailDialog

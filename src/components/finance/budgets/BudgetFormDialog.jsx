@@ -10,8 +10,9 @@ import { Textarea } from '@/components/ui/textarea';
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from '@/components/ui/select';
-import { Plus, Trash2 } from 'lucide-react';
+import { FileSpreadsheet, Plus, Trash2, X } from 'lucide-react';
 import { formatMoney, newId } from '@/lib/budgetExcel';
+import { linkBudgetToAgreement } from '@/lib/budgetLinks';
 
 const TYPES = [
   { value: 'master', label: 'Master budget' },
@@ -35,6 +36,9 @@ export default function BudgetFormDialog({ open, onOpenChange, budget, agreement
   const [lines, setLines] = useState([]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const [primaryDoc, setPrimaryDoc] = useState({ name: '', uri: '' });
+  const [secondaryDoc, setSecondaryDoc] = useState({ name: '', uri: '' });
+  const [uploading, setUploading] = useState('');
 
   useEffect(() => {
     if (!open) return;
@@ -51,6 +55,8 @@ export default function BudgetFormDialog({ open, onOpenChange, budget, agreement
       });
       setSections(budget.sections || []);
       setLines(budget.lines || []);
+      setPrimaryDoc({ name: budget.source_file_name || '', uri: budget.source_file_uri || '' });
+      setSecondaryDoc({ name: budget.secondary_file_name || '', uri: budget.secondary_file_uri || '' });
     } else {
       const first = blankSection();
       setFields({
@@ -59,11 +65,30 @@ export default function BudgetFormDialog({ open, onOpenChange, budget, agreement
       });
       setSections([{ ...first, name: 'Programs' }]);
       setLines([blankLine(first.id)]);
+      setPrimaryDoc({ name: '', uri: '' });
+      setSecondaryDoc({ name: '', uri: '' });
     }
     setError('');
+    setUploading('');
   }, [open, budget]);
 
   const setField = (key, value) => setFields((prev) => ({ ...prev, [key]: value }));
+
+  const uploadDoc = async (which, file) => {
+    if (!file) return;
+    setUploading(which);
+    setError('');
+    try {
+      const uploaded = await base44.integrations.Core.UploadPrivateFile({ file });
+      const doc = { name: file.name, uri: uploaded.file_uri };
+      if (which === 'primary') setPrimaryDoc(doc);
+      else setSecondaryDoc(doc);
+    } catch (err) {
+      setError(err.message || 'Could not upload that document.');
+    } finally {
+      setUploading('');
+    }
+  };
 
   const updateLine = (id, key, value) =>
     setLines((prev) => prev.map((line) => (line.id === id ? { ...line, [key]: value } : line)));
@@ -97,10 +122,21 @@ export default function BudgetFormDialog({ open, onOpenChange, budget, agreement
           .map((line) => ({ ...line, amount: Number(line.amount) || 0 })),
         total_amount: total,
         source_kind: budget?.source_kind || 'manual',
+        source_file_name: primaryDoc.name,
+        source_file_uri: primaryDoc.uri,
+        secondary_file_name: secondaryDoc.name,
+        secondary_file_uri: secondaryDoc.uri,
         created_by_name: budget?.created_by_name || me?.full_name || me?.email || '',
       };
-      if (budget) await base44.entities.Budget.update(budget.id, payload);
-      else await base44.entities.Budget.create(payload);
+      const saved = budget
+        ? await base44.entities.Budget.update(budget.id, payload)
+        : await base44.entities.Budget.create(payload);
+      await linkBudgetToAgreement({
+        budgetId: saved?.id || budget?.id,
+        budgetName: payload.name,
+        agreementId: payload.agreement_id,
+        previousAgreementId: budget?.agreement_id || '',
+      });
       onSaved?.();
       onOpenChange(false);
     } catch (err) {
@@ -163,6 +199,58 @@ export default function BudgetFormDialog({ open, onOpenChange, budget, agreement
           <div>
             <Label>Period end</Label>
             <Input type="date" value={fields.period_end} onChange={(e) => setField('period_end', e.target.value)} />
+          </div>
+        </div>
+
+        <div className="space-y-2">
+          <h3 className="text-sm font-semibold">Budget documents</h3>
+          <div className="grid gap-3 sm:grid-cols-2">
+            {[
+              {
+                key: 'primary',
+                label: 'Primary document',
+                doc: primaryDoc,
+                hint: 'Sections and lines are read from this one.',
+              },
+              {
+                key: 'secondary',
+                label: 'Secondary document (optional)',
+                doc: secondaryDoc,
+                hint: 'A supporting schedule or backup version — nothing is read from it.',
+              },
+            ].map((slot) => (
+              <div key={slot.key} className="rounded-lg border p-3">
+                <Label>{slot.label}</Label>
+                <p className="mt-1 text-xs text-muted-foreground">{slot.hint}</p>
+                {slot.doc.name && (
+                  <div className="mt-2 flex items-center gap-2">
+                    <FileSpreadsheet className="h-4 w-4 shrink-0 text-muted-foreground" />
+                    <span className="truncate text-sm">{slot.doc.name}</span>
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      className="ml-auto shrink-0"
+                      onClick={() =>
+                        slot.key === 'primary'
+                          ? setPrimaryDoc({ name: '', uri: '' })
+                          : setSecondaryDoc({ name: '', uri: '' })
+                      }
+                    >
+                      <X className="h-4 w-4 text-destructive" />
+                    </Button>
+                  </div>
+                )}
+                <Input
+                  type="file"
+                  className="mt-2"
+                  accept=".xlsx,.xlsm,.csv,.pdf,.doc,.docx"
+                  onChange={(e) => uploadDoc(slot.key, e.target.files?.[0])}
+                />
+                {uploading === slot.key && (
+                  <p className="mt-1 text-xs text-muted-foreground">Uploading…</p>
+                )}
+              </div>
+            ))}
           </div>
         </div>
 

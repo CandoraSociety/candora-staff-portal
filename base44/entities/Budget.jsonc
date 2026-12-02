@@ -139,11 +139,20 @@
       "description": "manual = built in the portal; excel = recreated from an uploaded workbook"
     },
     "source_file_name": {
-      "type": "string"
+      "type": "string",
+      "description": "File name of the primary budget document \u2014 the one the sections and lines are read from"
     },
     "source_file_uri": {
       "type": "string",
-      "description": "The uploaded workbook in private storage"
+      "description": "The primary budget document in private storage"
+    },
+    "secondary_file_name": {
+      "type": "string",
+      "description": "File name of a secondary budget document, when there is more than one \u2014 a supporting schedule or backup version. Nothing is read from it."
+    },
+    "secondary_file_uri": {
+      "type": "string",
+      "description": "The secondary budget document in private storage"
     },
     "sharepoint_path": {
       "type": "string",

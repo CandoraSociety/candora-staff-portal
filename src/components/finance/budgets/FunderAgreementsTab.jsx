@@ -91,7 +91,14 @@ export default function FunderAgreementsTab() {
           </CardContent>
         </Card>
 
-        <AgreementDetail agreement={selected} />
+        <AgreementDetail
+          agreement={selected}
+          budgets={budgets || []}
+          onLinked={() => {
+            qc.invalidateQueries({ queryKey: ['finance-agreements'] });
+            qc.invalidateQueries({ queryKey: ['finance-budgets'] });
+          }}
+        />
       </div>
 
       <AgreementUploadDialog

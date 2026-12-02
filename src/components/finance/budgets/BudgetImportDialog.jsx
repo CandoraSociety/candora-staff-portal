@@ -11,6 +11,7 @@ import {
 } from '@/components/ui/select';
 import { FileSpreadsheet, Trash2 } from 'lucide-react';
 import { formatMoney, parseBudgetRows, readWorkbookRows } from '@/lib/budgetExcel';
+import { linkBudgetToAgreement } from '@/lib/budgetLinks';
 
 const TYPES = [
   { value: 'master', label: 'Master budget' },
@@ -20,25 +21,31 @@ const TYPES = [
   { value: 'department', label: 'Department budget' },
 ];
 
-export default function BudgetImportDialog({ open, onOpenChange, onSaved }) {
+export default function BudgetImportDialog({ open, onOpenChange, agreements = [], onSaved }) {
   const [file, setFile] = useState(null);
+  const [secondaryFile, setSecondaryFile] = useState(null);
   const [parsing, setParsing] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [fields, setFields] = useState({
     name: '', budget_type: 'project', fiscal_year: String(new Date().getFullYear()), funder_name: '',
+    agreement_id: '',
   });
   const [sections, setSections] = useState([]);
   const [lines, setLines] = useState([]);
 
   const reset = () => {
     setFile(null);
+    setSecondaryFile(null);
     setParsing(false);
     setSaving(false);
     setError('');
     setNotice('');
-    setFields({ name: '', budget_type: 'project', fiscal_year: String(new Date().getFullYear()), funder_name: '' });
+    setFields({
+      name: '', budget_type: 'project', fiscal_year: String(new Date().getFullYear()), funder_name: '',
+      agreement_id: '',
+    });
     setSections([]);
     setLines([]);
   };
@@ -106,9 +113,16 @@ export default function BudgetImportDialog({ open, onOpenChange, onSaved }) {
         }
       }
 
-      await base44.entities.Budget.create({
+      let secondaryUri = '';
+      if (secondaryFile) {
+        const uploaded = await base44.integrations.Core.UploadPrivateFile({ file: secondaryFile });
+        secondaryUri = uploaded.file_uri;
+      }
+
+      const created = await base44.entities.Budget.create({
         ...fields,
         name: fields.name.trim(),
+        agreement_id: fields.agreement_id || '',
         sections: sections.map((section, index) => ({ ...section, display_order: index })),
         lines: lines
           .filter((line) => line.name.trim())
@@ -117,8 +131,16 @@ export default function BudgetImportDialog({ open, onOpenChange, onSaved }) {
         source_kind: 'excel',
         source_file_name: file?.name || '',
         source_file_uri: fileUri,
+        secondary_file_name: secondaryFile?.name || '',
+        secondary_file_uri: secondaryUri,
         sharepoint_path: sharepointPath,
         created_by_name: me?.full_name || me?.email || '',
+      });
+
+      await linkBudgetToAgreement({
+        budgetId: created?.id,
+        budgetName: fields.name.trim(),
+        agreementId: fields.agreement_id || '',
       });
 
       if (sharepointNote) setNotice(sharepointNote);
@@ -148,8 +170,8 @@ export default function BudgetImportDialog({ open, onOpenChange, onSaved }) {
         <div className="rounded-lg border border-dashed p-4 text-center">
           <FileSpreadsheet className="mx-auto mb-2 h-8 w-8 text-muted-foreground" />
           <p className="text-sm text-muted-foreground">
-            Upload an Excel budget (.xlsx). The original is filed in SharePoint under Finance - Budgets
-            and its sections and lines are recreated below, ready to check and edit.
+            Upload the primary budget workbook (.xlsx). The original is filed in SharePoint under
+            Finance - Budgets and its sections and lines are recreated below, ready to check and edit.
           </p>
           <Input
             type="file"
@@ -193,6 +215,38 @@ export default function BudgetImportDialog({ open, onOpenChange, onSaved }) {
                   onChange={(e) => setFields({ ...fields, funder_name: e.target.value })}
                   placeholder="Optional"
                 />
+              </div>
+              <div className="sm:col-span-2">
+                <Label>Linked funder agreement</Label>
+                <Select
+                  value={fields.agreement_id || 'none'}
+                  onValueChange={(value) =>
+                    setFields({ ...fields, agreement_id: value === 'none' ? '' : value })
+                  }
+                >
+                  <SelectTrigger><SelectValue placeholder="None" /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="none">None</SelectItem>
+                    {agreements.map((agreement) => (
+                      <SelectItem key={agreement.id} value={agreement.id}>{agreement.name}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="sm:col-span-2">
+                <Label>Secondary document (optional)</Label>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  A second budget document — a supporting schedule or backup version. Nothing is read from it.
+                </p>
+                <Input
+                  type="file"
+                  className="mt-2"
+                  accept=".xlsx,.xlsm,.csv,.pdf,.doc,.docx"
+                  onChange={(e) => setSecondaryFile(e.target.files?.[0] || null)}
+                />
+                {secondaryFile && (
+                  <p className="mt-1 text-xs text-muted-foreground">{secondaryFile.name}</p>
+                )}
               </div>
             </div>
 

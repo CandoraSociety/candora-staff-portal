@@ -1,12 +1,16 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { format, parseISO } from 'date-fns';
 import { base44 } from '@/api/base44Client';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import {
+  Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
+} from '@/components/ui/select';
 import { CalendarDays, FileText, List } from 'lucide-react';
 import AgreementCalendar from './AgreementCalendar';
 import { formatMoney } from '@/lib/budgetExcel';
+import { setAgreementBudget } from '@/lib/budgetLinks';
 
 const TYPE_LABEL = {
   contract: 'Contract',
@@ -25,9 +29,33 @@ const dateLabel = (value) => {
   }
 };
 
-export default function AgreementDetail({ agreement }) {
+export default function AgreementDetail({ agreement, budgets = [], onLinked }) {
   const [view, setView] = useState('list');
   const [opening, setOpening] = useState(false);
+  const [budgetId, setBudgetId] = useState('');
+  const [savingBudget, setSavingBudget] = useState(false);
+
+  useEffect(() => {
+    setBudgetId(agreement?.budget_id || '');
+  }, [agreement?.id, agreement?.budget_id]);
+
+  const changeBudget = async (value) => {
+    if (!agreement) return;
+    const nextId = value === 'none' ? '' : value;
+    setSavingBudget(true);
+    try {
+      await setAgreementBudget({
+        agreementId: agreement.id,
+        budgetId: nextId,
+        budgetName: budgets.find((budget) => budget.id === nextId)?.name || '',
+        previousBudgetId: agreement.budget_id || '',
+      });
+      setBudgetId(nextId);
+      onLinked?.();
+    } finally {
+      setSavingBudget(false);
+    }
+  };
 
   const events = useMemo(() => {
     if (!agreement) return [];
@@ -116,8 +144,24 @@ export default function AgreementDetail({ agreement }) {
           <div className="flex flex-wrap gap-x-6 gap-y-1 text-sm text-muted-foreground">
             {agreement.effective_date && <span>From {dateLabel(agreement.effective_date)}</span>}
             {agreement.end_date && <span>To {dateLabel(agreement.end_date)}</span>}
-            {agreement.budget_name && <span>Budget: {agreement.budget_name}</span>}
             {agreement.sharepoint_path && <span>Filed in {agreement.sharepoint_path}</span>}
+          </div>
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+              Linked budget
+            </span>
+            <Select value={budgetId || 'none'} onValueChange={changeBudget} disabled={savingBudget}>
+              <SelectTrigger className="h-8 w-64">
+                <SelectValue placeholder="Not linked" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="none">Not linked</SelectItem>
+                {budgets.map((budget) => (
+                  <SelectItem key={budget.id} value={budget.id}>{budget.name}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            {savingBudget && <span className="text-xs text-muted-foreground">Saving…</span>}
           </div>
           {agreement.restricted_summary && (
             <p className="mt-3 rounded-md bg-muted/50 p-3 text-sm">{agreement.restricted_summary}</p>

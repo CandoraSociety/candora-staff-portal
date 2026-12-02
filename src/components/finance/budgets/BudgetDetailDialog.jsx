@@ -15,13 +15,16 @@ export default function BudgetDetailDialog({ budget, open, onOpenChange, agreeme
   const sections = sectionSummaries(budget);
   const total = (budget.lines || []).reduce((sum, line) => sum + (Number(line.amount) || 0), 0);
 
-  const openSource = async () => {
-    if (!budget.source_file_uri) return;
+  const documents = [
+    { uri: budget.source_file_uri, name: budget.source_file_name, fallback: 'Primary document' },
+    { uri: budget.secondary_file_uri, name: budget.secondary_file_name, fallback: 'Secondary document' },
+  ].filter((doc) => doc.uri);
+
+  const openDoc = async (fileUri) => {
+    if (!fileUri) return;
     setOpening(true);
     try {
-      const { signed_url } = await base44.integrations.Core.CreateFileSignedUrl({
-        file_uri: budget.source_file_uri,
-      });
+      const { signed_url } = await base44.integrations.Core.CreateFileSignedUrl({ file_uri: fileUri });
       window.open(signed_url, '_blank', 'noopener');
     } finally {
       setOpening(false);
@@ -82,13 +85,13 @@ export default function BudgetDetailDialog({ budget, open, onOpenChange, agreeme
 
         <div className="flex items-center justify-between border-t pt-3">
           <span className="text-sm font-semibold">Total: {formatMoney(total)}</span>
-          <div className="flex gap-2">
-            {budget.source_file_uri && (
-              <Button variant="outline" onClick={openSource} disabled={opening}>
+          <div className="flex flex-wrap justify-end gap-2">
+            {documents.map((doc) => (
+              <Button key={doc.uri} variant="outline" onClick={() => openDoc(doc.uri)} disabled={opening}>
                 <FileSpreadsheet className="h-4 w-4" />
-                {opening ? 'Opening…' : budget.source_file_name || 'Original workbook'}
+                {opening ? 'Opening…' : doc.name || doc.fallback}
               </Button>
-            )}
+            ))}
             <Button onClick={() => downloadBudgetWorkbook(budget)}>
               <Download className="h-4 w-4" /> Export Excel
             </Button>

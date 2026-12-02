@@ -12,6 +12,7 @@ import {
 } from '@/components/ui/select';
 import { FileText, Trash2 } from 'lucide-react';
 import { formatMoney, newId } from '@/lib/budgetExcel';
+import { linkBudgetToAgreement } from '@/lib/budgetLinks';
 
 const EXTRACT_SCHEMA = {
   type: 'object',
@@ -226,7 +227,7 @@ export default function AgreementUploadDialog({ open, onOpenChange, budgets = []
       }
 
       const budget = budgets.find((item) => item.id === fields.budget_id);
-      await base44.entities.FunderAgreement.create({
+      const created = await base44.entities.FunderAgreement.create({
         name: fields.name.trim(),
         funder_name: fields.funder_name,
         agreement_type: fields.agreement_type,
@@ -246,6 +247,13 @@ export default function AgreementUploadDialog({ open, onOpenChange, budgets = []
         parsed_at: new Date().toISOString(),
         created_by_name: me?.full_name || me?.email || '',
       });
+      if (created?.id && fields.budget_id) {
+        await linkBudgetToAgreement({
+          budgetId: fields.budget_id,
+          budgetName: budget?.name || '',
+          agreementId: created.id,
+        });
+      }
       onSaved?.();
       reset();
       onOpenChange(false);
