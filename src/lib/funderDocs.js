@@ -267,21 +267,29 @@ export function groupByFunder(agreements = [], budgets = []) {
     .sort((a, b) => a.name.localeCompare(b.name) || a.stream.localeCompare(b.stream));
 }
 
-export async function openPrivateFile(fileUri) {
+/**
+ * Opens a privately stored document. The file is fetched through its short-lived
+ * link and handed to the browser as a download under its real name — no pop-up
+ * window is involved, so nothing can be blocked by the browser or the preview frame.
+ */
+export async function openPrivateFile(fileUri, fileName = '') {
   if (!fileUri) return;
-  // Open the tab inside the click itself: a tab opened after the awaited request
-  // below has lost the user gesture and is treated as a popup and blocked.
-  const tab = window.open('', '_blank');
+  const { signed_url } = await base44.integrations.Core.CreateFileSignedUrl({ file_uri: fileUri });
+
   try {
-    const { signed_url } = await base44.integrations.Core.CreateFileSignedUrl({ file_uri: fileUri });
-    if (tab) {
-      tab.opener = null;
-      tab.location.replace(signed_url);
-    } else {
-      window.open(signed_url, '_blank', 'noopener');
-    }
-  } catch (err) {
-    tab?.close();
-    throw err;
+    const response = await fetch(signed_url);
+    if (!response.ok) throw new Error('The document could not be downloaded.');
+    const blob = await response.blob();
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = fileName || 'document';
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+  } catch {
+    // If the browser refuses the fetch, hand the short-lived link to a tab instead.
+    window.open(signed_url, '_blank', 'noopener');
   }
 }

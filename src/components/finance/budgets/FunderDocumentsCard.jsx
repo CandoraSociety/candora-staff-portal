@@ -14,11 +14,11 @@ export default function FunderDocumentsCard({ funder, onChanged }) {
   const [openingId, setOpeningId] = useState('');
   const [editOpen, setEditOpen] = useState(false);
 
-  const open = async (id, fileUri) => {
+  const open = async (id, fileUri, fileName) => {
     if (!fileUri) return;
     setOpeningId(id);
     try {
-      await openPrivateFile(fileUri);
+      await openPrivateFile(fileUri, fileName);
     } finally {
       setOpeningId('');
     }
@@ -49,7 +49,7 @@ export default function FunderDocumentsCard({ funder, onChanged }) {
             key={file.id}
             size="sm"
             variant="outline"
-            onClick={() => open(file.id, file.uri)}
+            onClick={() => open(file.id, file.uri, file.name)}
             disabled={openingId === file.id}
             title={file.name}
           >
@@ -109,7 +109,7 @@ export default function FunderDocumentsCard({ funder, onChanged }) {
             meta: agreementMeta(currentAgreement),
             contract: contractNumber(currentAgreement),
             files: currentAgreement.file_uri
-              ? [{ id: `ag-${currentAgreement.id}`, uri: currentAgreement.file_uri, name: currentAgreement.file_name || '', label: 'Open agreement' }]
+              ? [{ id: `ag-${currentAgreement.id}`, uri: currentAgreement.file_uri, name: currentAgreement.file_name || '', label: 'Download agreement' }]
               : [],
           })}
 
@@ -122,10 +122,10 @@ export default function FunderDocumentsCard({ funder, onChanged }) {
             meta: budgetMeta(currentBudget),
             files: [
               currentBudget.source_file_uri
-                ? { id: `bd-${currentBudget.id}-p`, uri: currentBudget.source_file_uri, name: currentBudget.source_file_name || '', label: 'Open budget' }
+                ? { id: `bd-${currentBudget.id}-p`, uri: currentBudget.source_file_uri, name: currentBudget.source_file_name || '', label: 'Download budget' }
                 : null,
               currentBudget.secondary_file_uri
-                ? { id: `bd-${currentBudget.id}-s`, uri: currentBudget.secondary_file_uri, name: currentBudget.secondary_file_name || '', label: 'Open supporting doc' }
+                ? { id: `bd-${currentBudget.id}-s`, uri: currentBudget.secondary_file_uri, name: currentBudget.secondary_file_name || '', label: 'Download supporting doc' }
                 : null,
             ].filter(Boolean),
           })}
@@ -157,8 +157,8 @@ export default function FunderDocumentsCard({ funder, onChanged }) {
                 <Button
                   size="icon"
                   variant="ghost"
-                  title={`Open ${doc.fileName}`}
-                  onClick={() => open(doc.id, doc.uri)}
+                  title={`Download ${doc.fileName}`}
+                  onClick={() => open(doc.id, doc.uri, doc.fileName)}
                   disabled={openingId === doc.id}
                 >
                   <FolderOpen className="h-4 w-4" />

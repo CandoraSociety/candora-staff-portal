@@ -166,8 +166,8 @@ export default function BudgetsTab({ onExperiment }) {
                             <button
                               type="button"
                               className="mt-0.5 flex items-center gap-1 text-xs text-foreground hover:underline"
-                              title="Open the agreement document"
-                              onClick={() => openPrivateFile(agreementById[budget.agreement_id].file_uri)}
+                              title="Download the agreement document"
+                              onClick={() => openPrivateFile(agreementById[budget.agreement_id].file_uri, agreementById[budget.agreement_id].file_name)}
                             >
                               <FileText className="h-3 w-3" />
                               {agreementById[budget.agreement_id].name}
@@ -189,8 +189,8 @@ export default function BudgetsTab({ onExperiment }) {
                             <Button
                               size="icon"
                               variant="ghost"
-                              title="Open the budget document"
-                              onClick={() => openPrivateFile(budget.source_file_uri)}
+                              title="Download the budget document"
+                              onClick={() => openPrivateFile(budget.source_file_uri, budget.source_file_name)}
                             >
                               <FolderOpen className="h-4 w-4" />
                             </Button>

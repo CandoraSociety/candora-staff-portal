@@ -113,8 +113,8 @@ export default function FunderAgreementsTab() {
                         size="icon"
                         variant="ghost"
                         className="mt-1 shrink-0"
-                        title="Open the agreement document"
-                        onClick={() => openPrivateFile(agreement.file_uri)}
+                        title="Download the agreement document"
+                        onClick={() => openPrivateFile(agreement.file_uri, agreement.file_name)}
                       >
                         <FolderOpen className="h-4 w-4" />
                       </Button>

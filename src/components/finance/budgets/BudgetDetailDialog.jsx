@@ -21,11 +21,11 @@ export default function BudgetDetailDialog({ budget, open, onOpenChange, agreeme
     { uri: budget.secondary_file_uri, name: budget.secondary_file_name, fallback: 'Secondary document' },
   ].filter((doc) => doc.uri);
 
-  const openDoc = async (fileUri) => {
+  const openDoc = async (fileUri, fileName) => {
     if (!fileUri) return;
     setOpening(true);
     try {
-      await openPrivateFile(fileUri);
+      await openPrivateFile(fileUri, fileName);
     } finally {
       setOpening(false);
     }
@@ -102,9 +102,9 @@ export default function BudgetDetailDialog({ budget, open, onOpenChange, agreeme
           <span className="text-sm font-semibold">Total: {formatMoney(total)}</span>
           <div className="flex flex-wrap justify-end gap-2">
             {documents.map((doc) => (
-              <Button key={doc.uri} variant="outline" onClick={() => openDoc(doc.uri)} disabled={opening}>
+              <Button key={doc.uri} variant="outline" onClick={() => openDoc(doc.uri, doc.name)} disabled={opening}>
                 <FileSpreadsheet className="h-4 w-4" />
-                {opening ? 'Opening…' : doc.name || doc.fallback}
+                {opening ? 'Downloading…' : `Download ${doc.fallback}`}
               </Button>
             ))}
             <Button onClick={() => downloadBudgetWorkbook(budget)}>
