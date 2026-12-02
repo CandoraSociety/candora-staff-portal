@@ -6,7 +6,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { ArrowDownToLine, ArrowUpFromLine, Ban, CheckCircle2, FileText, Pencil, Plus, Search, Send, Trash2 } from 'lucide-react';
+import { ArrowDownToLine, ArrowUpFromLine, Ban, CalendarClock, CheckCircle2, FileText, Pencil, Plus, Search, Send, Trash2 } from 'lucide-react';
 import { format } from 'date-fns';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
@@ -14,6 +14,8 @@ import InvoiceEditDialog from '@/components/finance/invoicegen/InvoiceEditDialog
 import InvoiceViewButton from '@/components/finance/invoicegen/InvoiceViewButton';
 import CustomersTab from '@/components/finance/invoicegen/CustomersTab';
 import InvoiceDeleteDialog from '@/components/finance/invoicegen/InvoiceDeleteDialog';
+import InvoiceSendButton from '@/components/finance/invoicegen/InvoiceSendButton';
+import GenerateMonthlyInvoicesDialog from '@/components/finance/invoicegen/GenerateMonthlyInvoicesDialog';
 
 const MODES = [
   { value: 'receivable', label: 'Invoices to Customers', icon: ArrowDownToLine, desc: 'Create and send invoices to people who need to pay Candora.' },
@@ -40,6 +42,7 @@ export default function FinanceInvoiceGenerator() {
   const [editOpen, setEditOpen] = useState(false);
   const [editing, setEditing] = useState(null); // invoice being edited, null = new
   const [deleteOpen, setDeleteOpen] = useState(false);
+  const [generateOpen, setGenerateOpen] = useState(false);
   const [deleting, setDeleting] = useState(null); // invoice pending deletion
 
   const { data: invoices = [], isLoading } = useQuery({
@@ -156,9 +159,17 @@ export default function FinanceInvoiceGenerator() {
             </SelectContent>
           </Select>
         </div>
-        <Button className="gap-2" onClick={() => { setEditing(null); setEditOpen(true); }}>
-          <Plus className="w-4 h-4" />New {mode === 'receivable' ? 'Customer Invoice' : 'Vendor Invoice'}
-        </Button>
+        <div className="flex items-center gap-2">
+          {mode === 'receivable' && (
+            <Button variant="outline" className="gap-2" onClick={() => setGenerateOpen(true)}
+              title="Create the monthly invoices for a month that was missed">
+              <CalendarClock className="w-4 h-4" />Monthly invoices
+            </Button>
+          )}
+          <Button className="gap-2" onClick={() => { setEditing(null); setEditOpen(true); }}>
+            <Plus className="w-4 h-4" />New {mode === 'receivable' ? 'Customer Invoice' : 'Vendor Invoice'}
+          </Button>
+        </div>
       </div>
 
       {isLoading ? (
@@ -201,6 +212,9 @@ export default function FinanceInvoiceGenerator() {
                       <td className="px-3 py-2">
                         <div className="flex items-center justify-center gap-1 flex-wrap">
                           <InvoiceViewButton invoice={r} />
+                          {(r.status === 'draft' || r.status === 'to_be_sent' || r.status === 'issued') && (
+                            <InvoiceSendButton invoice={r} onSent={refresh} />
+                          )}
                           {(r.status === 'draft' || r.status === 'to_be_sent') && (
                             <Button variant="ghost" size="sm" className="h-7 px-2" onClick={() => { setEditing(r); setEditOpen(true); }} title="Edit">
                               <Pencil className="w-4 h-4" />
@@ -252,6 +266,12 @@ export default function FinanceInvoiceGenerator() {
         invoice={editing}
         defaultType={mode}
         onSaved={refresh}
+      />
+
+      <GenerateMonthlyInvoicesDialog
+        open={generateOpen}
+        onOpenChange={setGenerateOpen}
+        onGenerated={refresh}
       />
 
       <InvoiceDeleteDialog

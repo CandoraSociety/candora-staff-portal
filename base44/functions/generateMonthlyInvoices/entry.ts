@@ -10,8 +10,15 @@ Deno.serve(async (req) => {
   try {
     const base44 = createClientFromRequest(req);
 
+    // The month being billed: the current month for the scheduled run, or a
+    // month named by staff when a past invoice has to be generated.
+    const body = await req.json().catch(() => ({}));
+    const requested = typeof body?.month === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(body.month)
+      ? body.month
+      : null;
+
     // Current month in Candora's timezone — en-CA gives YYYY-MM
-    const ym = new Intl.DateTimeFormat('en-CA', {
+    const ym = requested || new Intl.DateTimeFormat('en-CA', {
       timeZone: AB_TIME_ZONE, year: 'numeric', month: '2-digit',
     }).format(new Date());
     const invoiceDate = `${ym}-01`;
