@@ -2,15 +2,17 @@ import React, { useState } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
-import { Building2, FileSignature, FolderOpen, PiggyBank } from 'lucide-react';
+import { Building2, FileSignature, FolderOpen, Pencil, PiggyBank } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { agreementMeta, budgetMeta, contractNumber, openPrivateFile } from '@/lib/funderDocs';
+import FunderProfileDialog from './FunderProfileDialog';
 
 const PAST_STYLE = 'border-slate-200 bg-slate-50 text-slate-600';
 const CURRENT_STYLE = 'border-emerald-200 bg-emerald-50 text-emerald-700';
 
-export default function FunderDocumentsCard({ funder }) {
+export default function FunderDocumentsCard({ funder, onChanged }) {
   const [openingId, setOpeningId] = useState('');
+  const [editOpen, setEditOpen] = useState(false);
 
   const open = async (id, fileUri) => {
     if (!fileUri) return;
@@ -81,9 +83,19 @@ export default function FunderDocumentsCard({ funder }) {
               </p>
             </div>
           </div>
-          <Badge variant="outline" className="shrink-0">
-            {funder.documents.length} doc{funder.documents.length === 1 ? '' : 's'}
-          </Badge>
+          <div className="flex shrink-0 items-center gap-1">
+            <Badge variant="outline">
+              {funder.documents.length} doc{funder.documents.length === 1 ? '' : 's'}
+            </Badge>
+            <Button
+              size="icon"
+              variant="ghost"
+              title="Edit funder details"
+              onClick={() => setEditOpen(true)}
+            >
+              <Pencil className="h-4 w-4" />
+            </Button>
+          </div>
         </div>
       </CardHeader>
 
@@ -156,6 +168,13 @@ export default function FunderDocumentsCard({ funder }) {
           </div>
         )}
       </CardContent>
+
+      <FunderProfileDialog
+        funder={funder}
+        open={editOpen}
+        onOpenChange={setEditOpen}
+        onSaved={onChanged}
+      />
     </Card>
   );
 }

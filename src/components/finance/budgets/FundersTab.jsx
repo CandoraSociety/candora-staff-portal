@@ -1,11 +1,12 @@
 import React, { useMemo } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
 import { Building2 } from 'lucide-react';
 import FunderDocumentsCard from './FunderDocumentsCard';
 import { groupByFunder } from '@/lib/funderDocs';
 
 export default function FundersTab() {
+  const qc = useQueryClient();
   const { data: agreements, isLoading: loadingAgreements } = useQuery({
     queryKey: ['finance-agreements'],
     queryFn: async () => {
@@ -54,7 +55,14 @@ export default function FundersTab() {
       ) : (
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {funders.map((funder) => (
-            <FunderDocumentsCard key={funder.key} funder={funder} />
+            <FunderDocumentsCard
+              key={funder.key}
+              funder={funder}
+              onChanged={() => {
+                qc.invalidateQueries({ queryKey: ['finance-agreements'] });
+                qc.invalidateQueries({ queryKey: ['finance-budgets'] });
+              }}
+            />
           ))}
         </div>
       )}

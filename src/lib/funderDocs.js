@@ -269,6 +269,19 @@ export function groupByFunder(agreements = [], budgets = []) {
 
 export async function openPrivateFile(fileUri) {
   if (!fileUri) return;
-  const { signed_url } = await base44.integrations.Core.CreateFileSignedUrl({ file_uri: fileUri });
-  window.open(signed_url, '_blank', 'noopener');
+  // Open the tab inside the click itself: a tab opened after the awaited request
+  // below has lost the user gesture and is treated as a popup and blocked.
+  const tab = window.open('', '_blank');
+  try {
+    const { signed_url } = await base44.integrations.Core.CreateFileSignedUrl({ file_uri: fileUri });
+    if (tab) {
+      tab.opener = null;
+      tab.location.replace(signed_url);
+    } else {
+      window.open(signed_url, '_blank', 'noopener');
+    }
+  } catch (err) {
+    tab?.close();
+    throw err;
+  }
 }

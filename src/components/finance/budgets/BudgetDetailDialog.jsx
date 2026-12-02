@@ -1,5 +1,4 @@
 import React, { useState } from 'react';
-import { base44 } from '@/api/base44Client';
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter,
 } from '@/components/ui/dialog';
@@ -8,6 +7,7 @@ import { Badge } from '@/components/ui/badge';
 import { Download, FileSpreadsheet } from 'lucide-react';
 import { downloadBudgetWorkbook, formatMoney } from '@/lib/budgetExcel';
 import { sectionSummaries } from '@/lib/budgetMath';
+import { openPrivateFile } from '@/lib/funderDocs';
 
 export default function BudgetDetailDialog({ budget, open, onOpenChange, agreement, isCurrent = false }) {
   const [opening, setOpening] = useState(false);
@@ -25,8 +25,7 @@ export default function BudgetDetailDialog({ budget, open, onOpenChange, agreeme
     if (!fileUri) return;
     setOpening(true);
     try {
-      const { signed_url } = await base44.integrations.Core.CreateFileSignedUrl({ file_uri: fileUri });
-      window.open(signed_url, '_blank', 'noopener');
+      await openPrivateFile(fileUri);
     } finally {
       setOpening(false);
     }
