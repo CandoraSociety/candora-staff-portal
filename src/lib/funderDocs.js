@@ -7,6 +7,12 @@ const UNSET = '__unset__';
 export const funderKey = (name) => (name || '').trim().toLowerCase() || UNSET;
 export const funderLabel = (name) => (name || '').trim() || 'Funder not set';
 
+/** The optional second line under a funder name — the stream or program funded. */
+export const fundingStream = (record) => (record?.funding_stream || '').trim();
+
+/** The funder's own reference for the agreement, shown as its own field. */
+export const contractNumber = (record) => (record?.contract_number || '').trim();
+
 const dayValue = (value) => {
   if (!value) return null;
   const stamp = new Date(`${String(value).slice(0, 10)}T00:00:00`).getTime();
@@ -175,6 +181,28 @@ const resolveFunderName = (agreements, budgets, currentAgreement) => {
   return [...counts.values()].sort((a, b) => b.count - a.count || a.name.localeCompare(b.name))[0].name;
 };
 
+/**
+ * The stream under the funder name. The current agreement's wording wins, then
+ * whichever stream most of the records carry, so one card reads one way.
+ */
+const resolveFundingStream = (agreements, budgets, currentAgreement) => {
+  const current = fundingStream(currentAgreement);
+  if (current) return current;
+
+  const streams = [...agreements, ...budgets].map(fundingStream).filter(Boolean);
+  if (!streams.length) return '';
+
+  const counts = new Map();
+  streams.forEach((stream) => {
+    const key = stream.toLowerCase();
+    const entry = counts.get(key) || { name: stream, count: 0 };
+    entry.count += 1;
+    counts.set(key, entry);
+  });
+
+  return [...counts.values()].sort((a, b) => b.count - a.count || a.name.localeCompare(b.name))[0].name;
+};
+
 export function groupByFunder(agreements = [], budgets = []) {
   const nodes = new Map();
   agreements.forEach((agreement) => nodes.set(`a:${agreement.id}`, { kind: 'agreement', record: agreement }));
@@ -221,9 +249,11 @@ export function groupByFunder(agreements = [], budgets = []) {
       const currentAgreement = pickCurrentAgreement(groupAgreements);
       const currentBudget = pickCurrentBudget(groupBudgets, currentAgreement);
       const name = resolveFunderName(groupAgreements, groupBudgets, currentAgreement);
+      const stream = resolveFundingStream(groupAgreements, groupBudgets, currentAgreement);
       const group = {
-        key: funderKey(name),
+        key: `${funderKey(name)}|${funderKey(stream)}|${members[0]?.record?.id || ''}`,
         name: funderLabel(name),
+        stream,
         agreements: groupAgreements,
         budgets: groupBudgets,
       };
@@ -234,7 +264,7 @@ export function groupByFunder(agreements = [], budgets = []) {
         documents: buildDocuments(group, currentAgreement, currentBudget),
       };
     })
-    .sort((a, b) => a.name.localeCompare(b.name));
+    .sort((a, b) => a.name.localeCompare(b.name) || a.stream.localeCompare(b.stream));
 }
 
 export async function openPrivateFile(fileUri) {

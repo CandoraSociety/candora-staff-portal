@@ -32,7 +32,7 @@ const blankLine = (sectionId) => ({
 export default function BudgetFormDialog({ open, onOpenChange, budget, agreements = [], onSaved }) {
   const [fields, setFields] = useState({
     name: '', budget_type: 'project', fiscal_year: String(new Date().getFullYear()),
-    funder_name: '', period_start: '', period_end: '', agreement_id: '', notes: '',
+    funder_name: '', funding_stream: '', period_start: '', period_end: '', agreement_id: '', notes: '',
   });
   const [sections, setSections] = useState([]);
   const [lines, setLines] = useState([]);
@@ -51,6 +51,7 @@ export default function BudgetFormDialog({ open, onOpenChange, budget, agreement
         budget_type: budget.budget_type || 'project',
         fiscal_year: budget.fiscal_year || '',
         funder_name: budget.funder_name || '',
+        funding_stream: budget.funding_stream || '',
         period_start: budget.period_start || '',
         period_end: budget.period_end || '',
         agreement_id: budget.agreement_id || '',
@@ -64,7 +65,7 @@ export default function BudgetFormDialog({ open, onOpenChange, budget, agreement
       const first = blankSection();
       setFields({
         name: '', budget_type: 'project', fiscal_year: String(new Date().getFullYear()),
-        funder_name: '', period_start: '', period_end: '', agreement_id: '', notes: '',
+        funder_name: '', funding_stream: '', period_start: '', period_end: '', agreement_id: '', notes: '',
       });
       setSections([{ ...first, name: 'Programs' }]);
       setLines([blankLine(first.id)]);
@@ -117,6 +118,7 @@ export default function BudgetFormDialog({ open, onOpenChange, budget, agreement
       const rows = findFundingConflicts(
         {
           funder_name: fields.funder_name,
+          funding_stream: fields.funding_stream,
           budget_type: fields.budget_type,
           period_start: fields.period_start,
           period_end: fields.period_end,
@@ -215,6 +217,14 @@ export default function BudgetFormDialog({ open, onOpenChange, budget, agreement
           <div>
             <Label>Funder / owner</Label>
             <Input value={fields.funder_name} onChange={(e) => setField('funder_name', e.target.value)} placeholder="PHAC, Christcity, internal…" />
+          </div>
+          <div>
+            <Label>Funding stream (optional)</Label>
+            <Input
+              value={fields.funding_stream}
+              onChange={(e) => setField('funding_stream', e.target.value)}
+              placeholder="The program funded, e.g. FRN"
+            />
           </div>
           <div>
             <Label>Linked funder agreement</Label>

@@ -149,6 +149,9 @@ export default function BudgetsTab({ onExperiment }) {
                       <TableCell className="hidden md:table-cell text-sm text-muted-foreground">
                         <div className="flex items-center gap-1.5">
                           <span>{budget.funder_name || '—'}</span>
+                          {budget.funding_stream && (
+                            <span className="text-xs text-foreground/70">· {budget.funding_stream}</span>
+                          )}
                           {currentBudgetIds.has(budget.id) && (
                             <Badge
                               variant="outline"

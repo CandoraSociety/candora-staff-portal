@@ -52,7 +52,12 @@ export default function BudgetDetailDialog({ budget, open, onOpenChange, agreeme
         <div className="flex flex-wrap gap-x-6 gap-y-1 text-sm text-muted-foreground">
           <span>Type: {budget.budget_type}</span>
           {budget.fiscal_year && <span>Year: {budget.fiscal_year}</span>}
-          {budget.funder_name && <span>Funder: {budget.funder_name}</span>}
+          {budget.funder_name && (
+            <span>
+              Funder: {budget.funder_name}
+              {budget.funding_stream ? ` — ${budget.funding_stream}` : ''}
+            </span>
+          )}
           {budget.period_start && (
             <span>
               Period: {budget.period_start} → {budget.period_end || 'open'}

@@ -20,6 +20,14 @@ const EXTRACT_SCHEMA = {
   type: 'object',
   properties: {
     funder_name: { type: 'string', description: 'The funder or counterparty the agreement is with' },
+    funding_stream: {
+      type: 'string',
+      description: 'The program or funding stream the money is granted under, when the agreement names one, e.g. FRN or Family Resource Network. Leave empty if the agreement does not say.',
+    },
+    contract_number: {
+      type: 'string',
+      description: 'The funder reference or contract number printed on the agreement, if there is one',
+    },
     agreement_name: {
       type: 'string',
       description: 'A short label for this agreement, e.g. PHAC Contribution Agreement 2026-2027',
@@ -131,8 +139,8 @@ export default function AgreementUploadDialog({ open, onOpenChange, budgets = []
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [fields, setFields] = useState({
-    name: '', funder_name: '', agreement_type: 'contract', effective_date: '', end_date: '',
-    total_value: '', budget_id: '', restricted_summary: '',
+    name: '', funder_name: '', funding_stream: '', contract_number: '', agreement_type: 'contract',
+    effective_date: '', end_date: '', total_value: '', budget_id: '', restricted_summary: '',
   });
   const [parsed, setParsed] = useState({
     reporting_deadlines: [], payment_schedule: [], other_dates: [], movement_rules: [],
@@ -143,8 +151,8 @@ export default function AgreementUploadDialog({ open, onOpenChange, budgets = []
     setFile(null); setFileUri(''); setExtracting(false); setSaving(false); setError(''); setNotice('');
     setConflictRows(null);
     setFields({
-      name: '', funder_name: '', agreement_type: 'contract', effective_date: '', end_date: '',
-      total_value: '', budget_id: '', restricted_summary: '',
+      name: '', funder_name: '', funding_stream: '', contract_number: '', agreement_type: 'contract',
+      effective_date: '', end_date: '', total_value: '', budget_id: '', restricted_summary: '',
     });
     setParsed({ reporting_deadlines: [], payment_schedule: [], other_dates: [], movement_rules: [] });
   };
@@ -171,6 +179,8 @@ export default function AgreementUploadDialog({ open, onOpenChange, budgets = []
       setFields({
         name: output.agreement_name || selected.name.replace(/\.pdf$/i, ''),
         funder_name: output.funder_name || '',
+        funding_stream: output.funding_stream || '',
+        contract_number: output.contract_number || '',
         agreement_type: TYPE_OPTIONS.some((option) => option.value === output.agreement_type)
           ? output.agreement_type
           : 'contract',
@@ -215,6 +225,7 @@ export default function AgreementUploadDialog({ open, onOpenChange, budgets = []
     if (linkedBudget) {
       const rows = findFundingConflicts(linkedBudget, {
         funder_name: fields.funder_name,
+        funding_stream: fields.funding_stream,
         agreement_type: fields.agreement_type,
         effective_date: fields.effective_date,
         end_date: fields.end_date,
@@ -262,6 +273,8 @@ export default function AgreementUploadDialog({ open, onOpenChange, budgets = []
       const created = await base44.entities.FunderAgreement.create({
         name: fields.name.trim(),
         funder_name: agreementPatch.funder_name ?? fields.funder_name,
+        funding_stream: agreementPatch.funding_stream ?? fields.funding_stream,
+        contract_number: fields.contract_number.trim(),
         agreement_type: fields.agreement_type,
         effective_date: (agreementPatch.effective_date ?? fields.effective_date) || undefined,
         end_date: (agreementPatch.end_date ?? fields.end_date) || undefined,
@@ -368,6 +381,22 @@ export default function AgreementUploadDialog({ open, onOpenChange, budgets = []
           <div>
             <Label>Funder / counterparty</Label>
             <Input value={fields.funder_name} onChange={(e) => setFields({ ...fields, funder_name: e.target.value })} />
+          </div>
+          <div>
+            <Label>Funding stream (optional)</Label>
+            <Input
+              value={fields.funding_stream}
+              onChange={(e) => setFields({ ...fields, funding_stream: e.target.value })}
+              placeholder="The program funded, e.g. FRN"
+            />
+          </div>
+          <div>
+            <Label>Contract number</Label>
+            <Input
+              value={fields.contract_number}
+              onChange={(e) => setFields({ ...fields, contract_number: e.target.value })}
+              placeholder="The funder's reference"
+            />
           </div>
           <div>
             <Label>Type</Label>

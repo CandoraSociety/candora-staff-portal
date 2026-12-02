@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { Building2, FileSignature, FolderOpen, PiggyBank } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { agreementMeta, budgetMeta, openPrivateFile } from '@/lib/funderDocs';
+import { agreementMeta, budgetMeta, contractNumber, openPrivateFile } from '@/lib/funderDocs';
 
 const PAST_STYLE = 'border-slate-200 bg-slate-50 text-slate-600';
 const CURRENT_STYLE = 'border-emerald-200 bg-emerald-50 text-emerald-700';
@@ -26,7 +26,7 @@ export default function FunderDocumentsCard({ funder }) {
   const currentAgreement = funder.currentAgreement;
   const currentBudget = funder.currentBudget;
 
-  const currentBlock = ({ id, icon: Icon, heading, record, meta, files }) => (
+  const currentBlock = ({ id, icon: Icon, heading, record, meta, contract, files }) => (
     <div key={id} className="rounded-lg border border-primary/40 bg-primary/5 p-3">
       <div className="flex items-center justify-between gap-2">
         <span className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-foreground">
@@ -36,6 +36,11 @@ export default function FunderDocumentsCard({ funder }) {
       </div>
       <p className="mt-1 text-sm font-semibold text-foreground">{record.name}</p>
       <p className="text-xs text-muted-foreground">{meta}</p>
+      {contract && (
+        <p className="mt-0.5 text-xs text-muted-foreground">
+          Contract no. <span className="font-medium text-foreground">{contract}</span>
+        </p>
+      )}
       <div className="mt-2 flex flex-wrap gap-1.5">
         {files.map((file) => (
           <Button
@@ -67,6 +72,9 @@ export default function FunderDocumentsCard({ funder }) {
             </span>
             <div className="min-w-0">
               <p className="truncate font-semibold text-foreground">{funder.name}</p>
+              {funder.stream && (
+                <p className="truncate text-xs font-medium text-foreground/70">{funder.stream}</p>
+              )}
               <p className="text-xs text-muted-foreground">
                 {funder.agreements.length} agreement{funder.agreements.length === 1 ? '' : 's'} ·{' '}
                 {funder.budgets.length} budget{funder.budgets.length === 1 ? '' : 's'}
@@ -87,6 +95,7 @@ export default function FunderDocumentsCard({ funder }) {
             heading: 'Current agreement',
             record: currentAgreement,
             meta: agreementMeta(currentAgreement),
+            contract: contractNumber(currentAgreement),
             files: currentAgreement.file_uri
               ? [{ id: `ag-${currentAgreement.id}`, uri: currentAgreement.file_uri, name: currentAgreement.file_name || '', label: 'Open agreement' }]
               : [],

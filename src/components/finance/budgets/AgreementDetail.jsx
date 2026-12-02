@@ -112,7 +112,11 @@ export default function AgreementDetail({ agreement, budgets = [], onLinked }) {
               <CardTitle className="text-base">{agreement.name}</CardTitle>
               <p className="mt-1 text-sm text-muted-foreground">
                 {agreement.funder_name || 'Funder not set'}
-                {' · '}
+              </p>
+              {agreement.funding_stream && (
+                <p className="text-sm font-medium text-foreground">{agreement.funding_stream}</p>
+              )}
+              <p className="text-xs text-muted-foreground">
                 {TYPE_LABEL[agreement.agreement_type] || agreement.agreement_type}
                 {agreement.total_value ? ` · ${formatMoney(agreement.total_value)}` : ''}
               </p>
@@ -142,6 +146,12 @@ export default function AgreementDetail({ agreement, budgets = [], onLinked }) {
         </CardHeader>
         <CardContent className="pt-0">
           <div className="flex flex-wrap gap-x-6 gap-y-1 text-sm text-muted-foreground">
+            {agreement.contract_number && (
+              <span>
+                Contract no.{' '}
+                <span className="font-medium text-foreground">{agreement.contract_number}</span>
+              </span>
+            )}
             {agreement.effective_date && <span>From {dateLabel(agreement.effective_date)}</span>}
             {agreement.end_date && <span>To {dateLabel(agreement.end_date)}</span>}
             {agreement.sharepoint_path && <span>Filed in {agreement.sharepoint_path}</span>}

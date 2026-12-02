@@ -11,6 +11,14 @@
       "type": "string",
       "description": "Funder or counterparty the agreement is with"
     },
+    "funding_stream": {
+      "type": "string",
+      "description": "Optional second line under the funder name \u2014 the program or stream the money is actually granted under, e.g. Child and Family Services funds the FRN program"
+    },
+    "contract_number": {
+      "type": "string",
+      "description": "The funder's own reference for this agreement or contract, e.g. CFS-2026-1184. Shown as its own field."
+    },
     "agreement_type": {
       "type": "string",
       "enum": [

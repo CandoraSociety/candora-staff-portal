@@ -32,6 +32,17 @@ export function findFundingConflicts(budget, agreement) {
     });
   }
 
+  const budgetStream = (budget.funding_stream || '').trim();
+  const agreementStream = (agreement.funding_stream || '').trim();
+  if (budgetStream && agreementStream && norm(budgetStream) !== norm(agreementStream)) {
+    rows.push({
+      key: 'funding_stream',
+      label: 'Funding stream',
+      budgetValue: budgetStream,
+      agreementValue: agreementStream,
+    });
+  }
+
   const budgetStart = budget.period_start || '';
   const agreementStart = agreement.effective_date || '';
   if (budgetStart && agreementStart && budgetStart !== agreementStart) {
@@ -96,6 +107,10 @@ export function applyConflictChoices(rows = [], choices = {}) {
       const value = side === 'budget' ? row.budgetValue : row.agreementValue;
       budgetPatch.funder_name = value;
       agreementPatch.funder_name = value;
+    } else if (row.key === 'funding_stream') {
+      const value = side === 'budget' ? row.budgetValue : row.agreementValue;
+      budgetPatch.funding_stream = value;
+      agreementPatch.funding_stream = value;
     } else if (row.key === 'period_start') {
       const value = side === 'budget' ? row.budgetValue : row.agreementValue;
       budgetPatch.period_start = value;

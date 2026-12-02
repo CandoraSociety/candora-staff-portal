@@ -95,8 +95,14 @@ export default function FunderAgreementsTab() {
                       </span>
                       <span className="block text-xs text-muted-foreground">
                         {agreement.funder_name || 'Funder not set'}
+                        {agreement.funding_stream ? ` · ${agreement.funding_stream}` : ''}
                         {agreement.total_value ? ` · ${formatMoney(agreement.total_value)}` : ''}
                       </span>
+                      {agreement.contract_number && (
+                        <span className="block text-xs text-muted-foreground">
+                          Contract no. {agreement.contract_number}
+                        </span>
+                      )}
                       <span className="block text-xs text-muted-foreground">
                         {(agreement.reporting_deadlines || []).length} reports ·{' '}
                         {(agreement.payment_schedule || []).length} payments

@@ -34,6 +34,10 @@
       "type": "string",
       "description": "Funder, contract counterparty or department the budget belongs to"
     },
+    "funding_stream": {
+      "type": "string",
+      "description": "Optional second line under the funder name \u2014 the program or stream the money is granted under, e.g. Child and Family Services funds the FRN program"
+    },
     "period_start": {
       "type": "string",
       "format": "date"

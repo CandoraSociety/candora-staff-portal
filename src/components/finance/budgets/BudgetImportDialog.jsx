@@ -32,7 +32,7 @@ export default function BudgetImportDialog({ open, onOpenChange, agreements = []
   const [notice, setNotice] = useState('');
   const [fields, setFields] = useState({
     name: '', budget_type: 'project', fiscal_year: String(new Date().getFullYear()), funder_name: '',
-    agreement_id: '',
+    funding_stream: '', agreement_id: '',
   });
   const [sections, setSections] = useState([]);
   const [lines, setLines] = useState([]);
@@ -48,7 +48,7 @@ export default function BudgetImportDialog({ open, onOpenChange, agreements = []
     setConflictRows(null);
     setFields({
       name: '', budget_type: 'project', fiscal_year: String(new Date().getFullYear()), funder_name: '',
-      agreement_id: '',
+      funding_stream: '', agreement_id: '',
     });
     setSections([]);
     setLines([]);
@@ -98,6 +98,7 @@ export default function BudgetImportDialog({ open, onOpenChange, agreements = []
       const rows = findFundingConflicts(
         {
           funder_name: fields.funder_name,
+          funding_stream: fields.funding_stream,
           budget_type: fields.budget_type,
           period_start: '',
           period_end: '',
@@ -254,6 +255,14 @@ export default function BudgetImportDialog({ open, onOpenChange, agreements = []
                   value={fields.funder_name}
                   onChange={(e) => setFields({ ...fields, funder_name: e.target.value })}
                   placeholder="Optional"
+                />
+              </div>
+              <div className="sm:col-span-2">
+                <Label>Funding stream (optional)</Label>
+                <Input
+                  value={fields.funding_stream}
+                  onChange={(e) => setFields({ ...fields, funding_stream: e.target.value })}
+                  placeholder="The program funded, e.g. FRN"
                 />
               </div>
               <div className="sm:col-span-2">
