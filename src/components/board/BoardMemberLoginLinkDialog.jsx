@@ -24,6 +24,7 @@ export default function BoardMemberLoginLinkDialog({ open, onClose, member }) {
       });
       const data = res.data || {};
       if (data.error) throw new Error(data.error);
+      if (!data.url) throw new Error("The login link was not returned. Please try again.");
       setLink(data.url);
       setExpiresAt(data.expires_at);
     } catch (err) {
@@ -57,12 +58,12 @@ export default function BoardMemberLoginLinkDialog({ open, onClose, member }) {
         <div className="px-5 py-4 space-y-4">
           <p className="text-sm text-muted-foreground">
             Create the link, copy it, and send it to {member.full_name?.split(" ")[0] || "this member"} yourself.
-            They set their own password the first time they open it.
+            New accounts create a password and verify their email. Existing accounts sign in with their current password.
           </p>
 
           {member.portal_activated_at && (
             <p className="text-xs rounded-lg bg-muted px-3 py-2 text-muted-foreground">
-              This member has already signed in. A new link lets them set a fresh password if they lose theirs.
+              This member has already signed in. This link opens board sign-in; password changes use “Reset your password” on that screen.
             </p>
           )}
 

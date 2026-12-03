@@ -26,6 +26,7 @@ export default function BoardLogin() {
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
   const [loading, setLoading] = useState(false);
   const [showOtp, setShowOtp] = useState(false);
   const [otpCode, setOtpCode] = useState("");
@@ -41,7 +42,12 @@ export default function BoardLogin() {
         if (data.valid) {
           setMember(data);
           setEmail(data.email || "");
-          if (data.activated) setMode("signin");
+          if (data.account_exists || data.activated) setMode("signin");
+          if (data.email_verified) {
+            setNotice("Your email is already verified. Sign in with the password you created; another signup code will not be sent.");
+          } else if (data.account_exists) {
+            setNotice("An account already exists for this address. Sign in with the password you created to continue.");
+          }
         } else {
           setInvalidReason(
             data.reason === "expired"
@@ -202,6 +208,7 @@ export default function BoardLogin() {
     return (
       <RegistrationVerification
         email={email}
+        signInPath="/board-login"
         code={otpCode}
         onCodeChange={setOtpCode}
         onVerify={handleVerify}
@@ -248,6 +255,8 @@ export default function BoardLogin() {
       {error && (
         <div className="mb-4 p-3 rounded-lg bg-destructive/10 text-destructive text-sm">{error}</div>
       )}
+
+      {notice && <p role="status" className="mb-4 rounded-lg bg-muted p-3 text-sm text-muted-foreground">{notice}</p>}
 
       {mode === "setup" ? (
         <form onSubmit={handleSetup} className="space-y-4">
@@ -335,14 +344,14 @@ export default function BoardLogin() {
             {loading ? (<><Loader2 className="w-4 h-4 mr-2 animate-spin" />Signing in...</>) : "Sign in"}
           </Button>
           <p className="text-xs text-muted-foreground text-center">
-            Forgot your password? Ask your board contact to send a new login link.
+            Forgot your password? <Link to="/forgot-password" className="text-primary font-medium hover:underline">Reset your password</Link>
           </p>
-          <p className="text-xs text-muted-foreground text-center">
+          {!member?.email_verified && <p className="text-xs text-muted-foreground text-center">
             Never received your confirmation code?{" "}
-            <button type="button" disabled={loading} onClick={handleSendCode} className="text-primary font-medium hover:underline disabled:opacity-50">
+            <button type="button" disabled={loading || !email.trim()} onClick={handleSendCode} className="text-primary font-medium hover:underline disabled:opacity-50">
               Send a new one
             </button>
-          </p>
+          </p>}
         </form>
       )}
     </AuthLayout>

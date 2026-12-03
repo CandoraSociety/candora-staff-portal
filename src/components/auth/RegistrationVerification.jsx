@@ -4,9 +4,9 @@ import AuthLayout from '@/components/AuthLayout';
 import { Button } from '@/components/ui/button';
 import { InputOTP, InputOTPGroup, InputOTPSlot } from '@/components/ui/input-otp';
 
-export default function RegistrationVerification({ email, code, onCodeChange, onVerify, onResend, onRestart, loading, error, verified }) {
+export default function RegistrationVerification({ email, code, onCodeChange, onVerify, onResend, onRestart, loading, error, verified, signInPath = "/login" }) {
   return (
-    <AuthLayout icon={Mail} title={verified ? 'Email verified' : 'Verify your email'} subtitle={verified ? 'Your email is confirmed. Sign in to finish.' : `Enter the newest 6-digit code sent to ${email}`} footer={<Link to="/login" className="text-primary font-medium hover:underline">Already verified? Sign in</Link>}>
+    <AuthLayout icon={Mail} title={verified ? 'Email verified' : 'Verify your email'} subtitle={verified ? 'Your email is confirmed. Sign in to finish.' : `Enter the newest 6-digit code sent to ${email}`} footer={<Link to={signInPath} className="text-primary font-medium hover:underline">Already verified? Sign in</Link>}>
       {error && <div role="alert" className="mb-4 p-3 rounded-lg bg-destructive/10 text-destructive text-sm">{error}</div>}
       <form onSubmit={onVerify} className="space-y-6">
         {!verified && <div className="flex justify-center">

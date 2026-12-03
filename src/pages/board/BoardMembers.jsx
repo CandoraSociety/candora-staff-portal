@@ -124,6 +124,8 @@ export default function BoardMembers() {
         </div>
       </div>
 
+      {!canManageLogins && <p role="status" className="mb-5 rounded-lg border border-border bg-muted p-3 text-sm text-muted-foreground">Signed in as {user?.email}. Login links can only be created from a staff administrator account, not a board member account.</p>}
+
       {showForm && (
         <form ref={formRef} tabIndex={-1} onSubmit={handleSave} aria-labelledby="board-member-form-title" className="bg-card border border-border rounded-xl p-5 mb-6 scroll-mt-12 outline-none">
           <h3 id="board-member-form-title" className="font-semibold mb-4">{editingMember ? `Edit ${editingMember.full_name}` : "New Board Member"}</h3>

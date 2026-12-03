@@ -7,6 +7,8 @@ import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
 
 const ADMIN_ROLES = ['super_admin', 'executive_director', 'admin'];
 const TOKEN_DAYS = 14;
+// Invitations always open the published site, never the builder preview.
+const BOARD_PORTAL_ORIGIN = 'https://candora360.ca';
 
 function makeToken() {
   const bytes = crypto.getRandomValues(new Uint8Array(24));
@@ -39,9 +41,6 @@ export default async function (req) {
       if (!member) return Response.json({ error: 'Board member not found' }, { status: 404 });
       if (!member.email) return Response.json({ error: 'Add an email address to this board member first.' }, { status: 400 });
 
-      const origin = req.headers.get('X-Base44-App-Url');
-      if (!origin) return Response.json({ error: 'The app address is not available right now. Please try again.' }, { status: 500 });
-
       const token = makeToken();
       const expires = new Date(Date.now() + TOKEN_DAYS * 86400000).toISOString();
       await base44.asServiceRole.entities.BoardMember.update(member.id, {
@@ -52,7 +51,7 @@ export default async function (req) {
 
       return Response.json({
         success: true,
-        url: `${origin.replace(/\/$/, '')}/board-login?token=${token}`,
+        url: `${BOARD_PORTAL_ORIGIN}/board-login?token=${token}`,
         expires_at: expires,
         member_name: member.full_name,
         member_email: member.email,
@@ -70,11 +69,18 @@ export default async function (req) {
         return Response.json({ valid: false, reason: 'expired' });
       }
 
+      // This lookup is available only to the holder of the member's valid,
+      // unexpired invitation. An existing verified account needs sign-in, not OTP.
+      const account = first(await base44.asServiceRole.entities.User.filter({
+        email: String(member.email).trim().toLowerCase(),
+      }));
       return Response.json({
         valid: true,
         email: member.email,
         full_name: member.full_name,
         activated: !!member.portal_activated_at,
+        account_exists: !!account,
+        email_verified: !!account?.is_verified,
       });
     }
 
