@@ -82,7 +82,12 @@ export default function BoardMembers() {
 
   const handleDelete = async (id) => {
     if (!confirm("Remove this board member?")) return;
-    await base44.entities.BoardMember.delete(id);
+    try {
+      await base44.entities.BoardMember.delete(id);
+    } catch (error) {
+      // Already removed (e.g. deleted in another tab) — just drop it from the list.
+      if (!/not found/i.test(error?.message || "")) throw error;
+    }
     setMembers(prev => prev.filter(m => m.id !== id));
   };
 
