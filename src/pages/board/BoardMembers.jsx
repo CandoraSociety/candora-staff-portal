@@ -60,8 +60,15 @@ export default function BoardMembers() {
     setMembers(prev => prev.map(m => m.id === member.id ? { ...m, status: newStatus } : m));
   };
 
-  const active = members.filter(m => m.status === "active");
-  const inactive = members.filter(m => m.status !== "active");
+  // Order every list by the office held — Chair first, Observer last.
+  const byRole = (a, b) => {
+    const ai = ROLES.indexOf(a.role);
+    const bi = ROLES.indexOf(b.role);
+    const order = (ai === -1 ? ROLES.length : ai) - (bi === -1 ? ROLES.length : bi);
+    return order || (a.full_name || "").localeCompare(b.full_name || "");
+  };
+  const active = members.filter(m => m.status === "active").sort(byRole);
+  const inactive = members.filter(m => m.status !== "active").sort(byRole);
 
   return (
     <div className="p-6 max-w-4xl mx-auto">
