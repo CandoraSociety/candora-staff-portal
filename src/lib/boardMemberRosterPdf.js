@@ -58,6 +58,25 @@ export async function buildBoardMemberRosterPdf({ members, orgName = "Candora So
     y = M;
   };
 
+  // One label column for the whole roster: every label sits in the same cell
+  // and every value starts on the same x, so members read as a table instead of
+  // each block setting its own column.
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(8);
+  const labelW = Math.min(
+    contentW * 0.38,
+    Math.max(
+      92,
+      ...members.flatMap((member) =>
+        rosterDetails(member).map(([key]) => doc.getTextWidth(key.toUpperCase()) + 16)
+      )
+    )
+  );
+  const valueW = contentW - labelW - 8;
+  const LINE = 12.5;
+  const HEAD_H = 20;
+  const rowH = (lines) => (lines.length - 1) * LINE + 17;
+
   const groups = [
     { label: "Active Members", data: members.filter((m) => m.status === "active") },
     { label: "Past / Inactive Members", data: members.filter((m) => m.status !== "active") },
@@ -65,7 +84,7 @@ export async function buildBoardMemberRosterPdf({ members, orgName = "Candora So
 
   groups.forEach(({ label, data }) => {
     if (!data.length) return;
-    if (y + 60 > bottom) newPage();
+    if (y + 70 > bottom) newPage();
 
     doc.setFont("helvetica", "bold");
     doc.setFontSize(10);
@@ -80,59 +99,59 @@ export async function buildBoardMemberRosterPdf({ members, orgName = "Candora So
     doc.line(M, y, pageW - M, y);
     y += 20;
 
-    data.forEach((member, index) => {
-      const details = rosterDetails(member);
+    data.forEach((member) => {
+      const name = member.full_name || "Unnamed member";
+      const role = (member.role || "").toUpperCase();
+      const rows = rosterDetails(member).map(([key, value]) => [
+        key,
+        doc.splitTextToSize(String(value), valueW),
+      ]);
 
-      // Give the label column the width its longest label actually needs, so a
-      // label such as "ON BOARD SINCE" can never run into its value.
-      doc.setFont("helvetica", "bold");
-      doc.setFontSize(8);
-      const labelW = Math.max(
-        64,
-        ...details.map(([key]) => doc.getTextWidth(key.toUpperCase()) + 12)
-      );
-      const valueW = contentW - labelW;
-      const LINE = 13;
-      const ROW_GAP = 5;
-      const wrapped = details.map(([key, value]) => [key, doc.splitTextToSize(String(value), valueW)]);
-      const detailsH = wrapped.reduce((sum, [, lines]) => sum + lines.length * LINE + ROW_GAP, 0);
-      const blockH = 18 + detailsH + 16;
+      // The member's name is the table's header row; it repeats if the member's
+      // details run onto the next page.
+      const drawHead = () => {
+        doc.setFillColor(243, 245, 250);
+        doc.rect(M, y, contentW, HEAD_H, "F");
+        doc.setFont("helvetica", "bold");
+        doc.setFontSize(11);
+        doc.setTextColor(...INK);
+        doc.text(name, M + 8, y + 14);
+        doc.setFontSize(8.5);
+        doc.setTextColor(...GOLD);
+        doc.text(role, pageW - M - 8, y + 14, { align: "right" });
+        y += HEAD_H;
+      };
 
-      if (y + blockH > bottom) newPage();
+      // Never leave a name row stranded without any of its details.
+      if (y + HEAD_H + rowH(rows[0]?.[1] || [""]) > bottom) newPage();
+      drawHead();
 
-      doc.setFont("helvetica", "bold");
-      doc.setFontSize(11);
-      doc.setTextColor(...INK);
-      doc.text(member.full_name || "Unnamed member", M, y);
-
-      doc.setFont("helvetica", "bold");
-      doc.setFontSize(8.5);
-      doc.setTextColor(...GOLD);
-      doc.text((member.role || "").toUpperCase(), pageW - M, y, { align: "right" });
-      y += 18;
-
-      wrapped.forEach(([key, lines]) => {
+      rows.forEach(([key, lines], index) => {
+        const h = rowH(lines);
+        if (y + h > bottom) {
+          newPage();
+          drawHead();
+        }
         doc.setFont("helvetica", "bold");
         doc.setFontSize(8);
         doc.setTextColor(...MUTED);
-        doc.text(key.toUpperCase(), M, y);
+        doc.text(key.toUpperCase(), M + 8, y + 11);
         doc.setFont("helvetica", "normal");
         doc.setFontSize(9.5);
         doc.setTextColor(...INK);
-        lines.forEach((line, i) => doc.text(line, M + labelW, y + i * LINE));
-        y += lines.length * LINE + ROW_GAP;
+        lines.forEach((line, i) => doc.text(line, M + labelW, y + 11 + i * LINE));
+        if (index < rows.length - 1) {
+          doc.setDrawColor(...RULE);
+          doc.setLineWidth(0.4);
+          doc.line(M + 8, y + h - 1, pageW - M - 8, y + h - 1);
+        }
+        y += h;
       });
 
-      y += 12;
-      if (index < data.length - 1) {
-        doc.setDrawColor(...RULE);
-        doc.setLineWidth(0.5);
-        doc.line(M, y, pageW - M, y);
-        y += 12;
-      }
+      y += 16;
     });
 
-    y += 18;
+    y += 10;
   });
 
   doc.save(`Candora Board Members ${format(new Date(), "yyyy-MM-dd")}.pdf`);
