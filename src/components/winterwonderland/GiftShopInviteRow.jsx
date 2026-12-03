@@ -13,7 +13,7 @@ const slotText = (value) => KIDS_GIFT_SHOP_TIME_SLOTS.find(s => s.value === valu
 
 // One invitation in the staff list — its status, who it is for, and the actions
 // staff need: copy the private link, or cancel it.
-export default function GiftShopInviteRow({ invite, messages = [], onChanged }) {
+export default function GiftShopInviteRow({ invite, messages = [], onChanged, canDelete = false }) {
   const { toast } = useToast();
   const [copied, setCopied] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
@@ -124,15 +124,17 @@ export default function GiftShopInviteRow({ invite, messages = [], onChanged }) 
         <Button size="sm" variant="ghost" onClick={() => setHistoryOpen(true)}>
           <History className="h-3.5 w-3.5" /> Messages{messages.length ? ` (${messages.length})` : ''}
         </Button>
-        <Button
-          size="sm"
-          variant="ghost"
-          className="text-muted-foreground hover:text-destructive"
-          onClick={() => setDeleteOpen(true)}
-          title="Delete this invitation"
-        >
-          <Trash2 className="h-3.5 w-3.5" />
-        </Button>
+        {canDelete && (
+          <Button
+            size="sm"
+            variant="ghost"
+            className="text-muted-foreground hover:text-destructive"
+            onClick={() => setDeleteOpen(true)}
+            title="Delete this invitation"
+          >
+            <Trash2 className="h-3.5 w-3.5" />
+          </Button>
+        )}
       </div>
 
       <GiftShopInviteEditDialog open={editOpen} onOpenChange={setEditOpen} invite={invite} onSaved={onChanged} />

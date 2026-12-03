@@ -30,6 +30,14 @@ export default function GiftShopPreRegistration() {
     queryFn: () => base44.entities.GiftShopInvite.list('-created_date', 500),
   });
 
+  // Deleting an invitation is an admin action — the trash button only appears
+  // for staff who can actually carry it out.
+  const { data: currentUser } = useQuery({
+    queryKey: ['me'],
+    queryFn: () => base44.auth.me(),
+  });
+  const canDelete = currentUser?.role === 'admin';
+
   const { data: messages = [] } = useQuery({
     queryKey: ['giftShopMessages'],
     queryFn: () => base44.entities.GiftShopMessage.list('-sent_at', 500),
@@ -216,7 +224,7 @@ export default function GiftShopPreRegistration() {
                 {notSent.length === 0 ? (
                   <p className="text-sm text-muted-foreground">Every family on the list has been sent its invitation.</p>
                 ) : notSent.map(invite => (
-                  <GiftShopInviteRow key={invite.id} invite={invite} messages={messagesByFamily[familyMessageKey(invite)] || []} onChanged={refresh} />
+                  <GiftShopInviteRow key={invite.id} invite={invite} messages={messagesByFamily[familyMessageKey(invite)] || []} onChanged={refresh} canDelete={canDelete} />
                 ))}
               </div>
 
@@ -228,7 +236,7 @@ export default function GiftShopPreRegistration() {
                 {awaiting.length === 0 ? (
                   <p className="text-sm text-muted-foreground">No invitation has been sent yet.</p>
                 ) : awaiting.map(invite => (
-                  <GiftShopInviteRow key={invite.id} invite={invite} messages={messagesByFamily[familyMessageKey(invite)] || []} onChanged={refresh} />
+                  <GiftShopInviteRow key={invite.id} invite={invite} messages={messagesByFamily[familyMessageKey(invite)] || []} onChanged={refresh} canDelete={canDelete} />
                 ))}
               </div>
 
@@ -239,7 +247,7 @@ export default function GiftShopPreRegistration() {
                     <span className="text-xs text-muted-foreground">{expired.length}</span>
                   </div>
                   {expired.map(invite => (
-                    <GiftShopInviteRow key={invite.id} invite={invite} messages={messagesByFamily[familyMessageKey(invite)] || []} onChanged={refresh} />
+                    <GiftShopInviteRow key={invite.id} invite={invite} messages={messagesByFamily[familyMessageKey(invite)] || []} onChanged={refresh} canDelete={canDelete} />
                   ))}
                 </div>
               )}
@@ -252,7 +260,7 @@ export default function GiftShopPreRegistration() {
                 {registered.length === 0 ? (
                   <p className="text-sm text-muted-foreground">No family has registered through a link yet.</p>
                 ) : registered.map(invite => (
-                  <GiftShopInviteRow key={invite.id} invite={invite} messages={messagesByFamily[familyMessageKey(invite)] || []} onChanged={refresh} />
+                  <GiftShopInviteRow key={invite.id} invite={invite} messages={messagesByFamily[familyMessageKey(invite)] || []} onChanged={refresh} canDelete={canDelete} />
                 ))}
               </div>
 
@@ -263,7 +271,7 @@ export default function GiftShopPreRegistration() {
                     <span className="text-xs text-muted-foreground">{cancelled.length}</span>
                   </div>
                   {cancelled.map(invite => (
-                    <GiftShopInviteRow key={invite.id} invite={invite} messages={messagesByFamily[familyMessageKey(invite)] || []} onChanged={refresh} />
+                    <GiftShopInviteRow key={invite.id} invite={invite} messages={messagesByFamily[familyMessageKey(invite)] || []} onChanged={refresh} canDelete={canDelete} />
                   ))}
                 </div>
               )}
