@@ -14,16 +14,21 @@ export default function BoardDashboard() {
 
   useEffect(() => {
     Promise.all([
-      base44.entities.Meeting.list("-meeting_date", 10),
+      base44.entities.Meeting.filter({ status: { $in: ["upcoming", "in_progress"] } }, { sort: "meeting_date", limit: 20 }),
       base44.entities.BoardMember.filter({ status: "active" }),
       base44.entities.StrategicGoal.list(),
       base44.entities.BoardDocument.list("-created_date", 5),
     ]).then(([m, mb, g, d]) => {
-      setMeetings(m); setMembers(mb); setGoals(g); setDocs(d); setLoading(false);
+      setMeetings(m.items || []); setMembers(mb); setGoals(g); setDocs(d); setLoading(false);
     });
   }, []);
 
-  const upcomingMeetings = meetings.filter(m => m.status === "upcoming" || m.status === "in_progress");
+  // A meeting only counts as upcoming when its day has not already passed.
+  const todayStart = new Date();
+  todayStart.setHours(0, 0, 0, 0);
+  const upcomingMeetings = meetings
+    .filter(m => m.meeting_date && new Date(m.meeting_date) >= todayStart)
+    .sort((a, b) => new Date(a.meeting_date) - new Date(b.meeting_date));
   const nextMeeting = upcomingMeetings[0];
 
   const statCards = [
