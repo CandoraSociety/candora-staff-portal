@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { CheckCheck, CheckCircle2, Gift, Loader2, MessageSquare, ShoppingBag } from 'lucide-react';
+import { CheckCheck, CheckCircle2, Gift, Loader2, MessageSquare, Pencil, ShoppingBag, Trash2 } from 'lucide-react';
 import { useToast } from '@/components/ui/use-toast';
 import { base44 } from '@/api/base44Client';
 import GiftShopTextThreadDialog from '@/components/winterwonderland/GiftShopTextThreadDialog';
@@ -17,7 +17,7 @@ const statusPill = (status) => {
 
 // One registration card per family: the children's names lead, the guardian sits
 // underneath. Clicking it opens sign-in and editing for that family.
-export default function GiftShopFamilyCard({ family, onClick, texts = [], onTextsChanged }) {
+export default function GiftShopFamilyCard({ family, onClick, texts = [], onTextsChanged, onEdit, onDelete }) {
   const { toast } = useToast();
   const [sending, setSending] = useState(false);
   const [threadOpen, setThreadOpen] = useState(false);
@@ -127,7 +127,34 @@ export default function GiftShopFamilyCard({ family, onClick, texts = [], onText
               </div>
             ))}
           </div>
-          <span className={`text-xs px-2 py-0.5 rounded-full font-medium flex-shrink-0 ${pill.className}`}>{pill.label}</span>
+          <div className="flex flex-col items-end gap-1 flex-shrink-0">
+            <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${pill.className}`}>{pill.label}</span>
+            {(onEdit || onDelete) && (
+              <span className="flex items-center gap-1">
+                {onEdit && (
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    className="h-7 gap-1 px-2 text-[11px]"
+                    onClick={(e) => { e.stopPropagation(); onEdit(family); }}
+                  >
+                    <Pencil className="h-3 w-3" /> Edit
+                  </Button>
+                )}
+                {onDelete && (
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    className="h-7 px-2 text-destructive hover:bg-destructive/10 hover:text-destructive"
+                    onClick={(e) => { e.stopPropagation(); onDelete(family); }}
+                    title="Delete this registration"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </Button>
+                )}
+              </span>
+            )}
+          </div>
         </div>
         <div className="border-t pt-2 flex items-center justify-between gap-2">
           <p className="text-xs text-muted-foreground truncate">

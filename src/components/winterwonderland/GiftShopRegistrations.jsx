@@ -8,6 +8,9 @@ import GiftShopMessageDialog from '@/components/winterwonderland/GiftShopMessage
 import KidsGiftShopRegistrationDialog from '@/components/centralreg/KidsGiftShopRegistrationDialog';
 import GiftShopFamilyCard from '@/components/winterwonderland/GiftShopFamilyCard';
 import GiftShopCheckInDialog from '@/components/winterwonderland/GiftShopCheckInDialog';
+import GiftShopRegistrationEditDialog from '@/components/winterwonderland/GiftShopRegistrationEditDialog';
+import GiftShopChildPickerDialog from '@/components/winterwonderland/GiftShopChildPickerDialog';
+import GiftShopDeleteRegistrationDialog from '@/components/winterwonderland/GiftShopDeleteRegistrationDialog';
 import GiftShopSlotBoard from '@/components/winterwonderland/GiftShopSlotBoard';
 import { KIDS_GIFT_SHOP_TIME_SLOTS, KIDS_GIFT_SHOP_SLOT_CAPACITY } from '@/lib/centralRegConstants';
 import { groupGiftShopFamilies, giftShopSlotCounts, giftShopAgeBandCounts, giftShopGiftTally, giftShopRecipientLabel, giftShopMessageFamilies } from '@/lib/giftShopFamilies';
@@ -23,6 +26,9 @@ export default function GiftShopRegistrations() {
   const [selectedKey, setSelectedKey] = useState(null);
   const [slot, setSlot] = useState('');
   const [messageOpen, setMessageOpen] = useState(false);
+  const [editingChild, setEditingChild] = useState(null);
+  const [pickingFamily, setPickingFamily] = useState(null);
+  const [deletingFamily, setDeletingFamily] = useState(null);
   const { toast } = useToast();
   // Always the published app's address — never the builder preview's, which
   // would hand families a link that only works for the builder.
@@ -56,6 +62,12 @@ export default function GiftShopRegistrations() {
   // Every registered family, with the stage it is in, so a message can go to
   // everyone, one status, or chosen families.
   const messageFamilies = giftShopMessageFamilies(active);
+
+  // A card can hold siblings — ask which child before opening the editor.
+  const handleEditFamily = (family) => {
+    if ((family.children || []).length > 1) setPickingFamily(family);
+    else setEditingChild(family.children[0]);
+  };
 
   return (
     <div className="space-y-4">
@@ -190,6 +202,8 @@ export default function GiftShopRegistrations() {
                 texts={texts}
                 onTextsChanged={refreshTexts}
                 onClick={() => setSelectedKey(family.key)}
+                onEdit={handleEditFamily}
+                onDelete={setDeletingFamily}
               />
             )}
           />
@@ -205,6 +219,27 @@ export default function GiftShopRegistrations() {
         open={!!selectedKey}
         onOpenChange={(o) => { if (!o) setSelectedKey(null); }}
         onChanged={refresh}
+      />
+
+      <GiftShopChildPickerDialog
+        family={pickingFamily}
+        open={!!pickingFamily}
+        onOpenChange={(o) => { if (!o) setPickingFamily(null); }}
+        onPick={(child) => { setPickingFamily(null); setEditingChild(child); }}
+      />
+
+      <GiftShopRegistrationEditDialog
+        registration={editingChild}
+        open={!!editingChild}
+        onOpenChange={(o) => { if (!o) setEditingChild(null); }}
+        onSaved={refresh}
+      />
+
+      <GiftShopDeleteRegistrationDialog
+        family={deletingFamily}
+        open={!!deletingFamily}
+        onOpenChange={(o) => { if (!o) setDeletingFamily(null); }}
+        onDeleted={refresh}
       />
     </div>
   );
