@@ -29,6 +29,10 @@
     "phone": {
       "type": "string"
     },
+    "occupation": {
+      "type": "string",
+      "description": "The member's occupation or profession, e.g. Retired teacher, Chartered accountant"
+    },
     "term_start": {
       "type": "string",
       "format": "date"

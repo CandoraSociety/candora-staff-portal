@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import { base44 } from "@/api/base44Client";
-import { Plus, Mail, Phone, Trash2, CheckCircle, Circle, User, Pencil } from "lucide-react";
+import { Plus, Mail, Phone, Trash2, CheckCircle, Circle, User, Pencil, FileText } from "lucide-react";
 import { format, parseISO } from "date-fns";
 import BoardMemberTerm from "@/components/board/BoardMemberTerm";
+import BoardMemberRosterDialog from "@/components/board/BoardMemberRosterDialog";
 
 const ROLES = ["Chair","Vice-Chair","Treasurer","Secretary","Director","ED","Observer"];
-const EMPTY_FORM = { full_name: "", email: "", role: "Director", phone: "", term_start: "", term_end: "", hire_date: "", bio: "", committee: "", appointed: false, appointed_date: "" };
+const EMPTY_FORM = { full_name: "", email: "", role: "Director", phone: "", occupation: "", term_start: "", term_end: "", hire_date: "", bio: "", committee: "", appointed: false, appointed_date: "" };
 
 export default function BoardMembers() {
   const [members, setMembers] = useState([]);
@@ -15,6 +16,7 @@ export default function BoardMembers() {
   const [form, setForm] = useState({ ...EMPTY_FORM });
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState("");
+  const [rosterOpen, setRosterOpen] = useState(false);
   const formRef = useRef(null);
 
   useEffect(() => {
@@ -59,6 +61,7 @@ export default function BoardMembers() {
       email: member.email || "",
       role: member.role || "Director",
       phone: member.phone || "",
+      occupation: member.occupation || "",
       term_start: member.term_start || "",
       term_end: member.term_end || "",
       hire_date: member.hire_date || (member.role === "ED" ? member.term_start : "") || "",
@@ -99,9 +102,14 @@ export default function BoardMembers() {
           <h1 className="font-heading text-3xl font-semibold">Board Members</h1>
           <p className="text-muted-foreground text-sm mt-1">{active.length} active members</p>
         </div>
-        <button type="button" onClick={() => { setEditingMember(null); setSaveError(""); setForm({ ...EMPTY_FORM }); setShowForm(true); }} className="flex items-center gap-2 bg-primary text-primary-foreground px-4 py-2 rounded-lg text-sm font-medium hover:opacity-90 transition">
-          <Plus size={16} /> Add Member
-        </button>
+        <div className="flex items-center gap-2">
+          <button type="button" onClick={() => setRosterOpen(true)} className="flex items-center gap-2 border border-border bg-card px-4 py-2 rounded-lg text-sm font-medium hover:bg-muted transition">
+            <FileText size={16} /> Preview &amp; download
+          </button>
+          <button type="button" onClick={() => { setEditingMember(null); setSaveError(""); setForm({ ...EMPTY_FORM }); setShowForm(true); }} className="flex items-center gap-2 bg-primary text-primary-foreground px-4 py-2 rounded-lg text-sm font-medium hover:opacity-90 transition">
+            <Plus size={16} /> Add Member
+          </button>
+        </div>
       </div>
 
       {showForm && (
@@ -112,6 +120,7 @@ export default function BoardMembers() {
             <div><label className="text-sm font-medium mb-1.5 block">Email *</label><input required type="email" value={form.email} onChange={e => setForm({...form, email: e.target.value})} className="w-full border border-input rounded-lg px-3 py-2 text-sm bg-background focus:outline-none focus:ring-2 focus:ring-ring" /></div>
             <div><label className="text-sm font-medium mb-1.5 block">Role</label><select value={form.role} onChange={e => setForm({...form, role: e.target.value})} className="w-full border border-input rounded-lg px-3 py-2 text-sm bg-background focus:outline-none">{ROLES.map(r => <option key={r}>{r}</option>)}</select></div>
             <div><label className="text-sm font-medium mb-1.5 block">Phone</label><input value={form.phone} onChange={e => setForm({...form, phone: e.target.value})} className="w-full border border-input rounded-lg px-3 py-2 text-sm bg-background focus:outline-none focus:ring-2 focus:ring-ring" /></div>
+            <div className="sm:col-span-2"><label className="text-sm font-medium mb-1.5 block">Occupation / Profession</label><input value={form.occupation} onChange={e => setForm({...form, occupation: e.target.value})} className="w-full border border-input rounded-lg px-3 py-2 text-sm bg-background focus:outline-none focus:ring-2 focus:ring-ring" placeholder="e.g. Retired teacher, Chartered accountant" /></div>
             {form.role === "ED" ? (
               <div className="sm:col-span-2"><label className="text-sm font-medium mb-1.5 block">Date of Hire</label><input type="date" value={form.hire_date} onChange={e => setForm({...form, hire_date: e.target.value})} className="w-full border border-input rounded-lg px-3 py-2 text-sm bg-background focus:outline-none" /><p className="text-xs text-muted-foreground mt-1">The Executive Director is unelected, so the role has no term.</p></div>
             ) : (
@@ -167,6 +176,7 @@ export default function BoardMembers() {
                           <div>
                             <p className="font-semibold text-sm">{member.full_name}</p>
                             <p className="text-xs text-muted-foreground">{member.role}</p>
+                            {member.occupation && <p className="text-xs text-muted-foreground">{member.occupation}</p>}
                             <BoardMemberTerm member={member} onEdit={() => handleEdit(member)} />
                           </div>
                         </div>
@@ -200,6 +210,8 @@ export default function BoardMembers() {
           )}
         </div>
       )}
+
+      <BoardMemberRosterDialog open={rosterOpen} onClose={() => setRosterOpen(false)} members={members} />
     </div>
   );
 }
