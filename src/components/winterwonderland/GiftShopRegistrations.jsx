@@ -57,6 +57,10 @@ export default function GiftShopRegistrations() {
   const counts = giftShopSlotCounts(active);
   const ageBands = giftShopAgeBandCounts(active);
   const openSlots = KIDS_GIFT_SHOP_TIME_SLOTS.filter(s => (counts[s.value] || 0) < KIDS_GIFT_SHOP_SLOT_CAPACITY).length;
+  const spacesLeft = KIDS_GIFT_SHOP_TIME_SLOTS.reduce(
+    (sum, s) => sum + Math.max(0, KIDS_GIFT_SHOP_SLOT_CAPACITY - (counts[s.value] || 0)),
+    0
+  );
   // Siblings registered by the same guardian into the same slot share one card.
   const families = groupGiftShopFamilies(active).sort((a, b) => (a.time_slot || '').localeCompare(b.time_slot || ''));
   const familySizes = families.map(f => (f.children || []).length);
@@ -165,6 +169,10 @@ export default function GiftShopRegistrations() {
           <CardContent className="pt-5">
             <p className="text-xs font-medium text-accent">Slots still open</p>
             <p className="text-2xl font-bold text-accent">{openSlots} <span className="text-sm font-semibold text-accent/70">of {KIDS_GIFT_SHOP_TIME_SLOTS.length}</span></p>
+            <div className="mt-2 flex items-center gap-2 border-t border-accent/25 pt-2">
+              <span className="text-xs text-muted-foreground">Spaces left in total</span>
+              <span className="border-l border-accent/30 pl-2 text-base font-bold leading-none text-accent">{spacesLeft}</span>
+            </div>
           </CardContent>
         </Card>
       </div>
