@@ -66,6 +66,10 @@ export default function GiftShopRegistrations() {
         sizeCounts[n] > sizeCounts[best] || (sizeCounts[n] === sizeCounts[best] && Number(n) > Number(best))
           ? n : best))
     : 0;
+  const modeFamilyCount = sizeCounts[modeFamilySize] || 0;
+  const modeFamilyPercent = familySizes.length
+    ? Math.round((modeFamilyCount / familySizes.length) * 100)
+    : 0;
   const largestFamily = familySizes.length ? Math.max(...familySizes) : 0;
   // Every registered family, with the stage it is in, so a message can go to
   // everyone, one status, or chosen families.
@@ -124,7 +128,10 @@ export default function GiftShopRegistrations() {
               </div>
               <div className="flex items-center gap-2">
                 <span className="text-xs text-muted-foreground">Mode family size</span>
-                <span className="border-l border-primary/40 pl-2 text-base font-bold leading-none text-highlight">{modeFamilySize}</span>
+                <span className="border-l border-primary/40 pl-2 text-base font-bold leading-none text-highlight">
+                  {modeFamilySize}
+                  <span className="ml-1 text-xs font-normal text-muted-foreground">({modeFamilyPercent}%)</span>
+                </span>
               </div>
               <div className="flex items-center gap-2">
                 <span className="text-xs text-muted-foreground">Largest family</span>
