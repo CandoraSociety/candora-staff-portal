@@ -6,7 +6,7 @@ import BoardMemberTerm from "@/components/board/BoardMemberTerm";
 import BoardMemberRosterDialog from "@/components/board/BoardMemberRosterDialog";
 
 const ROLES = ["Chair","Vice-Chair","Treasurer","Secretary","Director","ED","Observer"];
-const EMPTY_FORM = { full_name: "", email: "", role: "Director", phone: "", occupation: "", term_start: "", term_end: "", hire_date: "", bio: "", committee: "", appointed: false, appointed_date: "" };
+const EMPTY_FORM = { full_name: "", email: "", role: "Director", phone: "", occupation: "", board_start_date: "", term_start: "", term_end: "", hire_date: "", bio: "", committee: "", appointed: false, appointed_date: "" };
 
 export default function BoardMembers() {
   const [members, setMembers] = useState([]);
@@ -62,6 +62,7 @@ export default function BoardMembers() {
       role: member.role || "Director",
       phone: member.phone || "",
       occupation: member.occupation || "",
+      board_start_date: member.board_start_date || "",
       term_start: member.term_start || "",
       term_end: member.term_end || "",
       hire_date: member.hire_date || (member.role === "ED" ? member.term_start : "") || "",
@@ -121,6 +122,7 @@ export default function BoardMembers() {
             <div><label className="text-sm font-medium mb-1.5 block">Role</label><select value={form.role} onChange={e => setForm({...form, role: e.target.value})} className="w-full border border-input rounded-lg px-3 py-2 text-sm bg-background focus:outline-none">{ROLES.map(r => <option key={r}>{r}</option>)}</select></div>
             <div><label className="text-sm font-medium mb-1.5 block">Phone</label><input value={form.phone} onChange={e => setForm({...form, phone: e.target.value})} className="w-full border border-input rounded-lg px-3 py-2 text-sm bg-background focus:outline-none focus:ring-2 focus:ring-ring" /></div>
             <div className="sm:col-span-2"><label className="text-sm font-medium mb-1.5 block">Occupation / Profession</label><input value={form.occupation} onChange={e => setForm({...form, occupation: e.target.value})} className="w-full border border-input rounded-lg px-3 py-2 text-sm bg-background focus:outline-none focus:ring-2 focus:ring-ring" placeholder="e.g. Retired teacher, Chartered accountant" /></div>
+            <div className="sm:col-span-2"><label className="text-sm font-medium mb-1.5 block">Board Start Date</label><input type="date" value={form.board_start_date} onChange={e => setForm({...form, board_start_date: e.target.value})} className="w-full border border-input rounded-lg px-3 py-2 text-sm bg-background focus:outline-none" /><p className="text-xs text-muted-foreground mt-1">When they first joined the board overall — separate from the current term's start date.</p></div>
             {form.role === "ED" ? (
               <div className="sm:col-span-2"><label className="text-sm font-medium mb-1.5 block">Date of Hire</label><input type="date" value={form.hire_date} onChange={e => setForm({...form, hire_date: e.target.value})} className="w-full border border-input rounded-lg px-3 py-2 text-sm bg-background focus:outline-none" /><p className="text-xs text-muted-foreground mt-1">The Executive Director is unelected, so the role has no term.</p></div>
             ) : (
@@ -192,6 +194,7 @@ export default function BoardMembers() {
                         {member.email && <p className="text-xs text-muted-foreground flex items-center gap-1.5"><Mail size={11} />{member.email}</p>}
                         {member.phone && <p className="text-xs text-muted-foreground flex items-center gap-1.5"><Phone size={11} />{member.phone}</p>}
                         {member.committee && <p className="text-xs text-muted-foreground">Committee: {member.committee}</p>}
+                        {member.board_start_date && <p className="text-xs text-muted-foreground">On board since {format(parseISO(member.board_start_date), "MMM yyyy")}</p>}
                         {member.role === "ED"
                           ? (member.hire_date || member.term_start) && <p className="text-xs text-muted-foreground">Date of hire: {format(parseISO(member.hire_date || member.term_start), "MMM d, yyyy")}</p>
                           : member.term_end && <p className="text-xs text-muted-foreground">Term ends: {format(parseISO(member.term_end), "MMM yyyy")}</p>}

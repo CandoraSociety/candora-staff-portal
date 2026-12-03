@@ -33,6 +33,7 @@ export function rosterDetails(member) {
   return [
     ["Occupation", member.occupation || "—"],
     ["Contact", [member.email, member.phone].filter(Boolean).join("  ·  ") || "—"],
+    ...(member.board_start_date ? [["On board since", monthYear(member.board_start_date)]] : []),
     ["Term", rosterTermLabel(member)],
     ...(member.committee ? [["Committee", member.committee]] : []),
   ];
