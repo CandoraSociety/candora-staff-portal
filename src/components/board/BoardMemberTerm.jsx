@@ -1,4 +1,4 @@
-import { addYears, differenceInYears, isAfter, isBefore, isValid, parseISO, startOfDay } from "date-fns";
+import { addYears, differenceInYears, format, isAfter, isBefore, isValid, parseISO, startOfDay } from "date-fns";
 
 const OFFICER_ROLES = ["Chair", "Vice-Chair", "Treasurer", "Secretary"];
 
@@ -21,6 +21,13 @@ export default function BoardMemberTerm({ member, onEdit }) {
   const end = hasEnd ? recordedEnd : addYears(start, years);
   const ended = hasEnd ? isAfter(today, end) : !isBefore(today, end);
   const current = Math.min(years, differenceInYears(today, start) + 1);
-  const label = isBefore(today, start) ? "Term not started" : ended ? "Term ended" : `Year ${current} of ${years}`;
+  // A one-year term is always in its only year — its end date is the useful detail.
+  const label = isBefore(today, start)
+    ? "Term not started"
+    : ended
+      ? "Term ended"
+      : years === 1
+        ? `Term ends ${format(end, "MMM yyyy")}`
+        : `Year ${current} of ${years}`;
   return <span className={`${badge} bg-accent/10 text-accent`}>{label}</span>;
 }

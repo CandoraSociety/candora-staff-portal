@@ -25,6 +25,7 @@ export function rosterTermLabel(member) {
   const range = `${monthYear(member.term_start)} – ${monthYear(member.term_end) || format(end, "MMM yyyy")}`;
   if (isBefore(today, start)) return `Term begins ${monthYear(member.term_start)} (${range})`;
   if (isAfter(today, end)) return `Term ended ${format(end, "MMM yyyy")} (${range})`;
+  if (years === 1) return `Term ends ${format(end, "MMM yyyy")} (${range})`;
   return `Year ${Math.min(years, differenceInYears(today, start) + 1)} of ${years} (${range})`;
 }
 
