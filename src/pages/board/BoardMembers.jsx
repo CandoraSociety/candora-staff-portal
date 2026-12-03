@@ -5,6 +5,20 @@ import { format } from "date-fns";
 
 const ROLES = ["Chair","Vice-Chair","Treasurer","Secretary","Director","ED","Observer"];
 
+// Officers serve two-year terms; directors and observers serve one-year terms.
+// The Executive Director is unelected, and an appointed member has no term yet.
+const OFFICER_ROLES = ["Chair", "Vice-Chair", "Treasurer", "Secretary"];
+
+function termInfo(member) {
+  if (member.appointed || member.role === "ED" || !member.term_start) return null;
+  const years = OFFICER_ROLES.includes(member.role) ? 2 : 1;
+  const start = new Date(member.term_start);
+  const now = new Date();
+  const months = (now.getFullYear() - start.getFullYear()) * 12 + (now.getMonth() - start.getMonth());
+  const current = Math.min(years, Math.max(1, Math.floor(months / 12) + 1));
+  return { current, years };
+}
+
 export default function BoardMembers() {
   const [members, setMembers] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -129,7 +143,9 @@ export default function BoardMembers() {
               <div key={label}>
                 <h2 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-3">{label}</h2>
                 <div className="grid sm:grid-cols-2 gap-3">
-                  {data.map(member => (
+                  {data.map(member => {
+                    const term = termInfo(member);
+                    return (
                     <div key={member.id} className="bg-card border border-border rounded-xl p-4 hover:shadow-sm transition group">
                       <div className="flex items-start justify-between">
                         <div className="flex items-center gap-3">
@@ -142,6 +158,11 @@ export default function BoardMembers() {
                             {member.appointed && (
                               <span className="mt-1 inline-flex items-center gap-1 rounded-full bg-warning/15 px-2 py-0.5 text-[10px] font-semibold text-warning">
                                 Appointed — awaiting election
+                              </span>
+                            )}
+                            {term && (
+                              <span className="mt-1 inline-flex items-center rounded-full bg-accent/10 px-2 py-0.5 text-[10px] font-semibold text-accent">
+                                Year {term.current} of {term.years}
                               </span>
                             )}
                           </div>
@@ -161,7 +182,8 @@ export default function BoardMembers() {
                         {member.term_end && <p className="text-xs text-muted-foreground">Term ends: {format(new Date(member.term_end), "MMM yyyy")}</p>}
                       </div>
                     </div>
-                  ))}
+                    );
+                  })}
                 </div>
               </div>
             );
