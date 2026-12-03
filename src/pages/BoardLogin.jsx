@@ -83,7 +83,7 @@ export default function BoardLogin() {
       const message = err.message || "";
       if (/already|exists|registered/i.test(message)) {
         setMode("signin");
-        setError("You already have an account for this email. Sign in with your password below.");
+        setError("This email already has an account. Sign in below — or, if you never received the confirmation code, send a new one.");
       } else {
         setError(message || "We could not set up your password. Please try again.");
       }
@@ -133,6 +133,22 @@ export default function BoardLogin() {
     }
   };
 
+  // Sends a fresh confirmation code — the way back in for an account whose
+  // first code never arrived.
+  const handleSendCode = async () => {
+    setError("");
+    setLoading(true);
+    try {
+      await base44.auth.resendOtp(email.trim().toLowerCase());
+      setOtpCode("");
+      setShowOtp(true);
+    } catch (err) {
+      setError(err.message || "Could not send a new code. Please try again.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const handleSignIn = async (e) => {
     e.preventDefault();
     setError("");
@@ -145,7 +161,21 @@ export default function BoardLogin() {
       }
       await finishSetup();
     } catch (err) {
-      setError(err.message || "That email and password did not match.");
+      const message = err?.message || "";
+      // The account exists but was never confirmed — send a new code and show
+      // the code box instead of leaving the member stuck.
+      if (/verify your email/i.test(message)) {
+        try {
+          await base44.auth.resendOtp(email.trim().toLowerCase());
+          setOtpCode("");
+          setShowOtp(true);
+          setError("Your email is not confirmed yet. We just sent a fresh 6-digit code — enter it below.");
+          return;
+        } catch {
+          // fall through to the normal error below
+        }
+      }
+      setError(message || "That email and password did not match.");
     } finally {
       setLoading(false);
     }
@@ -305,6 +335,12 @@ export default function BoardLogin() {
           </Button>
           <p className="text-xs text-muted-foreground text-center">
             Forgot your password? Ask your board contact to send a new login link.
+          </p>
+          <p className="text-xs text-muted-foreground text-center">
+            Never received your confirmation code?{" "}
+            <button type="button" disabled={loading} onClick={handleSendCode} className="text-primary font-medium hover:underline disabled:opacity-50">
+              Send a new one
+            </button>
           </p>
         </form>
       )}
