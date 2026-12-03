@@ -6,6 +6,7 @@ import LogoutConfirmationDialog from "@/components/auth/LogoutConfirmationDialog
 import { base44 } from "@/api/base44Client";
 import { useOrgSettings } from "@/lib/useOrgSettings";
 import { useAuth } from "@/lib/AuthContext";
+import { clearBoardPortalTab, isBoardPortalTab } from "@/lib/boardPortal";
 
 const navItems = [
   { path: "/board", label: "Dashboard", icon: LayoutDashboard },
@@ -44,10 +45,10 @@ export default function BoardLayout() {
           m.email?.toLowerCase() === user.email?.toLowerCase() && m.status !== 'inactive'
         );
         setAccessState({ checked: true, denied: !isBoardMember });
-        if (!isBoardMember) setTimeout(() => navigate('/', { replace: true }), 3000);
+        if (!isBoardMember && !isBoardPortalTab()) setTimeout(() => navigate('/', { replace: true }), 3000);
       } catch {
         setAccessState({ checked: true, denied: true });
-        setTimeout(() => navigate('/', { replace: true }), 3000);
+        if (!isBoardPortalTab()) setTimeout(() => navigate('/', { replace: true }), 3000);
       }
     }
     checkAccess();
@@ -64,8 +65,19 @@ export default function BoardLayout() {
           <p className="text-gray-500 max-w-xs mx-auto">
             The Board Portal is restricted to active board members and administrators.
           </p>
-          <p className="text-sm text-gray-400">Redirecting to dashboard…</p>
-          <button onClick={() => navigate('/')} className="text-sm text-blue-600 hover:underline">Go now</button>
+          {isBoardPortalTab() ? (
+            <button
+              onClick={() => { clearBoardPortalTab(); base44.auth.logout('/login'); }}
+              className="text-sm text-blue-600 hover:underline"
+            >
+              Sign out
+            </button>
+          ) : (
+            <>
+              <p className="text-sm text-gray-400">Redirecting to dashboard…</p>
+              <button onClick={() => navigate('/')} className="text-sm text-blue-600 hover:underline">Go now</button>
+            </>
+          )}
         </div>
       </div>
     );
@@ -73,13 +85,16 @@ export default function BoardLayout() {
 
   if (!accessState.checked) return null;
 
-  const handleLogout = () => base44.auth.logout("/login");
+  const handleLogout = () => {
+    clearBoardPortalTab();
+    base44.auth.logout("/login");
+  };
 
   const SidebarContent = () => (
     <div className="flex flex-col h-full bg-sidebar">
       {/* Logo / Branding */}
       <div className={cn("flex items-center gap-3 px-3 py-4 border-b border-sidebar-border", collapsed ? "justify-center" : "")}>
-        <Link to="/" className="flex items-center gap-2 flex-shrink-0">
+        <Link to={isBoardPortalTab() ? "/board" : "/"} className="flex items-center gap-2 flex-shrink-0">
           <img src={logoUrl} alt="Candora" className="w-8 h-8 rounded-full flex-shrink-0 object-cover" />
         </Link>
         {!collapsed && (
@@ -97,15 +112,17 @@ export default function BoardLayout() {
         </button>
       </div>
 
-      {/* Back to Dashboard */}
-      <Link
-        to="/"
-        className={cn("flex items-center gap-2 px-3 py-2.5 text-sm transition-colors hover:bg-white/10 border-b border-sidebar-border", collapsed ? "justify-center" : "")}
-        style={{ color: "hsl(var(--sidebar-foreground)/0.7)" }}
-      >
-        <Home className="w-4 h-4 flex-shrink-0" />
-        {!collapsed && <span className="text-xs">Back to Dashboard</span>}
-      </Link>
+      {/* Back to Dashboard — not shown to a member who came in through their portal link */}
+      {!isBoardPortalTab() && (
+        <Link
+          to="/"
+          className={cn("flex items-center gap-2 px-3 py-2.5 text-sm transition-colors hover:bg-white/10 border-b border-sidebar-border", collapsed ? "justify-center" : "")}
+          style={{ color: "hsl(var(--sidebar-foreground)/0.7)" }}
+        >
+          <Home className="w-4 h-4 flex-shrink-0" />
+          {!collapsed && <span className="text-xs">Back to Dashboard</span>}
+        </Link>
+      )}
 
       {/* Nav */}
       <nav className="flex-1 overflow-y-auto py-2 px-2 space-y-0.5">

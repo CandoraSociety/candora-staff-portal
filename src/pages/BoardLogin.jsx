@@ -10,7 +10,7 @@ import RegistrationVerification from "@/components/auth/RegistrationVerification
 import MfaFlow from "@/components/MfaFlow";
 import { MfaScreen } from "@/components/MfaParts";
 import { loginWithMfa } from "@/lib/authMfa";
-import { BOARD_HOME } from "@/lib/boardPortal";
+import { BOARD_HOME, markBoardPortalTab } from "@/lib/boardPortal";
 
 const inviteToken = new URLSearchParams(window.location.search).get("token") || "";
 
@@ -54,14 +54,18 @@ export default function BoardLogin() {
       .finally(() => setChecking(false));
   }, []);
 
-  // Marks the account as a board-only account and opens the board portal.
+  // Confirms the signed-in email is on the board member list, then opens the board
+  // portal. Anyone else is signed out — a board link is no way into the staff app.
   const finishSetup = async () => {
     try {
       const res = await base44.functions.invoke("boardPortalAccess", { action: "completeSetup", token: inviteToken });
       if (res.data?.error) throw new Error(res.data.error);
     } catch (err) {
-      throw new Error(err?.response?.data?.error || err?.message || "We could not open the board portal.");
+      const message = err?.response?.data?.error || err?.message || "We could not open the board portal.";
+      await base44.auth.logout("/board-login");
+      throw new Error(message);
     }
+    markBoardPortalTab();
     window.location.assign(BOARD_HOME);
   };
 

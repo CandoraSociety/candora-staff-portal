@@ -6,6 +6,7 @@ import AppChangeRequestButton from '@/components/appchanges/AppChangeRequestButt
 import MicrosoftRibbon from '@/components/layout/MicrosoftRibbon';
 import GlobalTabBar from '@/components/layout/GlobalTabBar';
 import { TestModeRibbon } from '@/components/shared/TestModeControls';
+import { isBoardPortalTab } from '@/lib/boardPortal';
 
 const DefaultFallback = () => (
   <div className="fixed inset-0 flex items-center justify-center">
@@ -40,6 +41,12 @@ export default function ProtectedRoute({ fallback = <DefaultFallback />, unauthe
   // Employer-portal users are isolated from the main app.
   if (employerProfile) {
     return <Navigate to="/employer-portal" replace />;
+  }
+
+  // A board member who came in through their portal link sees only the board
+  // portal — the staff portal tab bar and its other portals stay out of sight.
+  if (isBoardPortalTab()) {
+    return <Outlet />;
   }
 
   return (

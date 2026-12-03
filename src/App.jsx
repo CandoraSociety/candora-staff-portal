@@ -30,6 +30,7 @@ import CampaignCertificatePage from '@/pages/portal/CampaignCertificatePage';
 import CustomerKiosk from '@/pages/portal/CustomerKiosk';
 import FillableMinutesPublic from '@/pages/board/FillableMinutesPublic';
 import BoardLogin from '@/pages/BoardLogin';
+import { isBoardPortalTab } from '@/lib/boardPortal';
 
 // Job Lab — a separate, external employment-centre portal. It has its own
 // participant sign-in and never reads anything from the staff portal.
@@ -507,6 +508,12 @@ const AuthenticatedApp = () => {
       navigateToLogin();
       return null;
     }
+  }
+
+  // A board member who signed in through their portal link stays in the board
+  // portal in that tab: no staff home page, no other portals.
+  if (user && !isPublicRoute && !location.startsWith('/board') && isBoardPortalTab()) {
+    return <Navigate to="/board" replace />;
   }
 
   return (
