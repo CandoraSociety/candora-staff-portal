@@ -13,7 +13,7 @@ const RULE = [226, 229, 236];
  * The board member roster — one letterhead page (or more) listing every board
  * member with their role, occupation, contact details, term and committee.
  */
-export async function buildBoardMemberRosterPdf({ members, orgName = "Candora Society of Edmonton" }) {
+export async function buildBoardMemberRosterPdf({ members, orgName = "Candora Society of Edmonton", logoUrl }) {
   const doc = new jsPDF({ unit: "pt", format: "letter", compress: true });
   const pageW = doc.internal.pageSize.getWidth();
   const pageH = doc.internal.pageSize.getHeight();
@@ -26,7 +26,7 @@ export async function buildBoardMemberRosterPdf({ members, orgName = "Candora So
   doc.setFillColor(...NAVY);
   doc.rect(0, 0, pageW, 64, "F");
   let x = 40;
-  const logo = await getPdfLogo();
+  const logo = await getPdfLogo(logoUrl);
   if (logo) {
     try {
       // The mark is navy and gold, so it sits on a white chip to stay visible
