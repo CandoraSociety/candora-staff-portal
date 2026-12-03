@@ -82,10 +82,21 @@ export async function buildBoardMemberRosterPdf({ members, orgName = "Candora So
 
     data.forEach((member, index) => {
       const details = rosterDetails(member);
-      const labelW = 64;
+
+      // Give the label column the width its longest label actually needs, so a
+      // label such as "ON BOARD SINCE" can never run into its value.
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(8);
+      const labelW = Math.max(
+        64,
+        ...details.map(([key]) => doc.getTextWidth(key.toUpperCase()) + 12)
+      );
       const valueW = contentW - labelW;
+      const LINE = 13;
+      const ROW_GAP = 5;
       const wrapped = details.map(([key, value]) => [key, doc.splitTextToSize(String(value), valueW)]);
-      const blockH = 17 + wrapped.reduce((sum, [, lines]) => sum + lines.length * 12 + 3, 0) + 12;
+      const detailsH = wrapped.reduce((sum, [, lines]) => sum + lines.length * LINE + ROW_GAP, 0);
+      const blockH = 18 + detailsH + 16;
 
       if (y + blockH > bottom) newPage();
 
@@ -98,7 +109,7 @@ export async function buildBoardMemberRosterPdf({ members, orgName = "Candora So
       doc.setFontSize(8.5);
       doc.setTextColor(...GOLD);
       doc.text((member.role || "").toUpperCase(), pageW - M, y, { align: "right" });
-      y += 15;
+      y += 18;
 
       wrapped.forEach(([key, lines]) => {
         doc.setFont("helvetica", "bold");
@@ -108,20 +119,20 @@ export async function buildBoardMemberRosterPdf({ members, orgName = "Candora So
         doc.setFont("helvetica", "normal");
         doc.setFontSize(9.5);
         doc.setTextColor(...INK);
-        lines.forEach((line, i) => doc.text(line, M + labelW, y + i * 12));
-        y += lines.length * 12 + 3;
+        lines.forEach((line, i) => doc.text(line, M + labelW, y + i * LINE));
+        y += lines.length * LINE + ROW_GAP;
       });
 
-      y += 10;
+      y += 12;
       if (index < data.length - 1) {
         doc.setDrawColor(...RULE);
         doc.setLineWidth(0.5);
-        doc.line(M, y - 4, pageW - M, y - 4);
-        y += 6;
+        doc.line(M, y, pageW - M, y);
+        y += 12;
       }
     });
 
-    y += 14;
+    y += 18;
   });
 
   doc.save(`Candora Board Members ${format(new Date(), "yyyy-MM-dd")}.pdf`);

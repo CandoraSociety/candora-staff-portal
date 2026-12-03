@@ -63,18 +63,18 @@ export default function BoardMemberRosterDialog({ open, onClose, members }) {
             {groups.map(({ label, data }) => (
               <div key={label} className="mb-5 last:mb-0">
                 <p className="mb-2 border-b-2 border-[#fccf03] pb-1 text-[10px] font-bold uppercase tracking-wider text-[#1e2f4d]">{label}</p>
-                <div className="space-y-3">
+                <div className="space-y-4">
                   {data.map((member) => (
-                    <div key={member.id} className="border-b border-[#e2e5ec] pb-3 last:border-0 last:pb-0">
+                    <div key={member.id} className="border-b border-[#e2e5ec] pb-4 last:border-0 last:pb-0">
                       <div className="flex items-baseline justify-between gap-3">
                         <p className="font-semibold">{member.full_name}</p>
                         <p className="text-[10px] font-bold uppercase tracking-wide text-[#a8830a]">{member.role}</p>
                       </div>
-                      <dl className="mt-1 space-y-0.5">
+                      <dl className="mt-2 space-y-1.5">
                         {rosterDetails(member).map(([key, value]) => (
-                          <div key={key} className="flex gap-2">
-                            <dt className="w-20 shrink-0 text-[9px] font-bold uppercase tracking-wide text-[#5f6373]">{key}</dt>
-                            <dd className="min-w-0 break-words">{value}</dd>
+                          <div key={key} className="flex gap-3">
+                            <dt className="w-24 shrink-0 text-[9px] font-bold uppercase leading-4 tracking-wide text-[#5f6373]">{key}</dt>
+                            <dd className="min-w-0 break-words leading-4">{value}</dd>
                           </div>
                         ))}
                       </dl>
