@@ -1,4 +1,5 @@
 import { addYears, differenceInYears, format, isAfter, isBefore, isValid, parseISO, startOfDay } from "date-fns";
+import { formatPhone } from "@/lib/formatPhone";
 
 const OFFICER_ROLES = ["Chair", "Vice-Chair", "Treasurer", "Secretary"];
 
@@ -32,7 +33,7 @@ export function rosterTermLabel(member) {
 export function rosterDetails(member) {
   return [
     ["Occupation", member.occupation || "—"],
-    ["Contact", [member.email, member.phone].filter(Boolean).join("  ·  ") || "—"],
+    ["Contact", [member.email, formatPhone(member.phone)].filter(Boolean).join("  ·  ") || "—"],
     ...(member.board_start_date ? [["On board since", monthYear(member.board_start_date)]] : []),
     ["Term", rosterTermLabel(member)],
     ...(member.committee ? [["Committee", member.committee]] : []),

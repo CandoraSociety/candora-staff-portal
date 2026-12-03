@@ -3,6 +3,7 @@ import { base44 } from "@/api/base44Client";
 import { Plus, Mail, Phone, Trash2, CheckCircle, Circle, User, Pencil, FileText } from "lucide-react";
 import { format, parseISO } from "date-fns";
 import BoardMemberTerm from "@/components/board/BoardMemberTerm";
+import { formatPhone } from "@/lib/formatPhone";
 import BoardMemberRosterDialog from "@/components/board/BoardMemberRosterDialog";
 
 const ROLES = ["Chair","Vice-Chair","Treasurer","Secretary","Director","ED","Observer"];
@@ -192,7 +193,7 @@ export default function BoardMembers() {
                       </div>
                       <div className="mt-3 space-y-1">
                         {member.email && <p className="text-xs text-muted-foreground flex items-center gap-1.5"><Mail size={11} />{member.email}</p>}
-                        {member.phone && <p className="text-xs text-muted-foreground flex items-center gap-1.5"><Phone size={11} />{member.phone}</p>}
+                        {member.phone && <p className="text-xs text-muted-foreground flex items-center gap-1.5"><Phone size={11} />{formatPhone(member.phone)}</p>}
                         {member.committee && <p className="text-xs text-muted-foreground">Committee: {member.committee}</p>}
                         {member.board_start_date && <p className="text-xs text-muted-foreground">On board since {format(parseISO(member.board_start_date), "MMM yyyy")}</p>}
                         {member.role === "ED"
