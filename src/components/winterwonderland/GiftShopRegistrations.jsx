@@ -59,6 +59,11 @@ export default function GiftShopRegistrations() {
   const openSlots = KIDS_GIFT_SHOP_TIME_SLOTS.filter(s => (counts[s.value] || 0) < KIDS_GIFT_SHOP_SLOT_CAPACITY).length;
   // Siblings registered by the same guardian into the same slot share one card.
   const families = groupGiftShopFamilies(active).sort((a, b) => (a.time_slot || '').localeCompare(b.time_slot || ''));
+  const familySizes = families.map(f => (f.children || []).length);
+  const meanFamilySize = familySizes.length
+    ? (familySizes.reduce((sum, n) => sum + n, 0) / familySizes.length).toFixed(1)
+    : '0';
+  const largestFamily = familySizes.length ? Math.max(...familySizes) : 0;
   // Every registered family, with the stage it is in, so a message can go to
   // everyone, one status, or chosen families.
   const messageFamilies = giftShopMessageFamilies(active);
@@ -109,9 +114,19 @@ export default function GiftShopRegistrations() {
                 <span className="border-l border-primary/40 pl-2 text-base font-bold leading-none text-highlight">{ageBands['6-16']}</span>
               </div>
             </div>
-            <div className="mt-2 flex items-center gap-2 border-t border-primary/30 pt-2">
-              <span className="text-xs text-muted-foreground">Families registered</span>
-              <span className="border-l border-primary/40 pl-2 text-base font-bold leading-none text-accent">{families.length}</span>
+            <div className="mt-2 flex flex-wrap items-center gap-4 border-t border-primary/30 pt-2">
+              <div className="flex items-center gap-2">
+                <span className="text-xs text-muted-foreground">Families registered</span>
+                <span className="border-l border-primary/40 pl-2 text-base font-bold leading-none text-accent">{families.length}</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <span className="text-xs text-muted-foreground">Mean family size</span>
+                <span className="border-l border-primary/40 pl-2 text-base font-bold leading-none text-highlight">{meanFamilySize}</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <span className="text-xs text-muted-foreground">Largest family</span>
+                <span className="border-l border-primary/40 pl-2 text-base font-bold leading-none text-accent">{largestFamily}</span>
+              </div>
             </div>
           </CardContent>
         </Card>
