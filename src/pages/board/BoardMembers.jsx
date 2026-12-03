@@ -24,7 +24,7 @@ export default function BoardMembers() {
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
   const [editingMember, setEditingMember] = useState(null);
-  const [form, setForm] = useState({ full_name: "", email: "", role: "Director", phone: "", term_start: "", term_end: "", bio: "", committee: "", appointed: false, appointed_date: "" });
+  const [form, setForm] = useState({ full_name: "", email: "", role: "Director", phone: "", term_start: "", term_end: "", hire_date: "", bio: "", committee: "", appointed: false, appointed_date: "" });
   const [saving, setSaving] = useState(false);
 
   const load = async () => { const data = await base44.entities.BoardMember.list(); setMembers(data); setLoading(false); };
@@ -33,15 +33,19 @@ export default function BoardMembers() {
   const handleSave = async (e) => {
     e.preventDefault();
     setSaving(true);
+    // The ED is unelected — a hire date stands in place of a term.
+    const payload = form.role === "ED"
+      ? { ...form, term_start: "", term_end: "" }
+      : { ...form, hire_date: "" };
     if (editingMember) {
-      const updated = await base44.entities.BoardMember.update(editingMember.id, form);
+      const updated = await base44.entities.BoardMember.update(editingMember.id, payload);
       setMembers(prev => prev.map(m => m.id === editingMember.id ? updated : m));
       setEditingMember(null);
     } else {
-      const saved = await base44.entities.BoardMember.create({ ...form, status: "active" });
+      const saved = await base44.entities.BoardMember.create({ ...payload, status: "active" });
       setMembers(prev => [...prev, saved]);
     }
-    setForm({ full_name: "", email: "", role: "Director", phone: "", term_start: "", term_end: "", bio: "", committee: "", appointed: false, appointed_date: "" });
+    setForm({ full_name: "", email: "", role: "Director", phone: "", term_start: "", term_end: "", hire_date: "", bio: "", committee: "", appointed: false, appointed_date: "" });
     setShowForm(false);
     setSaving(false);
   };
@@ -55,6 +59,7 @@ export default function BoardMembers() {
       phone: member.phone || "",
       term_start: member.term_start || "",
       term_end: member.term_end || "",
+      hire_date: member.hire_date || "",
       bio: member.bio || "",
       committee: member.committee || "",
       appointed: !!member.appointed,
@@ -93,7 +98,7 @@ export default function BoardMembers() {
           <h1 className="font-heading text-3xl font-semibold">Board Members</h1>
           <p className="text-muted-foreground text-sm mt-1">{active.length} active members</p>
         </div>
-        <button onClick={() => { setEditingMember(null); setForm({ full_name: "", email: "", role: "Director", phone: "", term_start: "", term_end: "", bio: "", committee: "" }); setShowForm(!showForm); }} className="flex items-center gap-2 bg-primary text-primary-foreground px-4 py-2 rounded-lg text-sm font-medium hover:opacity-90 transition">
+        <button onClick={() => { setEditingMember(null); setForm({ full_name: "", email: "", role: "Director", phone: "", term_start: "", term_end: "", hire_date: "", bio: "", committee: "", appointed: false, appointed_date: "" }); setShowForm(!showForm); }} className="flex items-center gap-2 bg-primary text-primary-foreground px-4 py-2 rounded-lg text-sm font-medium hover:opacity-90 transition">
           <Plus size={16} /> Add Member
         </button>
       </div>
@@ -106,8 +111,14 @@ export default function BoardMembers() {
             <div><label className="text-sm font-medium mb-1.5 block">Email *</label><input required type="email" value={form.email} onChange={e => setForm({...form, email: e.target.value})} className="w-full border border-input rounded-lg px-3 py-2 text-sm bg-background focus:outline-none focus:ring-2 focus:ring-ring" /></div>
             <div><label className="text-sm font-medium mb-1.5 block">Role</label><select value={form.role} onChange={e => setForm({...form, role: e.target.value})} className="w-full border border-input rounded-lg px-3 py-2 text-sm bg-background focus:outline-none">{ROLES.map(r => <option key={r}>{r}</option>)}</select></div>
             <div><label className="text-sm font-medium mb-1.5 block">Phone</label><input value={form.phone} onChange={e => setForm({...form, phone: e.target.value})} className="w-full border border-input rounded-lg px-3 py-2 text-sm bg-background focus:outline-none focus:ring-2 focus:ring-ring" /></div>
-            <div><label className="text-sm font-medium mb-1.5 block">Term Start</label><input type="date" value={form.term_start} onChange={e => setForm({...form, term_start: e.target.value})} className="w-full border border-input rounded-lg px-3 py-2 text-sm bg-background focus:outline-none" /></div>
-            <div><label className="text-sm font-medium mb-1.5 block">Term End</label><input type="date" value={form.term_end} onChange={e => setForm({...form, term_end: e.target.value})} className="w-full border border-input rounded-lg px-3 py-2 text-sm bg-background focus:outline-none" /></div>
+            {form.role === "ED" ? (
+              <div className="sm:col-span-2"><label className="text-sm font-medium mb-1.5 block">Date of Hire</label><input type="date" value={form.hire_date} onChange={e => setForm({...form, hire_date: e.target.value})} className="w-full border border-input rounded-lg px-3 py-2 text-sm bg-background focus:outline-none" /><p className="text-xs text-muted-foreground mt-1">The Executive Director is unelected, so the role has no term.</p></div>
+            ) : (
+              <>
+                <div><label className="text-sm font-medium mb-1.5 block">Term Start</label><input type="date" value={form.term_start} onChange={e => setForm({...form, term_start: e.target.value})} className="w-full border border-input rounded-lg px-3 py-2 text-sm bg-background focus:outline-none" /></div>
+                <div><label className="text-sm font-medium mb-1.5 block">Term End</label><input type="date" value={form.term_end} onChange={e => setForm({...form, term_end: e.target.value})} className="w-full border border-input rounded-lg px-3 py-2 text-sm bg-background focus:outline-none" /></div>
+              </>
+            )}
             <div className="sm:col-span-2 rounded-lg border border-border p-3">
               <label className="flex items-start gap-2.5 cursor-pointer">
                 <input type="checkbox" checked={form.appointed} onChange={e => setForm({ ...form, appointed: e.target.checked, appointed_date: e.target.checked ? form.appointed_date : "" })} className="mt-0.5 h-4 w-4 accent-primary" />
@@ -179,7 +190,9 @@ export default function BoardMembers() {
                         {member.email && <p className="text-xs text-muted-foreground flex items-center gap-1.5"><Mail size={11} />{member.email}</p>}
                         {member.phone && <p className="text-xs text-muted-foreground flex items-center gap-1.5"><Phone size={11} />{member.phone}</p>}
                         {member.committee && <p className="text-xs text-muted-foreground">Committee: {member.committee}</p>}
-                        {member.term_end && <p className="text-xs text-muted-foreground">Term ends: {format(new Date(member.term_end), "MMM yyyy")}</p>}
+                        {member.role === "ED"
+                          ? member.hire_date && <p className="text-xs text-muted-foreground">Date of hire: {format(new Date(member.hire_date), "MMM d, yyyy")}</p>
+                          : member.term_end && <p className="text-xs text-muted-foreground">Term ends: {format(new Date(member.term_end), "MMM yyyy")}</p>}
                       </div>
                     </div>
                     );

@@ -37,6 +37,11 @@
       "type": "string",
       "format": "date"
     },
+    "hire_date": {
+      "type": "string",
+      "format": "date",
+      "description": "Day the Executive Director joined the organization. The ED is unelected, so there is no term \u2014 this date stands in its place."
+    },
     "bio": {
       "type": "string"
     },
