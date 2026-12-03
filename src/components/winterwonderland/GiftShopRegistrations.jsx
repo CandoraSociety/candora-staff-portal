@@ -109,6 +109,10 @@ export default function GiftShopRegistrations() {
                 <span className="border-l border-primary/40 pl-2 text-base font-bold leading-none text-highlight">{ageBands['6-16']}</span>
               </div>
             </div>
+            <div className="flex items-center gap-2">
+              <span className="text-xs text-muted-foreground">Families registered</span>
+              <span className="border-l border-primary/40 pl-2 text-base font-bold leading-none text-accent">{families.length}</span>
+            </div>
           </CardContent>
         </Card>
         <Card className="border-highlight/30 bg-gradient-to-br from-highlight/10 via-card to-card">
