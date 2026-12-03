@@ -17,6 +17,7 @@ const statusColors = {
   upcoming: "bg-blue-100 text-blue-700",
   in_progress: "bg-green-100 text-green-700",
   completed: "bg-gray-100 text-gray-600",
+  past: "bg-slate-100 text-slate-600",
   cancelled: "bg-red-100 text-red-700",
 };
 
@@ -123,8 +124,25 @@ export default function BoardMeetings() {
     toast.success("Meeting package deleted");
   };
 
+  // A meeting whose date has already passed is no longer upcoming, even when its
+  // status was never moved on by hand.
+  const displayStatus = (m) => {
+    const status = m.status || "upcoming";
+    const when = parseDateSmart(m.meeting_date);
+    if (status === "upcoming" && when && when < new Date()) return "past";
+    return status;
+  };
+
+  const STATUS_LABELS = {
+    in_progress: "In progress",
+    upcoming: "Upcoming",
+    past: "Past Meetings",
+    completed: "Completed",
+    cancelled: "Cancelled",
+  };
+
   const grouped = meetings.reduce((acc, m) => {
-    const s = m.status || "upcoming";
+    const s = displayStatus(m);
     if (!acc[s]) acc[s] = [];
     acc[s].push(m);
     return acc;
@@ -146,12 +164,12 @@ export default function BoardMeetings() {
         <div className="flex justify-center py-12"><div className="w-6 h-6 border-2 border-border border-t-primary rounded-full animate-spin" /></div>
       ) : (
         <div className="space-y-6">
-          {["in_progress", "upcoming", "completed", "cancelled"].map(status => {
+          {["in_progress", "upcoming", "past", "completed", "cancelled"].map(status => {
             const group = grouped[status];
             if (!group?.length) return null;
             return (
               <div key={status}>
-                <h2 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2">{status.replace(/_/g, " ")}</h2>
+                <h2 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2">{STATUS_LABELS[status] || status.replace(/_/g, " ")}</h2>
                 <div className="space-y-2">
                   {group.map(meeting => (
                     <div key={meeting.id} className="bg-card border border-border rounded-xl p-3.5 hover:shadow-sm transition group">
@@ -159,7 +177,7 @@ export default function BoardMeetings() {
                         <div className="flex-1 min-w-0">
                           <div className="flex items-center gap-2 flex-wrap">
                             <h3 className="font-semibold text-foreground leading-snug">{meeting.title}</h3>
-                            <span className={`text-[11px] px-2 py-0.5 rounded-full ${statusColors[meeting.status]}`}>{meeting.status?.replace(/_/g, " ")}</span>
+                            <span className={`text-[11px] px-2 py-0.5 rounded-full ${statusColors[displayStatus(meeting)]}`}>{displayStatus(meeting).replace(/_/g, " ")}</span>
                             <span className="text-[11px] bg-secondary text-secondary-foreground px-2 py-0.5 rounded-full">{meeting.meeting_type}</span>
                           </div>
                           <div className="flex items-center gap-3 mt-1 text-xs text-muted-foreground flex-wrap">
