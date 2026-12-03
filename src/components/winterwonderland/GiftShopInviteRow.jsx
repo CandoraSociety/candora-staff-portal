@@ -1,12 +1,13 @@
 import React, { useState } from 'react';
 import { base44 } from '@/api/base44Client';
 import { Button } from '@/components/ui/button';
-import { Check, Copy, Ban, Database, MailCheck, MessageSquare, Pencil, History, RefreshCw } from 'lucide-react';
+import { Check, Copy, Ban, Database, MailCheck, MessageSquare, Pencil, History, RefreshCw, Trash2 } from 'lucide-react';
 import { useToast } from '@/components/ui/use-toast';
 import { inviteLink, inviteDisplayStatus, newInviteToken, defaultExpiryDate, INVITE_STATUS_META } from '@/lib/giftShopInvites';
 import { KIDS_GIFT_SHOP_TIME_SLOTS } from '@/lib/centralRegConstants';
 import GiftShopInviteEditDialog from '@/components/winterwonderland/GiftShopInviteEditDialog';
 import GiftShopMessageHistoryDialog from '@/components/winterwonderland/GiftShopMessageHistoryDialog';
+import GiftShopDeleteInviteDialog from '@/components/winterwonderland/GiftShopDeleteInviteDialog';
 
 const slotText = (value) => KIDS_GIFT_SHOP_TIME_SLOTS.find(s => s.value === value)?.label || value || '';
 
@@ -17,6 +18,7 @@ export default function GiftShopInviteRow({ invite, messages = [], onChanged }) 
   const [copied, setCopied] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
   const status = inviteDisplayStatus(invite);
   const meta = INVITE_STATUS_META[status] || INVITE_STATUS_META.invited;
   const open = status === 'invited';
@@ -122,9 +124,19 @@ export default function GiftShopInviteRow({ invite, messages = [], onChanged }) 
         <Button size="sm" variant="ghost" onClick={() => setHistoryOpen(true)}>
           <History className="h-3.5 w-3.5" /> Messages{messages.length ? ` (${messages.length})` : ''}
         </Button>
+        <Button
+          size="sm"
+          variant="ghost"
+          className="text-muted-foreground hover:text-destructive"
+          onClick={() => setDeleteOpen(true)}
+          title="Delete this invitation"
+        >
+          <Trash2 className="h-3.5 w-3.5" />
+        </Button>
       </div>
 
       <GiftShopInviteEditDialog open={editOpen} onOpenChange={setEditOpen} invite={invite} onSaved={onChanged} />
+      <GiftShopDeleteInviteDialog open={deleteOpen} onOpenChange={setDeleteOpen} invite={invite} onDeleted={onChanged} />
       <GiftShopMessageHistoryDialog open={historyOpen} onOpenChange={setHistoryOpen} invite={invite} messages={messages} />
     </div>
   );
