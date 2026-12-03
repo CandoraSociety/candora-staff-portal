@@ -60,9 +60,12 @@ export default function GiftShopRegistrations() {
   // Siblings registered by the same guardian into the same slot share one card.
   const families = groupGiftShopFamilies(active).sort((a, b) => (a.time_slot || '').localeCompare(b.time_slot || ''));
   const familySizes = families.map(f => (f.children || []).length);
-  const meanFamilySize = familySizes.length
-    ? (familySizes.reduce((sum, n) => sum + n, 0) / familySizes.length).toFixed(1)
-    : '0';
+  const sizeCounts = familySizes.reduce((acc, n) => ({ ...acc, [n]: (acc[n] || 0) + 1 }), {});
+  const modeFamilySize = familySizes.length
+    ? Number(Object.keys(sizeCounts).reduce((best, n) =>
+        sizeCounts[n] > sizeCounts[best] || (sizeCounts[n] === sizeCounts[best] && Number(n) > Number(best))
+          ? n : best))
+    : 0;
   const largestFamily = familySizes.length ? Math.max(...familySizes) : 0;
   // Every registered family, with the stage it is in, so a message can go to
   // everyone, one status, or chosen families.
@@ -120,8 +123,8 @@ export default function GiftShopRegistrations() {
                 <span className="border-l border-primary/40 pl-2 text-base font-bold leading-none text-accent">{families.length}</span>
               </div>
               <div className="flex items-center gap-2">
-                <span className="text-xs text-muted-foreground">Mean family size</span>
-                <span className="border-l border-primary/40 pl-2 text-base font-bold leading-none text-highlight">{meanFamilySize}</span>
+                <span className="text-xs text-muted-foreground">Mode family size</span>
+                <span className="border-l border-primary/40 pl-2 text-base font-bold leading-none text-highlight">{modeFamilySize}</span>
               </div>
               <div className="flex items-center gap-2">
                 <span className="text-xs text-muted-foreground">Largest family</span>
