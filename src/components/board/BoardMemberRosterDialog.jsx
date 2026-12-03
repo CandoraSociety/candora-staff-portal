@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Download, Loader2, X } from "lucide-react";
 import { rosterDetails } from "@/lib/boardMemberRoster";
 import { buildBoardMemberRosterPdf } from "@/lib/boardMemberRosterPdf";
+import { CANDORA_LOGO_URL } from "@/components/board/agendaDocumentHtml";
 
 const ROLE_ORDER = ["Chair", "Vice-Chair", "Treasurer", "Secretary", "Director", "ED", "Observer"];
 
@@ -51,9 +52,14 @@ export default function BoardMemberRosterDialog({ open, onClose, members }) {
 
         <div className="max-h-[70vh] overflow-y-auto bg-muted/40 p-4">
           <div className="mx-auto max-w-2xl rounded-md bg-white p-6 text-[13px] text-[#141723] shadow-sm">
-            <div className="-mx-6 -mt-6 mb-5 rounded-t-md bg-[#1e2f4d] px-6 py-4 text-white">
-              <p className="font-semibold">Candora Society of Edmonton</p>
-              <p className="text-[11px] font-semibold tracking-wide text-[#fccf03]">BOARD MEMBER ROSTER</p>
+            <div className="-mx-6 -mt-6 mb-5 flex items-center gap-3 rounded-t-md bg-[#1e2f4d] px-6 py-4 text-white">
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-md bg-white p-1">
+                <img src={CANDORA_LOGO_URL} alt="Candora" className="h-full w-full object-contain" />
+              </span>
+              <div>
+                <p className="font-semibold">Candora Society of Edmonton</p>
+                <p className="text-[11px] font-semibold tracking-wide text-[#fccf03]">BOARD MEMBER ROSTER</p>
+              </div>
             </div>
             {groups.map(({ label, data }) => (
               <div key={label} className="mb-5 last:mb-0">

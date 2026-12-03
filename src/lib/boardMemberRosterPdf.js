@@ -29,8 +29,12 @@ export async function buildBoardMemberRosterPdf({ members, orgName = "Candora So
   const logo = await getPdfLogo();
   if (logo) {
     try {
-      doc.addImage(logo.dataUrl, "PNG", x, 14, 36, 36);
-      x += 46;
+      // The mark is navy and gold, so it sits on a white chip to stay visible
+      // against the navy band.
+      doc.setFillColor(255, 255, 255);
+      doc.roundedRect(36, 10, 44, 44, 6, 6, "F");
+      doc.addImage(logo.dataUrl, "PNG", 40, 14, 36, 36);
+      x = 92;
     } catch {
       x = 40;
     }
