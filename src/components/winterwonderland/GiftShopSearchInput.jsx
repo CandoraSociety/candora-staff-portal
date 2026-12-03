@@ -4,7 +4,7 @@ import { Search, X } from 'lucide-react';
 
 // Search box for the Kids Gift Shop lists — finds a guardian or child by name,
 // email address or phone number.
-export default function GiftShopSearchInput({ value, onChange, placeholder = 'Search a name, email or phone number' }) {
+export default function GiftShopSearchInput({ value, onChange, placeholder = 'Search a child or guardian name, email or phone number' }) {
   return (
     <div className="relative">
       <Search className="absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />

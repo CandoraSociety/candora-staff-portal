@@ -11,6 +11,10 @@ const matchesFields = (fields, query) => {
   if (!typed) return true;
   const text = fields.map(normalise).join(' ');
   if (text.includes(typed)) return true;
+  // Each word typed has to appear somewhere in the card's details, so a child's
+  // name finds the family whether the first or last name is typed first.
+  const typedWords = typed.split(/\s+/).filter(Boolean);
+  if (typedWords.length > 1 && typedWords.every(word => text.includes(word))) return true;
   // A phone number typed with spaces, dashes or brackets still finds the family.
   const typedDigits = digits(query);
   if (typedDigits.length < 3) return false;
@@ -24,6 +28,11 @@ export const familyMatchesSearch = (family, query) => matchesFields([
   ...(family?.children || []).flatMap(child => [
     child.child_name,
     child.participant_name,
+    // The child's full name, however it was recorded — the card leads with the
+    // child's name, so typing it has to find the family.
+    `${child.child_name || child.participant_name || ''}`,
+    `${child.participant_first_name || ''} ${child.participant_last_name || ''}`,
+    `${child.participant_last_name || ''} ${child.participant_first_name || ''}`,
     child.participant_first_name,
     child.participant_last_name,
     child.parent_guardian_name,
