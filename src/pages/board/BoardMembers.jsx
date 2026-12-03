@@ -1,31 +1,27 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { base44 } from "@/api/base44Client";
 import { Plus, Mail, Phone, Trash2, CheckCircle, Circle, User, Pencil } from "lucide-react";
-import { format } from "date-fns";
+import { format, parseISO } from "date-fns";
+import BoardMemberTerm from "@/components/board/BoardMemberTerm";
 
 const ROLES = ["Chair","Vice-Chair","Treasurer","Secretary","Director","ED","Observer"];
-
-// Officers serve two-year terms; directors and observers serve one-year terms.
-// The Executive Director is unelected, and an appointed member has no term yet.
-const OFFICER_ROLES = ["Chair", "Vice-Chair", "Treasurer", "Secretary"];
-
-function termInfo(member) {
-  if (member.appointed || member.role === "ED" || !member.term_start) return null;
-  const years = OFFICER_ROLES.includes(member.role) ? 2 : 1;
-  const start = new Date(member.term_start);
-  const now = new Date();
-  const months = (now.getFullYear() - start.getFullYear()) * 12 + (now.getMonth() - start.getMonth());
-  const current = Math.min(years, Math.max(1, Math.floor(months / 12) + 1));
-  return { current, years };
-}
+const EMPTY_FORM = { full_name: "", email: "", role: "Director", phone: "", term_start: "", term_end: "", hire_date: "", bio: "", committee: "", appointed: false, appointed_date: "" };
 
 export default function BoardMembers() {
   const [members, setMembers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
   const [editingMember, setEditingMember] = useState(null);
-  const [form, setForm] = useState({ full_name: "", email: "", role: "Director", phone: "", term_start: "", term_end: "", hire_date: "", bio: "", committee: "", appointed: false, appointed_date: "" });
+  const [form, setForm] = useState({ ...EMPTY_FORM });
   const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState("");
+  const formRef = useRef(null);
+
+  useEffect(() => {
+    if (!showForm) return;
+    formRef.current?.focus({ preventScroll: true });
+    formRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, [showForm, editingMember]);
 
   const load = async () => { const data = await base44.entities.BoardMember.list(); setMembers(data); setLoading(false); };
   useEffect(() => { load(); }, []);
@@ -33,24 +29,30 @@ export default function BoardMembers() {
   const handleSave = async (e) => {
     e.preventDefault();
     setSaving(true);
-    // The ED is unelected — a hire date stands in place of a term.
-    const payload = form.role === "ED"
-      ? { ...form, term_start: "", term_end: "" }
-      : { ...form, hire_date: "" };
-    if (editingMember) {
-      const updated = await base44.entities.BoardMember.update(editingMember.id, payload);
-      setMembers(prev => prev.map(m => m.id === editingMember.id ? updated : m));
+    setSaveError("");
+    try {
+      const payload = form.role === "ED"
+        ? { ...form, term_start: "", term_end: "" }
+        : { ...form, hire_date: "" };
+      if (editingMember) {
+        const updated = await base44.entities.BoardMember.update(editingMember.id, payload);
+        setMembers(prev => prev.map(m => m.id === editingMember.id ? { ...m, ...updated } : m));
+      } else {
+        const saved = await base44.entities.BoardMember.create({ ...payload, status: "active" });
+        setMembers(prev => [...prev, saved]);
+      }
       setEditingMember(null);
-    } else {
-      const saved = await base44.entities.BoardMember.create({ ...payload, status: "active" });
-      setMembers(prev => [...prev, saved]);
+      setForm({ ...EMPTY_FORM });
+      setShowForm(false);
+    } catch (error) {
+      setSaveError(error.message || "Could not save this member. Please try again.");
+    } finally {
+      setSaving(false);
     }
-    setForm({ full_name: "", email: "", role: "Director", phone: "", term_start: "", term_end: "", hire_date: "", bio: "", committee: "", appointed: false, appointed_date: "" });
-    setShowForm(false);
-    setSaving(false);
   };
 
   const handleEdit = (member) => {
+    setSaveError("");
     setEditingMember(member);
     setForm({
       full_name: member.full_name || "",
@@ -59,14 +61,13 @@ export default function BoardMembers() {
       phone: member.phone || "",
       term_start: member.term_start || "",
       term_end: member.term_end || "",
-      hire_date: member.hire_date || "",
+      hire_date: member.hire_date || (member.role === "ED" ? member.term_start : "") || "",
       bio: member.bio || "",
       committee: member.committee || "",
       appointed: !!member.appointed,
       appointed_date: member.appointed_date || "",
     });
     setShowForm(true);
-    window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
   const handleDelete = async (id) => {
@@ -98,14 +99,14 @@ export default function BoardMembers() {
           <h1 className="font-heading text-3xl font-semibold">Board Members</h1>
           <p className="text-muted-foreground text-sm mt-1">{active.length} active members</p>
         </div>
-        <button onClick={() => { setEditingMember(null); setForm({ full_name: "", email: "", role: "Director", phone: "", term_start: "", term_end: "", hire_date: "", bio: "", committee: "", appointed: false, appointed_date: "" }); setShowForm(!showForm); }} className="flex items-center gap-2 bg-primary text-primary-foreground px-4 py-2 rounded-lg text-sm font-medium hover:opacity-90 transition">
+        <button type="button" onClick={() => { setEditingMember(null); setSaveError(""); setForm({ ...EMPTY_FORM }); setShowForm(true); }} className="flex items-center gap-2 bg-primary text-primary-foreground px-4 py-2 rounded-lg text-sm font-medium hover:opacity-90 transition">
           <Plus size={16} /> Add Member
         </button>
       </div>
 
       {showForm && (
-        <form onSubmit={handleSave} className="bg-card border border-border rounded-xl p-5 mb-6">
-          <h3 className="font-semibold mb-4">{editingMember ? `Edit ${editingMember.full_name}` : "New Board Member"}</h3>
+        <form ref={formRef} tabIndex={-1} onSubmit={handleSave} aria-labelledby="board-member-form-title" className="bg-card border border-border rounded-xl p-5 mb-6 scroll-mt-12 outline-none">
+          <h3 id="board-member-form-title" className="font-semibold mb-4">{editingMember ? `Edit ${editingMember.full_name}` : "New Board Member"}</h3>
           <div className="grid sm:grid-cols-2 gap-4">
             <div><label className="text-sm font-medium mb-1.5 block">Full Name *</label><input required value={form.full_name} onChange={e => setForm({...form, full_name: e.target.value})} className="w-full border border-input rounded-lg px-3 py-2 text-sm bg-background focus:outline-none focus:ring-2 focus:ring-ring" /></div>
             <div><label className="text-sm font-medium mb-1.5 block">Email *</label><input required type="email" value={form.email} onChange={e => setForm({...form, email: e.target.value})} className="w-full border border-input rounded-lg px-3 py-2 text-sm bg-background focus:outline-none focus:ring-2 focus:ring-ring" /></div>
@@ -117,6 +118,7 @@ export default function BoardMembers() {
               <>
                 <div><label className="text-sm font-medium mb-1.5 block">Term Start</label><input type="date" value={form.term_start} onChange={e => setForm({...form, term_start: e.target.value})} className="w-full border border-input rounded-lg px-3 py-2 text-sm bg-background focus:outline-none" /></div>
                 <div><label className="text-sm font-medium mb-1.5 block">Term End</label><input type="date" value={form.term_end} onChange={e => setForm({...form, term_end: e.target.value})} className="w-full border border-input rounded-lg px-3 py-2 text-sm bg-background focus:outline-none" /></div>
+                <p className="sm:col-span-2 text-xs text-muted-foreground">Use the start date of the current elected term to display its year on the card. Officers serve two years; directors and observers serve one year. Appointed members remain awaiting election.</p>
               </>
             )}
             <div className="sm:col-span-2 rounded-lg border border-border p-3">
@@ -137,8 +139,9 @@ export default function BoardMembers() {
             <div className="sm:col-span-2"><label className="text-sm font-medium mb-1.5 block">Committee</label><input value={form.committee} onChange={e => setForm({...form, committee: e.target.value})} className="w-full border border-input rounded-lg px-3 py-2 text-sm bg-background focus:outline-none" placeholder="e.g. Finance, Governance" /></div>
             <div className="sm:col-span-2"><label className="text-sm font-medium mb-1.5 block">Bio</label><textarea value={form.bio} onChange={e => setForm({...form, bio: e.target.value})} rows={3} className="w-full border border-input rounded-lg px-3 py-2 text-sm bg-background focus:outline-none resize-none" /></div>
           </div>
+          {saveError && <p role="alert" className="mt-4 text-sm text-destructive">{saveError}</p>}
           <div className="flex gap-3 mt-4">
-            <button type="button" onClick={() => { setShowForm(false); setEditingMember(null); }} className="flex-1 border border-border rounded-lg py-2 text-sm hover:bg-muted transition">Cancel</button>
+            <button type="button" disabled={saving} onClick={() => { setShowForm(false); setEditingMember(null); }} className="flex-1 border border-border rounded-lg py-2 text-sm hover:bg-muted transition disabled:opacity-60">Cancel</button>
             <button type="submit" disabled={saving} className="flex-1 bg-primary text-primary-foreground rounded-lg py-2 text-sm font-medium hover:opacity-90 transition disabled:opacity-60">{saving ? "Saving..." : editingMember ? "Save Changes" : "Add Member"}</button>
           </div>
         </form>
@@ -155,35 +158,24 @@ export default function BoardMembers() {
                 <h2 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-3">{label}</h2>
                 <div className="grid sm:grid-cols-2 gap-3">
                   {data.map(member => {
-                    const term = termInfo(member);
-                    return (
-                    <div key={member.id} className="bg-card border border-border rounded-xl p-4 hover:shadow-sm transition group">
-                      <div className="flex items-start justify-between">
-                        <div className="flex items-center gap-3">
+                    return <div key={member.id} className="bg-card border border-border rounded-xl p-4 hover:shadow-sm transition">
+                      <div className="flex flex-wrap items-start justify-between gap-3">
+                        <div className="flex min-w-0 items-center gap-3">
                           <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center text-primary font-semibold text-sm shrink-0">
                             {member.full_name?.split(" ").map(n => n[0]).join("").slice(0, 2).toUpperCase()}
                           </div>
                           <div>
                             <p className="font-semibold text-sm">{member.full_name}</p>
                             <p className="text-xs text-muted-foreground">{member.role}</p>
-                            {member.appointed && (
-                              <span className="mt-1 inline-flex items-center gap-1 rounded-full bg-warning/15 px-2 py-0.5 text-[10px] font-semibold text-warning">
-                                Appointed — awaiting election
-                              </span>
-                            )}
-                            {term && (
-                              <span className="mt-1 inline-flex items-center rounded-full bg-accent/10 px-2 py-0.5 text-[10px] font-semibold text-accent">
-                                Year {term.current} of {term.years}
-                              </span>
-                            )}
+                            <BoardMemberTerm member={member} onEdit={() => handleEdit(member)} />
                           </div>
                         </div>
-                        <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition">
-                          <button onClick={() => handleEdit(member)} className="p-1.5 text-muted-foreground hover:text-foreground rounded" title="Edit member"><Pencil size={14} /></button>
-                          <button onClick={() => toggleStatus(member)} className="p-1.5 text-muted-foreground hover:text-foreground rounded">
+                        <div className="flex shrink-0 items-center gap-1">
+                          <button type="button" onClick={() => handleEdit(member)} className="inline-flex items-center gap-1.5 border border-border px-2 py-1.5 text-xs font-medium hover:bg-muted rounded" aria-label={`Edit ${member.full_name}`}><Pencil size={14} /> Edit</button>
+                          <button type="button" onClick={() => toggleStatus(member)} className="p-1.5 text-muted-foreground hover:text-foreground rounded" title={member.status === "active" ? "Mark inactive" : "Mark active"}>
                             {member.status === "active" ? <CheckCircle size={14} className="text-green-600" /> : <Circle size={14} />}
                           </button>
-                          <button onClick={() => handleDelete(member.id)} className="p-1.5 text-muted-foreground hover:text-destructive rounded"><Trash2 size={14} /></button>
+                          <button type="button" onClick={() => handleDelete(member.id)} className="p-1.5 text-muted-foreground hover:text-destructive rounded" title="Remove member"><Trash2 size={14} /></button>
                         </div>
                       </div>
                       <div className="mt-3 space-y-1">
@@ -191,11 +183,10 @@ export default function BoardMembers() {
                         {member.phone && <p className="text-xs text-muted-foreground flex items-center gap-1.5"><Phone size={11} />{member.phone}</p>}
                         {member.committee && <p className="text-xs text-muted-foreground">Committee: {member.committee}</p>}
                         {member.role === "ED"
-                          ? member.hire_date && <p className="text-xs text-muted-foreground">Date of hire: {format(new Date(member.hire_date), "MMM d, yyyy")}</p>
-                          : member.term_end && <p className="text-xs text-muted-foreground">Term ends: {format(new Date(member.term_end), "MMM yyyy")}</p>}
+                          ? (member.hire_date || member.term_start) && <p className="text-xs text-muted-foreground">Date of hire: {format(parseISO(member.hire_date || member.term_start), "MMM d, yyyy")}</p>
+                          : member.term_end && <p className="text-xs text-muted-foreground">Term ends: {format(parseISO(member.term_end), "MMM yyyy")}</p>}
                       </div>
-                    </div>
-                    );
+                    </div>;
                   })}
                 </div>
               </div>
