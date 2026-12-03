@@ -172,7 +172,8 @@ export default function BoardLogin() {
           setError("Your email is not confirmed yet. We just sent a fresh 6-digit code — enter it below.");
           return;
         } catch {
-          // fall through to the normal error below
+          setError("This email is not confirmed yet and no code could be sent to it. Ask your board contact to check the email address on your board member card.");
+          return;
         }
       }
       setError(message || "That email and password did not match.");
