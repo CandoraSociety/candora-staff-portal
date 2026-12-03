@@ -509,12 +509,6 @@ const AuthenticatedApp = () => {
     }
   }
 
-  // A board member who signed in through the board portal gets that portal only —
-  // no staff home page, no other portals.
-  if (user?.board_only && !location.startsWith('/board')) {
-    return <Navigate to="/board" replace />;
-  }
-
   return (
     <Routes>
       {/* Public portal routes — no auth required */}
