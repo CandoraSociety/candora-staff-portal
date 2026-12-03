@@ -55,6 +55,16 @@
       ],
       "default": "active"
     },
+    "appointed": {
+      "type": "boolean",
+      "default": false,
+      "description": "True when the member was appointed by the board and is still awaiting election at the next AGM"
+    },
+    "appointed_date": {
+      "type": "string",
+      "format": "date",
+      "description": "Day the member was appointed to the board"
+    },
     "onboarding_complete": {
       "type": "boolean",
       "default": false

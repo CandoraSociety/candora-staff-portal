@@ -10,7 +10,7 @@ export default function BoardMembers() {
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
   const [editingMember, setEditingMember] = useState(null);
-  const [form, setForm] = useState({ full_name: "", email: "", role: "Director", phone: "", term_start: "", term_end: "", bio: "", committee: "" });
+  const [form, setForm] = useState({ full_name: "", email: "", role: "Director", phone: "", term_start: "", term_end: "", bio: "", committee: "", appointed: false, appointed_date: "" });
   const [saving, setSaving] = useState(false);
 
   const load = async () => { const data = await base44.entities.BoardMember.list(); setMembers(data); setLoading(false); };
@@ -27,7 +27,7 @@ export default function BoardMembers() {
       const saved = await base44.entities.BoardMember.create({ ...form, status: "active" });
       setMembers(prev => [...prev, saved]);
     }
-    setForm({ full_name: "", email: "", role: "Director", phone: "", term_start: "", term_end: "", bio: "", committee: "" });
+    setForm({ full_name: "", email: "", role: "Director", phone: "", term_start: "", term_end: "", bio: "", committee: "", appointed: false, appointed_date: "" });
     setShowForm(false);
     setSaving(false);
   };
@@ -43,6 +43,8 @@ export default function BoardMembers() {
       term_end: member.term_end || "",
       bio: member.bio || "",
       committee: member.committee || "",
+      appointed: !!member.appointed,
+      appointed_date: member.appointed_date || "",
     });
     setShowForm(true);
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -92,6 +94,21 @@ export default function BoardMembers() {
             <div><label className="text-sm font-medium mb-1.5 block">Phone</label><input value={form.phone} onChange={e => setForm({...form, phone: e.target.value})} className="w-full border border-input rounded-lg px-3 py-2 text-sm bg-background focus:outline-none focus:ring-2 focus:ring-ring" /></div>
             <div><label className="text-sm font-medium mb-1.5 block">Term Start</label><input type="date" value={form.term_start} onChange={e => setForm({...form, term_start: e.target.value})} className="w-full border border-input rounded-lg px-3 py-2 text-sm bg-background focus:outline-none" /></div>
             <div><label className="text-sm font-medium mb-1.5 block">Term End</label><input type="date" value={form.term_end} onChange={e => setForm({...form, term_end: e.target.value})} className="w-full border border-input rounded-lg px-3 py-2 text-sm bg-background focus:outline-none" /></div>
+            <div className="sm:col-span-2 rounded-lg border border-border p-3">
+              <label className="flex items-start gap-2.5 cursor-pointer">
+                <input type="checkbox" checked={form.appointed} onChange={e => setForm({ ...form, appointed: e.target.checked, appointed_date: e.target.checked ? form.appointed_date : "" })} className="mt-0.5 h-4 w-4 accent-primary" />
+                <span>
+                  <span className="text-sm font-medium block">Appointed — awaiting election</span>
+                  <span className="text-xs text-muted-foreground">Appointed by the board and standing for election at the next AGM.</span>
+                </span>
+              </label>
+              {form.appointed && (
+                <div className="mt-3 pl-6">
+                  <label className="text-xs font-medium mb-1 block text-muted-foreground">Date appointed</label>
+                  <input type="date" value={form.appointed_date} onChange={e => setForm({ ...form, appointed_date: e.target.value })} className="border border-input rounded-lg px-3 py-1.5 text-sm bg-background focus:outline-none" />
+                </div>
+              )}
+            </div>
             <div className="sm:col-span-2"><label className="text-sm font-medium mb-1.5 block">Committee</label><input value={form.committee} onChange={e => setForm({...form, committee: e.target.value})} className="w-full border border-input rounded-lg px-3 py-2 text-sm bg-background focus:outline-none" placeholder="e.g. Finance, Governance" /></div>
             <div className="sm:col-span-2"><label className="text-sm font-medium mb-1.5 block">Bio</label><textarea value={form.bio} onChange={e => setForm({...form, bio: e.target.value})} rows={3} className="w-full border border-input rounded-lg px-3 py-2 text-sm bg-background focus:outline-none resize-none" /></div>
           </div>
@@ -122,6 +139,11 @@ export default function BoardMembers() {
                           <div>
                             <p className="font-semibold text-sm">{member.full_name}</p>
                             <p className="text-xs text-muted-foreground">{member.role}</p>
+                            {member.appointed && (
+                              <span className="mt-1 inline-flex items-center gap-1 rounded-full bg-warning/15 px-2 py-0.5 text-[10px] font-semibold text-warning">
+                                Appointed — awaiting election
+                              </span>
+                            )}
                           </div>
                         </div>
                         <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition">
