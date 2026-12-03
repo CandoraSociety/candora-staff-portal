@@ -7,6 +7,11 @@ import { Label } from "@/components/ui/label";
 import { UserPlus, Mail, Lock, Loader2 } from "lucide-react";
 import RegistrationVerification from "@/components/auth/RegistrationVerification";
 import { safeReturnTo } from "@/lib/authReturnTo";
+import { loginWithMfa } from "@/lib/authMfa";
+import { signInWithProvider } from "@/lib/authMfaFlow";
+import { redirectAfterSignIn } from "@/lib/boardPortal";
+import MfaFlow from "@/components/MfaFlow";
+import { MfaScreen } from "@/components/MfaParts";
 import AuthLayout from "@/components/AuthLayout";
 import GoogleIcon from "@/components/GoogleIcon";
 import { toast } from "@/components/ui/use-toast";
@@ -26,6 +31,7 @@ export default function Register() {
   const [otpCode, setOtpCode] = useState("");
   const [registrationEmail, setRegistrationEmail] = useState("");
   const [verificationComplete, setVerificationComplete] = useState(false);
+  const [mfaChallenge, setMfaChallenge] = useState(null);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -55,16 +61,29 @@ export default function Register() {
     setLoading(true);
     let emailVerified = verificationComplete;
     try {
+      let verifiedResult = null;
       if (!emailVerified) {
-        await base44.auth.verifyOtp({ email: registrationEmail, otpCode });
+        verifiedResult = await base44.auth.verifyOtp({ email: registrationEmail, otpCode });
+        if (verifiedResult?.mfa_required) {
+          setMfaChallenge(verifiedResult);
+          return;
+        }
         emailVerified = true;
         setVerificationComplete(true);
       }
       // OTP confirmation is not a login. Establish the session explicitly,
       // including when verification did not return an access token.
-      const result = await base44.auth.loginViaEmailPassword(registrationEmail, password);
-      if (!result?.access_token) throw new Error("Your email is verified, but sign-in did not finish. Please sign in using your password.");
-      window.location.assign(safeReturnTo());
+      if (verifiedResult?.access_token) {
+        base44.auth.setToken(verifiedResult.access_token);
+      } else {
+        const result = await loginWithMfa(registrationEmail, password);
+        if (result?.mfa_required) {
+          setMfaChallenge(result);
+          return;
+        }
+        if (!result?.access_token) throw new Error("Your email is verified, but sign-in did not finish. Please sign in using your password.");
+      }
+      await redirectAfterSignIn(safeReturnTo());
     } catch (err) {
       setError(!emailVerified && /user not found/i.test(err.message || "")
         ? "This code could not be matched to a pending account. If you already verified your email, use Sign in below. Otherwise, start again using the email address you were invited with."
@@ -89,8 +108,16 @@ export default function Register() {
   };
 
   const handleGoogle = () => {
-    base44.auth.loginWithProvider("google", safeReturnTo());
+    signInWithProvider("google", safeReturnTo());
   };
+
+  if (mfaChallenge) {
+    return (
+      <MfaScreen>
+        <MfaFlow challenge={mfaChallenge} returnTo={safeReturnTo()} />
+      </MfaScreen>
+    );
+  }
 
   if (showOtp) {
     return (

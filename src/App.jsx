@@ -29,6 +29,7 @@ import CampaignGiftCardPage from '@/pages/portal/CampaignGiftCardPage';
 import CampaignCertificatePage from '@/pages/portal/CampaignCertificatePage';
 import CustomerKiosk from '@/pages/portal/CustomerKiosk';
 import FillableMinutesPublic from '@/pages/board/FillableMinutesPublic';
+import BoardLogin from '@/pages/BoardLogin';
 
 // Job Lab — a separate, external employment-centre portal. It has its own
 // participant sign-in and never reads anything from the staff portal.
@@ -49,6 +50,7 @@ import Login from '@/pages/Login';
 import Register from '@/pages/Register';
 import ForgotPassword from '@/pages/ForgotPassword';
 import ResetPassword from '@/pages/ResetPassword';
+import Mfa from '@/pages/Mfa';
 
 // Layout
 import AppLayout from '@/components/layout/AppLayout';
@@ -466,9 +468,9 @@ import EmployerForgotPassword from '@/pages/employer-portal/EmployerForgotPasswo
 import EmployerDashboard from '@/pages/employer-portal/EmployerDashboard';
 
 const AuthenticatedApp = () => {
-  const { isLoadingAuth, isLoadingPublicSettings, authError, navigateToLogin } = useAuth();
+  const { user, isLoadingAuth, isLoadingPublicSettings, authError, navigateToLogin } = useAuth();
   const location = typeof window !== 'undefined' ? window.location.pathname : '/';
-  const isPublicRoute = ['/login', '/register', '/forgot-password', '/reset-password', '/volunteer-portal', '/staff-portal', '/pathways-intake', '/self-register'].includes(location)
+  const isPublicRoute = ['/login', '/register', '/forgot-password', '/reset-password', '/mfa', '/board-login', '/volunteer-portal', '/staff-portal', '/pathways-intake', '/self-register'].includes(location)
     || location.startsWith('/reception-portal')
     || location.startsWith('/catering-portal')
     || location.startsWith('/employer-portal')
@@ -507,9 +509,16 @@ const AuthenticatedApp = () => {
     }
   }
 
+  // A board member who signed in through the board portal gets that portal only —
+  // no staff home page, no other portals.
+  if (user?.board_only && !location.startsWith('/board')) {
+    return <Navigate to="/board" replace />;
+  }
+
   return (
     <Routes>
       {/* Public portal routes — no auth required */}
+      <Route path="/board-login" element={<BoardLogin />} />
       <Route path="/volunteer-portal" element={<VolunteerPortal />} />
       <Route path="/staff-portal" element={<StaffPortal />} />
       <Route path="/pathways-intake" element={<PathwaysPublicIntake />} />
@@ -605,6 +614,7 @@ const AuthenticatedApp = () => {
       <Route path="/register" element={<Register />} />
       <Route path="/forgot-password" element={<ForgotPassword />} />
       <Route path="/reset-password" element={<ResetPassword />} />
+      <Route path="/mfa" element={<Mfa />} />
       
       <Route element={<ProtectedRoute unauthenticatedElement={<Navigate to="/login" replace />} />}>
         <Route element={<TrainingTourProvider><KeepAliveOutlet /><TrainingPill /><TrainingMirror /><TrainingPresenter /></TrainingTourProvider>}>

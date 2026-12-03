@@ -9,20 +9,31 @@ import AuthLayout from "@/components/AuthLayout";
 import GoogleIcon from "@/components/GoogleIcon";
 import { safeReturnTo } from "@/lib/authReturnTo";
 import { CANDORA_BRAND } from "@/lib/candoraBrand";
+import { loginWithMfa } from "@/lib/authMfa";
+import { signInWithProvider } from "@/lib/authMfaFlow";
+import { redirectAfterSignIn } from "@/lib/boardPortal";
+import MfaFlow from "@/components/MfaFlow";
+import { MfaScreen } from "@/components/MfaParts";
 
 export default function Login() {
+  const returnTo = safeReturnTo();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [mfaChallenge, setMfaChallenge] = useState(null);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError("");
     setLoading(true);
     try {
-      await base44.auth.loginViaEmailPassword(email.trim().toLowerCase(), password);
-      window.location.assign(safeReturnTo());
+      const result = await loginWithMfa(email.trim().toLowerCase(), password);
+      if (result?.mfa_required) {
+        setMfaChallenge(result);
+        return;
+      }
+      await redirectAfterSignIn(returnTo);
     } catch (err) {
       setError(err.message || "Invalid email or password");
     } finally {
@@ -31,8 +42,16 @@ export default function Login() {
   };
 
   const handleGoogle = () => {
-    base44.auth.loginWithProvider("google", safeReturnTo());
+    signInWithProvider("google", returnTo);
   };
+
+  if (mfaChallenge) {
+    return (
+      <MfaScreen>
+        <MfaFlow challenge={mfaChallenge} returnTo={returnTo} />
+      </MfaScreen>
+    );
+  }
 
   return (
     <AuthLayout

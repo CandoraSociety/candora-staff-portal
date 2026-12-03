@@ -88,6 +88,25 @@
       "items": {
         "type": "string"
       }
+    },
+    "portal_token": {
+      "type": "string",
+      "description": "One-time code carried in the first-time login link staff copy and send to this member. Cleared once the member signs in for the first time."
+    },
+    "portal_token_expires": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Moment the first-time login link stops working"
+    },
+    "portal_invited_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When the current login link was created"
+    },
+    "portal_activated_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When the member first signed in to the board portal"
     }
   },
   "required": [

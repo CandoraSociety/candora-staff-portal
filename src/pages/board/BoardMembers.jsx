@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import { base44 } from "@/api/base44Client";
-import { Plus, Mail, Phone, Trash2, CheckCircle, Circle, User, Pencil, FileText } from "lucide-react";
+import { Plus, Mail, Phone, Trash2, CheckCircle, Circle, User, Pencil, FileText, KeyRound } from "lucide-react";
 import { format, parseISO } from "date-fns";
 import BoardMemberTerm from "@/components/board/BoardMemberTerm";
 import { formatPhone } from "@/lib/formatPhone";
 import BoardMemberRosterDialog from "@/components/board/BoardMemberRosterDialog";
+import BoardMemberLoginLinkDialog from "@/components/board/BoardMemberLoginLinkDialog";
+import { useAuth } from "@/lib/AuthContext";
 
 const ROLES = ["Chair","Vice-Chair","Treasurer","Secretary","Director","ED","Observer"];
 const EMPTY_FORM = { full_name: "", email: "", role: "Director", phone: "", occupation: "", board_start_date: "", term_start: "", term_end: "", hire_date: "", bio: "", committee: "", appointed: false, appointed_date: "" };
@@ -18,7 +20,10 @@ export default function BoardMembers() {
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState("");
   const [rosterOpen, setRosterOpen] = useState(false);
+  const [linkMember, setLinkMember] = useState(null);
   const formRef = useRef(null);
+  const { user } = useAuth();
+  const canManageLogins = ["super_admin", "executive_director", "admin"].includes(user?.role);
 
   useEffect(() => {
     if (!showForm) return;
@@ -184,6 +189,9 @@ export default function BoardMembers() {
                           </div>
                         </div>
                         <div className="flex shrink-0 items-center gap-1">
+                          {canManageLogins && (
+                            <button type="button" onClick={() => setLinkMember(member)} className="inline-flex items-center gap-1.5 border border-border px-2 py-1.5 text-xs font-medium hover:bg-muted rounded" aria-label={`Create a board portal login link for ${member.full_name}`}><KeyRound size={14} /> Login link</button>
+                          )}
                           <button type="button" onClick={() => handleEdit(member)} className="inline-flex items-center gap-1.5 border border-border px-2 py-1.5 text-xs font-medium hover:bg-muted rounded" aria-label={`Edit ${member.full_name}`}><Pencil size={14} /> Edit</button>
                           <button type="button" onClick={() => toggleStatus(member)} className="p-1.5 text-muted-foreground hover:text-foreground rounded" title={member.status === "active" ? "Mark inactive" : "Mark active"}>
                             {member.status === "active" ? <CheckCircle size={14} className="text-green-600" /> : <Circle size={14} />}
@@ -216,6 +224,10 @@ export default function BoardMembers() {
       )}
 
       <BoardMemberRosterDialog open={rosterOpen} onClose={() => setRosterOpen(false)} members={members} />
+
+      {linkMember && (
+        <BoardMemberLoginLinkDialog open={!!linkMember} onClose={() => setLinkMember(null)} member={linkMember} />
+      )}
     </div>
   );
 }
