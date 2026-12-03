@@ -54,9 +54,7 @@ export default function BoardMemberRosterDialog({ open, onClose, members }) {
         <div className="max-h-[70vh] overflow-y-auto bg-muted/40 p-4">
           <div className="mx-auto max-w-2xl rounded-md bg-white p-6 text-[13px] text-[#141723] shadow-sm">
             <div className="-mx-6 -mt-6 mb-5 flex items-center gap-3 rounded-t-md bg-[#1e2f4d] px-6 py-4 text-white">
-              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-md bg-white p-1">
-                <img src={logoUrl} alt="Candora" className="h-full w-full object-contain" />
-              </span>
+              <img src={logoUrl} alt="Candora" className="h-11 w-auto shrink-0 object-contain" />
               <div>
                 <p className="font-semibold">Candora Society of Edmonton</p>
                 <p className="text-[11px] font-semibold tracking-wide text-[#fccf03]">BOARD MEMBER ROSTER</p>
