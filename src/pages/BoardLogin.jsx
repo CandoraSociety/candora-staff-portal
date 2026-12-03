@@ -11,13 +11,18 @@ import MfaFlow from "@/components/MfaFlow";
 import { MfaScreen } from "@/components/MfaParts";
 import { loginWithMfa } from "@/lib/authMfa";
 import { BOARD_HOME, markBoardPortalTab } from "@/lib/boardPortal";
-
-const inviteToken = new URLSearchParams(window.location.search).get("token") || "";
+import { signInWithProvider } from "@/lib/authMfaFlow";
+import BoardProviderSignIn from "@/components/board/BoardProviderSignIn";
+import BoardSignInCompletion from "@/components/board/BoardSignInCompletion";
 
 // /board-login — the board portal's own door.
 // With a first-time link (?token=…) the member creates and confirms a password.
 // Without one, board members sign in with the email on their board member card.
 export default function BoardLogin() {
+  const params = new URLSearchParams(window.location.search);
+  const inviteToken = params.get("token") || "";
+  const completing = params.get("complete") === "1";
+  const completionPath = `/board-login?complete=1${inviteToken ? `&token=${encodeURIComponent(inviteToken)}` : ""}`;
   const [checking, setChecking] = useState(Boolean(inviteToken));
   const [member, setMember] = useState(null);
   const [invalidReason, setInvalidReason] = useState("");
@@ -34,7 +39,7 @@ export default function BoardLogin() {
   const [mfaChallenge, setMfaChallenge] = useState(null);
 
   useEffect(() => {
-    if (!inviteToken) return;
+    if (!inviteToken || completing) return;
     base44.functions
       .invoke("boardPortalAccess", { action: "checkToken", token: inviteToken })
       .then((res) => {
@@ -60,19 +65,24 @@ export default function BoardLogin() {
       .finally(() => setChecking(false));
   }, []);
 
-  // Confirms the signed-in email is on the board member list, then opens the board
-  // portal. Anyone else is signed out — a board link is no way into the staff app.
+  // Every successful sign-in, including provider sign-in and MFA, must finish
+  // server-side board authorization before the portal opens.
   const finishSetup = async () => {
-    try {
-      const res = await base44.functions.invoke("boardPortalAccess", { action: "completeSetup", token: inviteToken });
-      if (res.data?.error) throw new Error(res.data.error);
-    } catch (err) {
-      const message = err?.response?.data?.error || err?.message || "We could not open the board portal.";
-      await base44.auth.logout("/board-login");
-      throw new Error(message);
-    }
+    const res = await base44.functions.invoke("boardPortalAccess", { action: "completeSetup", token: inviteToken });
+    if (!res.data?.success) throw new Error(res.data?.error || "We could not open the board portal.");
     markBoardPortalTab();
     window.location.assign(BOARD_HOME);
+  };
+
+  const handleProvider = async (provider) => {
+    setError("");
+    setLoading(true);
+    try {
+      await signInWithProvider(provider, completionPath);
+    } catch (err) {
+      setError(err.message || "We could not start secure sign-in. Please try again.");
+      setLoading(false);
+    }
   };
 
   const handleSetup = async (e) => {
@@ -103,6 +113,10 @@ export default function BoardLogin() {
     setError("");
     setLoading(true);
     try {
+      if (verified) {
+        await finishSetup();
+        return;
+      }
       const result = await base44.auth.verifyOtp({ email: email.trim().toLowerCase(), otpCode });
       if (result?.mfa_required) {
         setMfaChallenge(result);
@@ -188,10 +202,12 @@ export default function BoardLogin() {
     }
   };
 
+  if (completing) return <BoardSignInCompletion onComplete={finishSetup} />;
+
   if (mfaChallenge) {
     return (
       <MfaScreen>
-        <MfaFlow challenge={mfaChallenge} returnTo={BOARD_HOME} />
+        <MfaFlow challenge={mfaChallenge} returnTo={completionPath} />
       </MfaScreen>
     );
   }
@@ -257,6 +273,8 @@ export default function BoardLogin() {
       )}
 
       {notice && <p role="status" className="mb-4 rounded-lg bg-muted p-3 text-sm text-muted-foreground">{notice}</p>}
+
+      <BoardProviderSignIn disabled={loading} onSignIn={handleProvider} />
 
       {mode === "setup" ? (
         <form onSubmit={handleSetup} className="space-y-4">
