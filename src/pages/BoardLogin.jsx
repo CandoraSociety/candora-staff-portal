@@ -51,7 +51,7 @@ export default function BoardLogin() {
           if (data.email_verified) {
             setNotice("Your email is already verified. Sign in with the password you created; another signup code will not be sent.");
           } else if (data.account_exists) {
-            setNotice("An account already exists for this address. Sign in with the password you created to continue.");
+            setNotice("An account already exists for this address. Sign in with the password you created — or use one of the sign-in buttons above if you set it up with Apple, Google or Microsoft.");
           }
         } else {
           setInvalidReason(
