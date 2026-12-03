@@ -7,6 +7,7 @@ import { formatPhone } from "@/lib/formatPhone";
 import BoardMemberRosterDialog from "@/components/board/BoardMemberRosterDialog";
 import BoardMemberLoginLinkDialog from "@/components/board/BoardMemberLoginLinkDialog";
 import { useAuth } from "@/lib/AuthContext";
+import { useOrgSettings } from "@/lib/useOrgSettings";
 
 const ROLES = ["Chair","Vice-Chair","Treasurer","Secretary","Director","ED","Observer"];
 const EMPTY_FORM = { full_name: "", email: "", role: "Director", phone: "", occupation: "", board_start_date: "", term_start: "", term_end: "", hire_date: "", bio: "", committee: "", appointed: false, appointed_date: "" };
@@ -23,7 +24,12 @@ export default function BoardMembers() {
   const [linkMember, setLinkMember] = useState(null);
   const formRef = useRef(null);
   const { user } = useAuth();
-  const canManageLogins = ["super_admin", "executive_director", "admin"].includes(user?.role);
+  const { ownerEmail } = useOrgSettings();
+  // Any signed-in staff member can create a login link, in the published app as
+  // well as the preview. Board member accounts cannot — the link is what lets
+  // someone else into the board portal. The site owner always can.
+  const isOwner = !!ownerEmail && user?.email?.toLowerCase() === ownerEmail.toLowerCase();
+  const canManageLogins = !!user && (isOwner || (!user.board_only && user.role !== "board"));
 
   useEffect(() => {
     if (!showForm) return;
@@ -124,7 +130,7 @@ export default function BoardMembers() {
         </div>
       </div>
 
-      {!canManageLogins && <p role="status" className="mb-5 rounded-lg border border-border bg-muted p-3 text-sm text-muted-foreground">Signed in as {user?.email}. Login links can only be created from a staff administrator account, not a board member account.</p>}
+      {!canManageLogins && <p role="status" className="mb-5 rounded-lg border border-border bg-muted p-3 text-sm text-muted-foreground">Signed in as {user?.email}. Login links are created from a staff account — a board member account cannot create them.</p>}
 
       {showForm && (
         <form ref={formRef} tabIndex={-1} onSubmit={handleSave} aria-labelledby="board-member-form-title" className="bg-card border border-border rounded-xl p-5 mb-6 scroll-mt-12 outline-none">

@@ -30,8 +30,16 @@ export default async function (req) {
     if (action === 'generateLink') {
       const user = await base44.auth.me().catch((e) => (e.status === 401 ? null : Promise.reject(e)));
       if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
-      if (!ADMIN_ROLES.includes(user.role)) {
-        return Response.json({ error: 'Only an administrator can create a board login link.' }, { status: 403 });
+      // Any staff account may create the link (in the published app too). A board
+      // member account may not, since the link admits someone to the portal —
+      // except the site owner, who always can.
+      if (user.board_only || user.role === 'board') {
+        const settings = first(await base44.asServiceRole.entities.OrgSettings.list());
+        const ownerEmail = String(settings?.owner_email || '').trim().toLowerCase();
+        const userEmail = String(user.email || '').trim().toLowerCase();
+        if (!ownerEmail || userEmail !== ownerEmail) {
+          return Response.json({ error: 'A board member account cannot create login links. Sign in with a staff account.' }, { status: 403 });
+        }
       }
       if (!body.member_id) return Response.json({ error: 'member_id is required' }, { status: 400 });
 
