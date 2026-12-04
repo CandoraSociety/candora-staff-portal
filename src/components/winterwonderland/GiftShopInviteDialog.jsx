@@ -16,10 +16,6 @@ const emptyForm = () => ({
   expiry_date: defaultExpiryDate(),
 });
 
-// The family says how many children they are registering on the form itself, so
-// the link simply allows up to the form's maximum.
-const CHILDREN_ALLOWED = 6;
-
 // Creates one private pre-registration invitation. The family's own email or
 // phone is what unlocks the link, so at least one of the two is required.
 export default function GiftShopInviteDialog({ open, onOpenChange, onSaved }) {
@@ -85,7 +81,6 @@ export default function GiftShopInviteDialog({ open, onOpenChange, onSaved }) {
         guardian_name: form.guardian_name.trim(),
         guardian_email: form.guardian_email.trim(),
         guardian_phone: form.guardian_phone.trim(),
-        children_allowed: CHILDREN_ALLOWED,
         status: 'invited',
         expires_at: new Date(`${form.expiry_date}T23:59:59`).toISOString(),
         sent_via: form.guardian_email.trim() ? 'email' : 'text',

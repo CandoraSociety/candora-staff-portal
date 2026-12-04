@@ -36,7 +36,6 @@ export function inviteEmailHtml({
   eventDate,
   eventLocation,
   inviteLink,
-  childrenAllowed,
   expiresOn,
   contactEmail,
 }) {
@@ -70,10 +69,10 @@ export function inviteEmailHtml({
       </td></tr>
 
       <tr><td style="padding:12px 30px 6px;">
-        <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
-          ${card('Covers', `Up to ${childrenAllowed} children`)}
-          ${card('Pre-registration closes', expiresOn)}
-        </tr></table>
+        <div style="border:1px solid #dadce7;border-radius:10px;padding:18px 20px;background:#ffffff;">
+          <p style="margin:0 0 6px;font-size:11px;letter-spacing:2px;text-transform:uppercase;font-weight:700;color:#0a0f29;font-family:Arial,sans-serif;">Pre-registration closes</p>
+          <p style="margin:0;font-size:19px;line-height:1.3;font-weight:700;color:#080c21;font-family:Arial,sans-serif;">${escapeHtml(expiresOn)}</p>
+        </div>
       </td></tr>
 
       <tr><td style="padding:6px 30px 6px;">

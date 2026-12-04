@@ -51,9 +51,7 @@ export default function GiftShopDeleteInviteDialog({ invite, open, onOpenChange,
             <p className="text-xs text-muted-foreground">
               {[invite?.guardian_email, invite?.guardian_phone].filter(Boolean).join(' · ') || 'No contact details'}
             </p>
-            {invite?.children_allowed ? (
-              <p className="text-xs text-muted-foreground">{invite.children_allowed} children covered</p>
-            ) : null}
+
           </div>
 
           {step === 1 ? (

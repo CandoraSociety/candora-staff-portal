@@ -5,7 +5,7 @@
 import Papa from 'papaparse';
 import JSZip from 'jszip';
 
-const EMPTY_ROW = () => ({ guardian_name: '', guardian_email: '', guardian_phone: '', children_allowed: 3 });
+const EMPTY_ROW = () => ({ guardian_name: '', guardian_email: '', guardian_phone: '' });
 
 function decodeXml(value) {
   return String(value || '')
@@ -61,12 +61,11 @@ function columnFor(header) {
   const text = String(header || '').toLowerCase();
   if (/e-?mail/.test(text)) return 'guardian_email';
   if (/phone|cell|mobile|tel/.test(text)) return 'guardian_phone';
-  if (/child|kid|number of|^#/.test(text)) return 'children_allowed';
   if (/name|guardian|parent|family|contact/.test(text)) return 'guardian_name';
   return null;
 }
 
-const POSITIONAL = ['guardian_name', 'guardian_email', 'guardian_phone', 'children_allowed'];
+const POSITIONAL = ['guardian_name', 'guardian_email', 'guardian_phone'];
 
 const digits = (value) => String(value || '').replace(/\D/g, '');
 const looksEmail = (value) => String(value || '').includes('@');
@@ -138,12 +137,7 @@ export function parseInviteMatrix(matrix) {
     columns.forEach((key, index) => {
       if (!key) return;
       const value = raw[index] || '';
-      if (key === 'children_allowed') {
-        const count = Number(digits(value));
-        if (count > 0) out.children_allowed = Math.min(6, count);
-      } else if (!out[key]) {
-        out[key] = value;
-      }
+      if (!out[key]) out[key] = value;
     });
 
     // A column read as a phone number has to hold a real number, so a stray
@@ -173,8 +167,6 @@ export function parseInviteMatrix(matrix) {
 
     const key = contactKey(out);
     if (key && seen.has(key)) {
-      const at = seen.get(key);
-      rows[at].children_allowed = Math.max(rows[at].children_allowed, out.children_allowed);
       merged += 1;
       continue;
     }
@@ -201,7 +193,7 @@ export async function readInviteFile(file) {
   throw new Error('That file type is not supported. Upload a CSV or an Excel (.xlsx) list.');
 }
 
-// One family per pasted line: name, email, phone, children.
+// One family per pasted line: name, email, phone.
 export function rowsFromText(text) {
   return parseInviteMatrix(
     String(text || '')

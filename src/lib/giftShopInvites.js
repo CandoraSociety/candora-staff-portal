@@ -59,7 +59,7 @@ export const defaultExpiryDate = () => {
   return `${year}-12-07`;
 };
 
-// Bulk paste: one family per line — name, email, phone, children (children optional).
+// Bulk paste: one family per line — name, email, phone.
 // Accepts commas, tabs or pipes, and skips a header row.
 export function parseInviteLines(text) {
   return String(text || '')
@@ -75,7 +75,6 @@ export function parseInviteLines(text) {
       guardian_name: cells[0] || '',
       guardian_email: cells[1] || '',
       guardian_phone: cells[2] || '',
-      children_allowed: Number(cells[3]) > 0 ? Number(cells[3]) : 3,
     }))
     .filter(row => row.guardian_name && (row.guardian_email || row.guardian_phone));
 }

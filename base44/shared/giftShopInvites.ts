@@ -106,7 +106,6 @@ export async function buildPublicInvite(base44, token) {
     state,
     invite: {
       guardian_name: invite.guardian_name || '',
-      children_allowed: Number(invite.children_allowed) || 3,
       expires_at: invite.expires_at || null,
       time_slot: invite.time_slot || null,
       registered_summary: invite.registered_summary || null,
@@ -119,10 +118,10 @@ const fail = (status, message) => ({ ok: false, status, message });
 
 // Every child on any Kids Gift Shop form is checked the same way, whichever
 // link the family came through.
-export function parseChildren(rawChildren, max, overMessage) {
+export function parseChildren(rawChildren, max = Infinity, overMessage) {
   const list = Array.isArray(rawChildren) ? rawChildren : [];
   if (!list.length) return fail(400, 'Add at least one child.');
-  if (list.length > max) return fail(400, overMessage || `This form covers up to ${max} children.`);
+  if (Number.isFinite(max) && list.length > max) return fail(400, overMessage || `This form covers up to ${max} children.`);
 
   const children = [];
   for (let index = 0; index < list.length; index += 1) {
@@ -217,8 +216,8 @@ export async function redeemGiftShopInvite(base44, token, payload) {
     return fail(403, 'That email or phone number does not match this invitation. Please use the contact details the invitation was sent to, or call the office.');
   }
 
-  const allowed = Number(invite.children_allowed) || 3;
-  const parsed = parseChildren(payload?.children, allowed, `This invitation covers up to ${allowed} children.`);
+  // An invitation never limits how many of the family's children are registered.
+  const parsed = parseChildren(payload?.children);
   if (!parsed.ok) return parsed;
   const children = parsed.children;
 

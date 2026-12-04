@@ -136,7 +136,7 @@ export default function GiftShopInviteListInput({ rows, onRowsChange }) {
 
           <div className="rounded-lg border divide-y text-xs max-h-40 overflow-y-auto">
             {rows.slice(0, 25).map((row, index) => (
-              <div key={`${row.guardian_email}-${index}`} className="grid grid-cols-[1.2fr_1.4fr_1fr_auto] gap-2 px-3 py-2 items-center">
+              <div key={`${row.guardian_email}-${index}`} className="grid grid-cols-[1.2fr_1.4fr_1fr] gap-2 px-3 py-2 items-center">
                 {row.guardian_name ? (
                   <span className="truncate font-medium">{row.guardian_name}</span>
                 ) : (
@@ -149,7 +149,6 @@ export default function GiftShopInviteListInput({ rows, onRowsChange }) {
                 )}
                 <span className="truncate text-muted-foreground">{row.guardian_email || 'no email'}</span>
                 <span className="truncate text-muted-foreground">{row.guardian_phone || 'no phone'}</span>
-                <span className="text-muted-foreground">{row.children_allowed}</span>
               </div>
             ))}
           </div>

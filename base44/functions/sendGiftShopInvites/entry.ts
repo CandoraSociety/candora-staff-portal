@@ -107,26 +107,22 @@ Deno.serve(async (req) => {
           });
           continue;
         }
-        const allowed = Number(invite.children_allowed);
         queue.push({
           existing: invite,
           name: String(invite.guardian_name || '').trim(),
           email: String(invite.guardian_email || '').trim(),
           phone: String(invite.guardian_phone || '').trim(),
-          childrenAllowed: allowed > 0 ? Math.min(6, allowed) : 3,
           token: invite.token,
           existingFamily: null,
         });
       }
     } else {
       for (const family of families) {
-        const requested = Number(family?.children_allowed);
         queue.push({
           existing: null,
           name: String(family?.guardian_name || '').trim(),
           email: String(family?.guardian_email || '').trim(),
           phone: String(family?.guardian_phone || '').trim(),
-          childrenAllowed: requested > 0 ? Math.min(6, requested) : 3,
           token: null,
           // Set when staff confirmed this family is the same household as a card
           // already in the Kids Gift Shop, so the invitation links to it rather
@@ -139,7 +135,7 @@ Deno.serve(async (req) => {
     }
 
     for (const entry of queue) {
-      const { existing, name, email, phone, childrenAllowed, existingFamily } = entry;
+      const { existing, name, email, phone, existingFamily } = entry;
 
       if (!email && !phone) {
         results.push({
@@ -200,7 +196,6 @@ Deno.serve(async (req) => {
             guardian_name: name,
             guardian_email: email || null,
             guardian_phone: phone || null,
-            children_allowed: childrenAllowed,
             status: 'invited',
             expires_at: expiresAt,
             sent_via: email ? 'email' : 'text',
@@ -281,14 +276,12 @@ Deno.serve(async (req) => {
             eventDate: event.event_date,
             eventLocation: event.event_location,
             inviteLink: link,
-            childrenAllowed: String(childrenAllowed),
             expiresOn: expiresLabel,
             contactEmail: CONTACT_EMAIL,
           }),
           templateName: 'GiftShopPreRegistrationInvite',
           variables: {
             guardian_name: name,
-            children_allowed: String(childrenAllowed),
             expires_on: expiresLabel,
             custom_message: message,
             invite_link: link,

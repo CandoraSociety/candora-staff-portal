@@ -11,7 +11,6 @@ const formFrom = (invite) => ({
   guardian_name: invite?.guardian_name || '',
   guardian_email: invite?.guardian_email || '',
   guardian_phone: invite?.guardian_phone || '',
-  children_allowed: String(invite?.children_allowed || 3),
   expiry_date: invite?.expires_at ? String(invite.expires_at).slice(0, 10) : '',
   notes: invite?.notes || '',
 });
@@ -44,7 +43,6 @@ export default function GiftShopInviteEditDialog({ open, onOpenChange, invite, o
         guardian_name: form.guardian_name.trim(),
         guardian_email: form.guardian_email.trim(),
         guardian_phone: form.guardian_phone.trim(),
-        children_allowed: Math.min(6, Math.max(1, Number(form.children_allowed) || 3)),
         ...(form.expiry_date ? { expires_at: new Date(`${form.expiry_date}T23:59:59`).toISOString() } : {}),
         notes: form.notes.trim(),
       });
@@ -83,21 +81,9 @@ export default function GiftShopInviteEditDialog({ open, onOpenChange, invite, o
               <Input value={form.guardian_phone} onChange={e => set('guardian_phone', e.target.value)} />
             </div>
           </div>
-          <div className="grid grid-cols-2 gap-3">
-            <div className="space-y-1.5">
-              <Label>Children covered</Label>
-              <Input
-                type="number"
-                min={1}
-                max={6}
-                value={form.children_allowed}
-                onChange={e => set('children_allowed', e.target.value)}
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label>Link expires</Label>
-              <Input type="date" value={form.expiry_date} onChange={e => set('expiry_date', e.target.value)} />
-            </div>
+          <div className="space-y-1.5">
+            <Label>Link expires</Label>
+            <Input type="date" value={form.expiry_date} onChange={e => set('expiry_date', e.target.value)} />
           </div>
           <div className="space-y-1.5">
             <Label>Notes</Label>

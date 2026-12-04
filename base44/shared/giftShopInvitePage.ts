@@ -169,8 +169,8 @@ function childFields(index, value) {
 
 // Child one is always on the page. A single "Add a child" toggle sits under it,
 // and each one you open carries the next one inside it — so the button can be
-// pressed once per extra child, up to the number the invitation covers. It is
-// all plain <details>, so it works with no JavaScript at all.
+// pressed once per extra child, with no cap on the family's size. It is all
+// plain <details>, so it works with no JavaScript at all.
 function childToggle(index, maxChildren, values) {
   const value = values?.[index - 1];
   return `
@@ -359,9 +359,11 @@ export function renderGiftShopForm({ mode = 'invite', state, invite, slots = [],
   if (state !== 'open') return closedPage(state, mode);
 
   const general = mode === 'general';
+  // An invitation never caps the size of the family: the page lays out a generous
+  // run of child blocks and the server accepts every block that is filled in.
   const maxChildren = general
     ? Math.min(Math.max(Number(invite?.max_children) || GIFT_SHOP_GENERAL_MAX_CHILDREN, 1), 6)
-    : Math.min(Math.max(Number(invite?.children_allowed) || 3, 1), 6);
+    : 12;
   const blocks = childBlocks(maxChildren, values.children);
 
   const slotCards = (slots.length ? slots : []).map(slot => `
@@ -456,7 +458,14 @@ export function renderSuccessPage(result) {
 export function readInviteForm(form) {
   const children = [];
   const values = [];
-  for (let index = 1; index <= 6; index += 1) {
+  // Read every child block the page posted, so a large family is never cut off.
+  const indexes = [];
+  for (const key of form.keys()) {
+    const match = /^child_(\d+)_name$/.exec(String(key));
+    if (match) indexes.push(Number(match[1]));
+  }
+  const lastIndex = indexes.length ? Math.max(...indexes) : 1;
+  for (let index = 1; index <= lastIndex; index += 1) {
     const name = String(form.get(`child_${index}_name`) || '').trim();
     const age = String(form.get(`child_${index}_age`) || '');
     const giftCount = Number(form.get(`child_${index}_gifts`) || 1);

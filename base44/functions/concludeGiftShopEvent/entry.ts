@@ -25,7 +25,7 @@ const REGISTRATION_FIELDS = [
 ];
 
 const INVITE_FIELDS = [
-  'id', 'token', 'guardian_name', 'guardian_email', 'guardian_phone', 'children_allowed',
+  'id', 'token', 'guardian_name', 'guardian_email', 'guardian_phone',
   'status', 'expires_at', 'used_at', 'emailed_at', 'texted_at', 'time_slot',
   'registered_summary', 'registration_ids', 'sent_via', 'rc_client_id', 'notes', 'created_date',
 ];
