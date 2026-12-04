@@ -38,8 +38,9 @@ function itemEntryCaps(item) {
   if (isInvitationItem(item)) return { none: true };
   if (isAdjournMotionItem(item)) return { typeSelect: false, motion: false, inCamera: false, notes: false, date: false, moverOnly: true, time: true };
   if (isCallToOrderItem(item) || isNextMeetingItem(item)) return { typeSelect: false, motion: false, inCamera: false, notes: true, date: isNextMeetingItem(item), time: isCallToOrderItem(item) };
-  if (isApprovalOfAgendaItem(item)) return { typeSelect: false, motion: true, inCamera: false };
-  if (isApprovalOfMinutesItem(item)) return { typeSelect: true, motion: true, inCamera: false, typeOptions: ["note"] };
+  // Approving the agenda needs only the motion itself — no seconder and no vote
+  if (isApprovalOfAgendaItem(item)) return { typeSelect: false, motion: true, inCamera: false, simpleMotion: true };
+  if (isApprovalOfMinutesItem(item)) return { typeSelect: true, motion: true, inCamera: false, typeOptions: ["note", "motion"] };
   return { typeSelect: true, motion: true, inCamera: true };
 }
 
@@ -64,8 +65,19 @@ export default function BoardMinutesTaker() {
   const [loading, setLoading] = useState(true);
   const [expandedItems, setExpandedItems] = useState({});
   const [activeItemId, setActiveItemId] = useState(null);
-  const [form, setForm] = useState(EMPTY_FORM);
+  // Every agenda item keeps its own draft entry, so typing in one item never
+  // lands on another and switching items never wipes what was already written.
+  const [forms, setForms] = useState({});
   const [saving, setSaving] = useState(false);
+
+  const formFor = (itemId) => {
+    if (forms[itemId]) return forms[itemId];
+    const item = agendaItems.find((i) => i.id === itemId);
+    // Approving the agenda is recorded as a motion straight away
+    return isApprovalOfAgendaItem(item) ? { ...EMPTY_FORM, entry_type: "motion" } : EMPTY_FORM;
+  };
+  const patchForm = (itemId, patch) =>
+    setForms((prev) => ({ ...prev, [itemId]: { ...(prev[itemId] || EMPTY_FORM), ...patch } }));
 
   useEffect(() => {
     Promise.all([
@@ -99,35 +111,40 @@ export default function BoardMinutesTaker() {
     }
   };
 
-  const handleAddEntry = async (e) => {
+  const handleAddEntry = async (itemId, e) => {
     e.preventDefault();
-    if (!activeItemId) return;
+    if (!itemId) return;
+    const form = formFor(itemId);
     setSaving(true);
-    const itemEntries = entries.filter(e => e.agenda_item_id === activeItemId);
-    const caps = itemEntryCaps(agendaItems.find(i => i.id === activeItemId));
+    const itemEntries = entries.filter(en => en.agenda_item_id === itemId);
+    const caps = itemEntryCaps(agendaItems.find(i => i.id === itemId));
     const entryType = caps.moverOnly ? "motion" : (!caps.typeSelect ? (caps.motion ? "motion" : "note") : form.entry_type);
     const { entry_type, votes_in_favour, votes_opposed, votes_abstained, ...rest } = form;
-    const saved = await base44.entities.MinuteEntry.create({
-      ...rest,
-      entry_type: entryType,
-      votes_in_favour: votes_in_favour === "" ? undefined : votes_in_favour === "all" ? attendeeOptions.length : Number(votes_in_favour),
-      votes_opposed: votes_opposed === "" ? undefined : Number(votes_opposed),
-      votes_abstained: votes_abstained === "" ? undefined : Number(votes_abstained),
-      is_in_camera: entryType === "in_camera",
-      meeting_id: id,
-      agenda_item_id: activeItemId,
-      order_index: itemEntries.length,
-    });
-    setEntries(prev => [...prev, saved]);
-    setForm(EMPTY_FORM);
-    setSaving(false);
+    try {
+      const saved = await base44.entities.MinuteEntry.create({
+        ...rest,
+        entry_type: entryType,
+        votes_in_favour: votes_in_favour === "" ? undefined : votes_in_favour === "all" ? attendeeOptions.length : Number(votes_in_favour),
+        votes_opposed: votes_opposed === "" ? undefined : Number(votes_opposed),
+        votes_abstained: votes_abstained === "" ? undefined : Number(votes_abstained),
+        is_in_camera: entryType === "in_camera",
+        meeting_id: id,
+        agenda_item_id: itemId,
+        order_index: itemEntries.length,
+      });
+      setEntries(prev => [...prev, saved]);
+      setForms(prev => ({ ...prev, [itemId]: EMPTY_FORM }));
+    } catch (err) {
+      toast.error("Could not save this entry", { description: err?.message || "Please try again." });
+    } finally {
+      setSaving(false);
+    }
   };
 
   const handleAddItem = async (payload) => {
     const saved = await base44.entities.AgendaItem.create({ ...payload, meeting_id: id, order_index: agendaItems.length });
     setAgendaItems((prev) => [...prev, saved]);
     setActiveItemId(saved.id);
-    setForm(EMPTY_FORM);
     setExpandedItems((prev) => ({ ...prev, [saved.id]: true }));
   };
 
@@ -161,12 +178,8 @@ export default function BoardMinutesTaker() {
   const toggleItem = (itemId) => {
     setExpandedItems(prev => ({ ...prev, [itemId]: !prev[itemId] }));
     setActiveItemId(itemId);
-    setForm(EMPTY_FORM);
   };
 
-  const isMotion = ["motion","resolution"].includes(form.entry_type);
-  const isAction = form.entry_type === "action_item";
-  const isCamera = form.entry_type === "in_camera";
   const hasInCamera = agendaItems.some(i => i.is_in_camera) || entries.some(e => e.is_in_camera || e.entry_type === "in_camera");
   const presentNames = attendance?.present_member_names || [];
   const guestNames = attendance?.guest_names || [];
@@ -248,6 +261,11 @@ export default function BoardMinutesTaker() {
               const expanded = expandedItems[item.id];
               const isActive = activeItemId === item.id;
               const caps = itemEntryCaps(item);
+              const form = formFor(item.id);
+              const setForm = (patch) => patchForm(item.id, patch);
+              const isMotion = ["motion", "resolution"].includes(form.entry_type);
+              const isAction = form.entry_type === "action_item";
+              const isCamera = form.entry_type === "in_camera";
               return (
                 <Fragment key={item.id}>
                 <div className={`bg-card border rounded-xl overflow-hidden transition ${isActive ? "border-primary/40 shadow-sm" : "border-border"}`}>
@@ -287,7 +305,7 @@ export default function BoardMinutesTaker() {
                       ))}
 
                       {!caps.none && (
-                      <form onSubmit={handleAddEntry} className="bg-muted/40 rounded-xl p-4 space-y-3 border border-dashed border-border">
+                      <form onSubmit={(e) => handleAddEntry(item.id, e)} className="bg-muted/40 rounded-xl p-4 space-y-3 border border-dashed border-border">
                         <div className="flex items-center gap-2 flex-wrap">
                           {caps.typeSelect && (
                             <select value={form.entry_type} onChange={e => setForm({...form, entry_type: e.target.value})} className="border border-input rounded-lg px-2 py-1.5 text-xs bg-background focus:outline-none">
@@ -334,25 +352,25 @@ export default function BoardMinutesTaker() {
                           </div>
                         )}
                         {(isMotion || caps.moverOnly) && (
-                          <div className={caps.moverOnly ? "flex items-center gap-2" : "grid grid-cols-3 gap-2"}>
+                          <div className={caps.moverOnly ? "flex items-center gap-2" : caps.simpleMotion ? "grid grid-cols-1 gap-2" : "grid grid-cols-3 gap-2"}>
                             <select value={form.moved_by} onChange={e => setForm({...form, moved_by: e.target.value})} className="border border-input rounded-lg px-2 py-1.5 text-xs bg-background focus:outline-none">
                               <option value="">— moved by —</option>
                               {attendeeOptions.map(n => <option key={n} value={n}>{n}</option>)}
                             </select>
-                            {!caps.moverOnly && (
+                            {!caps.moverOnly && !caps.simpleMotion && (
                               <select value={form.seconded_by} onChange={e => setForm({...form, seconded_by: e.target.value})} className="border border-input rounded-lg px-2 py-1.5 text-xs bg-background focus:outline-none">
                                 <option value="">— seconded by —</option>
                                 {attendeeOptions.map(n => <option key={n} value={n}>{n}</option>)}
                               </select>
                             )}
-                            {!caps.moverOnly && (
+                            {!caps.moverOnly && !caps.simpleMotion && (
                               <select value={form.motion_result} onChange={e => setForm({...form, motion_result: e.target.value})} className="border border-input rounded-lg px-2 py-1.5 text-xs bg-background focus:outline-none">
                                 {MOTION_RESULTS.map(r => <option key={r} value={r}>{r || "— result —"}</option>)}
                               </select>
                             )}
                           </div>
                         )}
-                        {isMotion && !caps.moverOnly && (
+                        {isMotion && !caps.moverOnly && !caps.simpleMotion && (
                           <div className="grid grid-cols-3 gap-2">
                             <select value={form.votes_in_favour} onChange={e => setForm({...form, votes_in_favour: e.target.value})} className="border border-input rounded-lg px-2 py-1.5 text-xs bg-background focus:outline-none">
                               <option value="">— in favour —</option>
@@ -375,7 +393,7 @@ export default function BoardMinutesTaker() {
                             <input type="date" value={form.action_due_date} onChange={e => setForm({...form, action_due_date: e.target.value})} className="border border-input rounded-lg px-2 py-1.5 text-xs bg-background focus:outline-none" />
                           </div>
                         )}
-                        <button type="submit" disabled={saving || (caps.moverOnly ? !form.moved_by : (!form.content && !form.motion_verbiage && !(caps.date && form.action_due_date) && !(caps.time && form.event_time)))} className="flex items-center gap-1.5 bg-primary text-primary-foreground px-3 py-1.5 rounded-lg text-xs font-medium hover:opacity-90 transition disabled:opacity-50">
+                        <button type="submit" disabled={saving || ((caps.moverOnly || caps.simpleMotion) ? !form.moved_by : (!form.content && !form.motion_verbiage && !(caps.date && form.action_due_date) && !(caps.time && form.event_time)))} className="flex items-center gap-1.5 bg-primary text-primary-foreground px-3 py-1.5 rounded-lg text-xs font-medium hover:opacity-90 transition disabled:opacity-50">
                           <Plus size={13} /> Add Entry
                         </button>
                       </form>
