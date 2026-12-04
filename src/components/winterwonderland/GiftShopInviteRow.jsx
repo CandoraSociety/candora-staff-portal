@@ -62,7 +62,7 @@ export default function GiftShopInviteRow({ invite, messages = [], onChanged, ca
     <div className="rounded-lg border px-3 py-2.5">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="font-medium text-sm truncate">{invite.guardian_name}</p>
+          <p className="font-medium text-sm truncate">{invite.guardian_name || invite.guardian_phone || invite.guardian_email || 'Unnamed family'}</p>
           <p className="text-xs text-muted-foreground truncate">
             {[invite.guardian_email, invite.guardian_phone].filter(Boolean).join(' · ') || 'No contact details'}
           </p>

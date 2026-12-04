@@ -21,7 +21,7 @@ export default function GiftShopMessageHistoryDialog({ open, onOpenChange, invit
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>Message history — {invite?.guardian_name}</DialogTitle>
+          <DialogTitle>Message history — {invite?.guardian_name || invite?.guardian_phone || invite?.guardian_email || 'Unnamed family'}</DialogTitle>
           <DialogDescription>
             {messages.length === 0
               ? 'Nothing has been sent to this family yet.'

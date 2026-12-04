@@ -24,7 +24,7 @@ export default function GiftShopInviteListInput({ rows, onRowsChange }) {
     onRowsChange(parsed.rows);
     setReport({ fileName: name, readCount: parsed.readCount, merged: parsed.merged, dropped: parsed.dropped });
     if (!parsed.rows.length) {
-      setError('No families could be read. The list needs a name and an email or phone number for each family.');
+      setError('No families could be read. The list needs an email address or phone number for each family — a name is optional.');
     }
   };
 
@@ -73,7 +73,7 @@ export default function GiftShopInviteListInput({ rows, onRowsChange }) {
           <>
             <Upload className="h-5 w-5 mx-auto text-muted-foreground" />
             <p className="text-sm font-medium mt-2">{fileName || 'Upload a family list'}</p>
-            <p className="text-xs text-muted-foreground mt-1">CSV or Excel (.xlsx). Columns: guardian name, email, phone, number of children.</p>
+            <p className="text-xs text-muted-foreground mt-1">CSV or Excel (.xlsx). Columns: guardian name, email, phone — a name is optional.</p>
           </>
         )}
         <Input ref={fileRef} type="file" accept=".csv,.xlsx,text/csv" className="hidden" onChange={handleFile} />

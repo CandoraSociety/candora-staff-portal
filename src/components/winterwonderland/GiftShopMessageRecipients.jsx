@@ -84,7 +84,7 @@ export default function GiftShopMessageRecipients({ families, groups = [], selec
             >
               <Checkbox checked={selectedIds.has(familyRowId(family))} />
               <span className="min-w-0">
-                <span className="block text-sm truncate">{family.guardian_name}</span>
+                <span className="block text-sm truncate">{family.guardian_name || family.guardian_phone || family.guardian_email || 'Unnamed family'}</span>
                 <span className="block text-xs text-muted-foreground truncate">
                   {[family.guardian_email, family.guardian_phone].filter(Boolean).join(' · ')}
                 </span>

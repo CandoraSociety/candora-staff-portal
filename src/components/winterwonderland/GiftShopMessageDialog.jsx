@@ -233,7 +233,7 @@ export default function GiftShopMessageDialog({ open, onOpenChange, families = [
                   {results.map((row, index) => (
                     <div key={`${row.family_key}-${index}`} className="px-3 py-2 text-sm">
                       <div className="flex items-center justify-between gap-2">
-                        <span className="truncate">{row.guardian_name}</span>
+                        <span className="truncate">{row.guardian_name || row.guardian_phone || row.guardian_email || 'Unnamed family'}</span>
                         <span className="text-xs text-muted-foreground flex-shrink-0">
                           {[row.emailed && 'email', row.texted && 'text'].filter(Boolean).join(' + ') || 'nothing sent'}
                         </span>

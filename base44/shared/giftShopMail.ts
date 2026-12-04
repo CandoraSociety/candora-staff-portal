@@ -52,7 +52,8 @@ export function inviteEmailHtml({
 
       <tr><td style="background:#fccf03;padding:36px 36px 38px;">
         <p style="margin:0 0 14px;font-size:11px;letter-spacing:2px;text-transform:uppercase;font-weight:700;color:#0a0f29;font-family:Arial,sans-serif;">Winter Wonderland · Kids Gift Shop</p>
-        <h1 style="margin:0 0 16px;font-size:32px;line-height:1.1;font-weight:800;color:#0a0f29;font-family:Arial,sans-serif;">${escapeHtml(guardianName)}, your family is invited to pre-register</h1>
+        <p style="margin:0 0 10px;font-size:16px;line-height:1.6;color:#0a0f29;font-family:Arial,sans-serif;">Hi ${escapeHtml(guardianName)},</p>
+        <h1 style="margin:0 0 16px;font-size:32px;line-height:1.1;font-weight:800;color:#0a0f29;font-family:Arial,sans-serif;">Your family is invited to pre-register</h1>
         <p style="margin:0 0 24px;font-size:16px;line-height:1.6;color:#0a0f29;font-family:Arial,sans-serif;">Choose your shopping time before registration opens to everyone else.</p>
         <p style="margin:0;"><a href="${escapeHtml(inviteLink)}" style="display:inline-block;background:#0a0f29;color:#fccf03;font-size:15px;font-weight:700;text-decoration:none;padding:15px 32px;border-radius:10px;font-family:Arial,sans-serif;">Pre-register my family</a></p>
       </td></tr>

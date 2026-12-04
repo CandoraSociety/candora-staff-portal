@@ -147,17 +147,6 @@ Deno.serve(async (req) => {
         continue;
       }
 
-      if (!name) {
-        results.push({
-          guardian_name: name,
-          guardian_email: email,
-          guardian_phone: phone,
-          status: 'skipped',
-          message: 'Needs a guardian name — the Central Database had no name for this family.',
-        });
-        continue;
-      }
-
       const emailKey = email.toLowerCase();
       if (emailKey && seen.has(emailKey)) {
         results.push({ guardian_name: name, guardian_email: email, status: 'skipped', message: 'The same email address appears twice in this list.' });
@@ -271,7 +260,7 @@ Deno.serve(async (req) => {
           to: email,
           subject: 'Your Kids Gift Shop pre-registration link',
           html: inviteEmailHtml({
-            guardianName: name,
+            guardianName: name || 'there',
             customMessage: message,
             eventDate: event.event_date,
             eventLocation: event.event_location,
@@ -281,7 +270,7 @@ Deno.serve(async (req) => {
           }),
           templateName: 'GiftShopPreRegistrationInvite',
           variables: {
-            guardian_name: name,
+            guardian_name: name || 'there',
             expires_on: expiresLabel,
             custom_message: message,
             invite_link: link,

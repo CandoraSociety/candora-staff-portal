@@ -32,7 +32,6 @@ export default function GiftShopInviteEditDialog({ open, onOpenChange, invite, o
   const set = (field, value) => setForm(f => ({ ...f, [field]: value }));
 
   const save = async () => {
-    if (!form.guardian_name.trim()) return toast({ title: 'Guardian name is required', variant: 'destructive' });
     if (!form.guardian_email.trim() && !form.guardian_phone.trim()) {
       return toast({ title: 'Add an email or a phone number', description: 'The family unlocks their link with one of these.', variant: 'destructive' });
     }
