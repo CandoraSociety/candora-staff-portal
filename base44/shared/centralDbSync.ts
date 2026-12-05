@@ -44,6 +44,10 @@ export interface ParticipationInput {
   // Pathways start date, stream, status, outcome and end date). Rendered by
   // the RC client profile when present; the indicator stays as a fallback.
   details?: Record<string, any> | null;
+  // How many dependants the household has, when the source counts them (a
+  // family registering children). Stored as a count only — the children's own
+  // names and ages stay in the program's own records.
+  dependantsCount?: number;
 }
 
 function findByIdentity(rc: any, personal: PersonalInput): Promise<any> {
@@ -78,6 +82,7 @@ function serviceRole(base44: any) {
 export async function syncParticipantToCentralDb(base44: any, input: ParticipationInput) {
   const rc = serviceRole(base44).entities.RCClient;
   const { program, linkedId, indicator, funderCategory, personal } = input;
+  const dependants = Number(input.dependantsCount) || 0;
 
   let linked: any = null;
   if (input.linkedRcClientId) {
@@ -109,6 +114,8 @@ export async function syncParticipantToCentralDb(base44: any, input: Participati
       program_participations: parts,
       funder_categories: funders,
       ...fillName,
+      // A count only, and never lowered by a later program that knows fewer.
+      ...(dependants > 0 ? { dependants_count: Math.max(Number(linked.dependants_count) || 0, dependants) } : {}),
     });
     return { status: 'linked', rc_client_id: linked.id };
   }
@@ -121,6 +128,7 @@ export async function syncParticipantToCentralDb(base44: any, input: Participati
     email: personal.email || null,
     program_participations: [entry],
     funder_categories: funderCategory ? [funderCategory] : [],
+    ...(dependants > 0 ? { dependants_count: dependants } : {}),
   });
   return { status: 'created', rc_client_id: created?.id };
 }

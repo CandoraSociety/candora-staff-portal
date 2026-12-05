@@ -264,6 +264,9 @@ async function syncRegistrationToCentralDb(base44, rows) {
     program: 'kids_gift_shop',
     linkedId: first.id,
     indicator,
+    // The household's dependants are counted on the profile; the children's
+    // own names stay on the registration records.
+    dependantsCount: children,
     personal: {
       first_name: parts[0] || '',
       last_name: parts.slice(1).join(' '),
