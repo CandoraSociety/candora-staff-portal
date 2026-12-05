@@ -68,8 +68,15 @@ async function findLinked(rc: any, personal: PersonalInput): Promise<any> {
   return match;
 }
 
+// Callers hand in either the request client or an already service-role client
+// (a public form that resolved one), so resolve the privileged access in a way
+// that works for both — an already service-role client has no `.asServiceRole`.
+function serviceRole(base44: any) {
+  return base44?.asServiceRole || base44;
+}
+
 export async function syncParticipantToCentralDb(base44: any, input: ParticipationInput) {
-  const rc = base44.asServiceRole.entities.RCClient;
+  const rc = serviceRole(base44).entities.RCClient;
   const { program, linkedId, indicator, funderCategory, personal } = input;
 
   let linked: any = null;
@@ -93,9 +100,15 @@ export async function syncParticipantToCentralDb(base44: any, input: Participati
     const funders = funderCategory
       ? Array.from(new Set([...(linked.funder_categories || []), funderCategory]))
       : (linked.funder_categories || []);
+    // A profile opened from a name-less invitation list stays blank until the
+    // family itself supplies a name — fill those blanks in, never overwrite.
+    const fillName: Record<string, string> = {};
+    if (!String(linked.first_name || '').trim() && personal.first_name) fillName.first_name = personal.first_name;
+    if (!String(linked.last_name || '').trim() && personal.last_name) fillName.last_name = personal.last_name;
     await rc.update(linked.id, {
       program_participations: parts,
       funder_categories: funders,
+      ...fillName,
     });
     return { status: 'linked', rc_client_id: linked.id };
   }

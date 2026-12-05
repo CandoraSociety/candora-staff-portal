@@ -41,7 +41,7 @@ export function formatEventDateShort(value?: string | null): string {
 export async function loadGiftShopEvent(base44: any) {
   let setups: any[] = [];
   try {
-    const res = await base44.asServiceRole.entities.GiftShopEventSetup.filter({});
+    const res = await (base44.asServiceRole || base44).entities.GiftShopEventSetup.filter({});
     setups = Array.isArray(res) ? res : (res?.items || []);
   } catch (error) {
     console.log('Could not read the Kids Gift Shop event setup:', error?.message);
