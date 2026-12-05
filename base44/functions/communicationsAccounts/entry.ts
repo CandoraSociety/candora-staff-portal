@@ -1,0 +1,93 @@
+import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
+import { secrets } from 'base44:runtime';
+
+// Live balances for the outside services that carry Candora's texts and email.
+// Read-only: Twilio and Brevo both refuse programmatic top-ups, so refills are
+// made in each provider's own console — this function only reports where the
+// account stands so staff see it coming.
+
+async function readTwilio() {
+  const sid = secrets.get('TWILIO_ACCOUNT_SID');
+  const token = secrets.get('TWILIO_AUTH_TOKEN');
+  if (!sid || !token) {
+    return { connected: false, error: 'Twilio credentials are not set.' };
+  }
+
+  const res = await fetch(
+    `https://api.twilio.com/2010-04-01/Accounts/${sid}/Balance.json`,
+    {
+      headers: { Authorization: `Basic ${btoa(`${sid}:${token}`)}` },
+      signal: AbortSignal.timeout(12000),
+    }
+  );
+
+  if (!res.ok) {
+    console.error('communicationsAccounts: Twilio balance failed', res.status);
+    return { connected: false, error: `Twilio replied ${res.status}.` };
+  }
+
+  const data = await res.json();
+  return {
+    connected: true,
+    balance: Number(data.balance ?? 0),
+    currency: data.currency || 'USD',
+    account_sid: sid,
+  };
+}
+
+async function readBrevo() {
+  const key = secrets.get('BREVO_API_KEY');
+  if (!key) {
+    return { connected: false, error: 'The Brevo API key is not set.' };
+  }
+
+  const res = await fetch('https://api.brevo.com/v3/account', {
+    headers: { 'api-key': key, accept: 'application/json' },
+    signal: AbortSignal.timeout(12000),
+  });
+
+  if (!res.ok) {
+    console.error('communicationsAccounts: Brevo account failed', res.status);
+    return { connected: false, error: `Brevo replied ${res.status}.` };
+  }
+
+  const data = await res.json();
+  const plans = Array.isArray(data.plan) ? data.plan : [];
+  // Brevo reports one entry per channel; sendLimit is the email allowance.
+  const emailPlan = plans.find((p: any) => p.creditsType === 'sendLimit') || plans[0] || null;
+
+  return {
+    connected: true,
+    email: data.email || null,
+    company: data.companyName || null,
+    plan_type: emailPlan?.type || null,
+    credits: typeof emailPlan?.credits === 'number' ? emailPlan.credits : null,
+    credits_type: emailPlan?.creditsType || null,
+    plans,
+  };
+}
+
+export default async function (req) {
+  try {
+    const base44 = createClientFromRequest(req);
+    const user = await base44.auth.me().catch((e) => (e.status === 401 ? null : Promise.reject(e)));
+    if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
+    if (user.role !== 'admin') return Response.json({ error: 'Forbidden' }, { status: 403 });
+
+    const [twilioResult, brevoResult] = await Promise.allSettled([readTwilio(), readBrevo()]);
+
+    const unwrap = (result: any) =>
+      result.status === 'fulfilled'
+        ? result.value
+        : { connected: false, error: result.reason?.message || 'Could not reach the provider.' };
+
+    return Response.json({
+      twilio: unwrap(twilioResult),
+      brevo: unwrap(brevoResult),
+      checked_at: new Date().toISOString(),
+    });
+  } catch (error) {
+    console.error('communicationsAccounts error:', error.message);
+    return Response.json({ error: error.message }, { status: 500 });
+  }
+}

@@ -111,6 +111,7 @@ import ManageWidgets from '@/pages/admin/ManageWidgets';
 import UsersAccess from '@/pages/admin/UsersAccess';
 import Announcements from '@/pages/admin/Announcements';
 import OrgSettingsPage from '@/pages/admin/OrgSettingsPage';
+import CommunicationsAccounts from '@/pages/admin/CommunicationsAccounts';
 import TrainingHub from '@/pages/admin/TrainingHub';
 import TrainingDayPlanner from '@/pages/admin/TrainingDayPlanner';
 import TrainingDayPlanEditor from '@/pages/admin/TrainingDayPlanEditor';
@@ -631,6 +632,7 @@ const AuthenticatedApp = () => {
           <Route path="/admin/users" element={<UsersAccess />} />
           <Route path="/admin/announcements" element={<Announcements />} />
           <Route path="/admin/settings" element={<OrgSettingsPage />} />
+          <Route path="/admin/communications" element={<CommunicationsAccounts />} />
           <Route path="/admin/training" element={<TrainingHub />} />
           <Route path="/admin/training-day" element={<TrainingDayPlanner />} />
           <Route path="/admin/training-day/:id" element={<TrainingDayPlanEditor />} />

@@ -9,7 +9,8 @@ import {
   ClipboardList,
   PenTool,
   GraduationCap,
-  Mail
+  Mail,
+  MessageSquare
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Tooltip, TooltipContent, TooltipTrigger, TooltipProvider } from '@/components/ui/tooltip';
@@ -61,6 +62,7 @@ const ADMIN_ITEMS = [
   { path: '/admin/announcements', label: 'Announcements', icon: Megaphone, adminOnly: true },
   { path: '/admin/training', label: 'Training Hub', icon: GraduationCap, adminOnly: true },
   { path: '/admin/settings', label: 'Org Settings', icon: Settings, adminOnly: true },
+  { path: '/admin/communications', label: 'Communications', icon: MessageSquare, adminOnly: true },
   { path: '/dev-tasks', label: 'Dev Tasks', icon: CheckCircle2, adminOnly: true },
 ];
 
