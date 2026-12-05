@@ -67,12 +67,39 @@ async function readBrevo() {
   };
 }
 
+// Balances are shown in two places: the admin External Accounts page and the
+// finance dashboard. So an admin sees them, and so does anyone the organization
+// has given the finance module to.
+const ADMIN_ROLES = ['admin', 'super_admin', 'executive_director'];
+
+async function canSeeBalances(base44, user) {
+  if (ADMIN_ROLES.includes(user.role)) return true;
+  try {
+    const permissions = await base44.asServiceRole.entities.AccessPermission.filter({
+      target_type: 'module',
+      target_id: 'finance',
+      is_active: true,
+    });
+    return (permissions || []).some(
+      (p) =>
+        p.permission === 'allow' &&
+        ((p.scope_type === 'individual' && p.scope_value === user.email) ||
+          (p.scope_type === 'role' && p.scope_value === user.role))
+    );
+  } catch (error) {
+    console.error('communicationsAccounts: finance access check failed', error.message);
+    return false;
+  }
+}
+
 export default async function (req) {
   try {
     const base44 = createClientFromRequest(req);
     const user = await base44.auth.me().catch((e) => (e.status === 401 ? null : Promise.reject(e)));
     if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
-    if (user.role !== 'admin') return Response.json({ error: 'Forbidden' }, { status: 403 });
+    if (!(await canSeeBalances(base44, user))) {
+      return Response.json({ error: 'Forbidden' }, { status: 403 });
+    }
 
     const [twilioResult, brevoResult] = await Promise.allSettled([readTwilio(), readBrevo()]);
 

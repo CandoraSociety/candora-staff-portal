@@ -5,6 +5,7 @@ import { useQuery } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
 import { Card, CardContent } from '@/components/ui/card';
 import { Wallet, Briefcase, UtensilsCrossed, DollarSign } from 'lucide-react';
+import ExternalAccountsBillingCard from '@/components/externalaccounts/ExternalAccountsBillingCard';
 
 export default function FinanceDashboard() {
   const { data: financialRecords = [] } = useQuery({
@@ -49,6 +50,8 @@ export default function FinanceDashboard() {
           </CardContent>
         </Card>
       </div>
+
+      <ExternalAccountsBillingCard />
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <Link to="/finance/payroll">

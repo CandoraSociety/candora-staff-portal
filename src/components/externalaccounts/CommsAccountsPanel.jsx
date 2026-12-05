@@ -1,22 +1,17 @@
 import React from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { base44 } from '@/api/base44Client';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import {
-  MessageSquare, RefreshCw, ExternalLink, AlertTriangle,
-  CheckCircle2, Loader2, Mail, Smartphone,
+  RefreshCw, ExternalLink, AlertTriangle, CheckCircle2, Loader2, Mail, Smartphone,
 } from 'lucide-react';
+import {
+  EXTERNAL_ACCOUNTS_KEY, fetchExternalAccountBalances, formatMoney, formatCheckedAt,
+  TWILIO_BILLING_URL, BREVO_CREDITS_URL, TWILIO_LOW_BALANCE, BREVO_LOW_CREDITS,
+} from '@/lib/externalAccounts';
 
-const TWILIO_BILLING_URL = 'https://console.twilio.com/us1/billing/manage-billing/billing-overview';
-const BREVO_CREDITS_URL = 'https://app.brevo.com/billing/account/plans/subscriptions';
-
-// Below this the account is close enough to empty that texts can start failing.
-const TWILIO_LOW_BALANCE = 20;
-const BREVO_LOW_CREDITS = 1000;
-
-function StatusPill({ connected, error }) {
+function StatusPill({ connected }) {
   if (!connected) {
     return (
       <Badge className="bg-red-100 text-red-700 border-red-200 gap-1">
@@ -41,19 +36,16 @@ function AccountShell({ icon: Icon, name, connected, error, children, action }) 
               <Icon className="h-5 w-5 text-accent-foreground" />
             </div>
             <div>
-              <h2 className="font-display font-bold text-lg leading-tight">{name}</h2>
-              <p className="text-xs text-muted-foreground mt-0.5">{connected ? 'Live account' : 'Check the credentials'}</p>
+              <h3 className="font-display font-bold text-lg leading-tight">{name}</h3>
+              <p className="text-xs text-muted-foreground mt-0.5">
+                {connected ? 'Live account' : 'Check the credentials'}
+              </p>
             </div>
           </div>
-          <StatusPill connected={connected} error={error} />
+          <StatusPill connected={connected} />
         </div>
-
         <div className="p-5 space-y-4">
-          {error ? (
-            <p className="text-sm text-destructive">{error}</p>
-          ) : (
-            children
-          )}
+          {error ? <p className="text-sm text-destructive">{error}</p> : children}
           {action}
         </div>
       </CardContent>
@@ -76,38 +68,24 @@ function Figure({ label, value, note, low, lowText }) {
   );
 }
 
-export default function CommunicationsAccounts() {
+export default function CommsAccountsPanel() {
   const { data, isLoading, isFetching, refetch } = useQuery({
-    queryKey: ['communicationsAccounts'],
-    queryFn: async () => (await base44.functions.invoke('communicationsAccounts', {})).data,
+    queryKey: EXTERNAL_ACCOUNTS_KEY,
+    queryFn: fetchExternalAccountBalances,
     staleTime: 60 * 1000,
   });
 
   const twilio = data?.twilio || {};
   const brevo = data?.brevo || {};
-  const money = (amount, currency) => {
-    const symbol = currency === 'CAD' ? 'C$' : currency === 'USD' ? '$' : `${currency} `;
-    return `${symbol}${Number(amount || 0).toFixed(2)}`;
-  };
-  const checkedAt = data?.checked_at
-    ? new Date(data.checked_at).toLocaleString('en-CA', { dateStyle: 'medium', timeStyle: 'short' })
-    : null;
+  const checkedAt = formatCheckedAt(data?.checked_at);
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="flex items-center gap-3">
-          <div className="h-12 w-12 rounded-xl bg-accent flex items-center justify-center">
-            <MessageSquare className="h-6 w-6 text-accent-foreground" />
-          </div>
-          <div>
-            <h1 className="text-3xl font-display font-bold">Communications</h1>
-            <p className="text-muted-foreground mt-1">
-              The outside accounts that carry Candora's texts and email.
-            </p>
-          </div>
-        </div>
-
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-sm text-muted-foreground">
+          Refills and top-ups are made at each provider — neither Twilio nor Brevo allows another app to add
+          money to the account. These figures are live so nothing runs dry unnoticed.
+        </p>
         <div className="flex items-center gap-3">
           {checkedAt && <span className="text-xs text-muted-foreground">Checked {checkedAt}</span>}
           <Button variant="outline" size="sm" onClick={() => refetch()} disabled={isFetching}>
@@ -115,12 +93,6 @@ export default function CommunicationsAccounts() {
             Refresh
           </Button>
         </div>
-      </div>
-
-      <div className="rounded-xl border border-border bg-muted/40 p-4 text-sm text-muted-foreground">
-        Refills and top-ups are made at each provider — neither Twilio nor Brevo allows another app to add
-        money to the account. This page shows where each account stands so nothing runs dry unnoticed, and
-        takes you straight to the provider to refill.
       </div>
 
       {isLoading ? (
@@ -149,7 +121,7 @@ export default function CommunicationsAccounts() {
           >
             <Figure
               label="Current balance"
-              value={money(twilio.balance, twilio.currency)}
+              value={formatMoney(twilio.balance, twilio.currency)}
               note={twilio.currency ? `Billed in ${twilio.currency}` : undefined}
               low={Number(twilio.balance || 0) < TWILIO_LOW_BALANCE}
               lowText="Running low — texts will stop when this reaches zero."
