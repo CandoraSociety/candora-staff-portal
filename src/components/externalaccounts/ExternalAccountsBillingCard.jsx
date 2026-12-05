@@ -28,7 +28,12 @@ export default function ExternalAccountsBillingCard() {
       name: 'Twilio — text messages',
       value: twilio.connected ? formatMoney(twilio.balance, twilio.currency) : '—',
       note: twilio.connected
-        ? `Billed in ${twilio.currency || 'USD'}`
+        ? [
+            `Billed in ${twilio.currency || 'USD'}`,
+            twilio.usage?.sms_count
+              ? `${twilio.usage.sms_count} texts this month · ${formatMoney(twilio.usage.sms_price, twilio.usage.currency)}`
+              : null,
+          ].filter(Boolean).join(' · ')
         : twilio.error || 'Not available',
       low: twilio.connected && Number(twilio.balance || 0) < TWILIO_LOW_BALANCE,
       url: TWILIO_BILLING_URL,
@@ -40,7 +45,10 @@ export default function ExternalAccountsBillingCard() {
         ? Number(brevo.credits).toLocaleString('en-CA')
         : '—',
       note: brevo.connected
-        ? [brevo.plan_type ? `Plan: ${brevo.plan_type}` : null, 'credits remaining'].filter(Boolean).join(' · ')
+        ? [
+            brevo.plan_name ? `${brevo.plan_name} plan` : brevo.plan_type ? `Plan: ${brevo.plan_type}` : null,
+            'credits remaining',
+          ].filter(Boolean).join(' · ')
         : brevo.error || 'Not available',
       low: brevo.connected && brevo.credits != null && brevo.credits < BREVO_LOW_CREDITS,
       url: BREVO_CREDITS_URL,

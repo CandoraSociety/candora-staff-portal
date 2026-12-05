@@ -6,6 +6,27 @@ import { secrets } from 'base44:runtime';
 // made in each provider's own console — this function only reports where the
 // account stands so staff see it coming.
 
+// What the balance went on this calendar month — the quickest way to see why a
+// prepaid balance moved without anyone touching the console.
+async function readTwilioUsage(sid: string, token: string) {
+  const res = await fetch(
+    `https://api.twilio.com/2010-04-01/Accounts/${sid}/Usage/Records/ThisMonth.json?Category=sms`,
+    {
+      headers: { Authorization: `Basic ${btoa(`${sid}:${token}`)}` },
+      signal: AbortSignal.timeout(12000),
+    }
+  );
+  if (!res.ok) return null;
+  const data = await res.json();
+  const sms = (data.usage_records || [])[0];
+  if (!sms) return null;
+  return {
+    sms_count: Number(sms.count ?? 0),
+    sms_price: Number(sms.price ?? 0),
+    currency: String(sms.price_unit || 'usd').toUpperCase(),
+  };
+}
+
 async function readTwilio() {
   const sid = secrets.get('TWILIO_ACCOUNT_SID');
   const token = secrets.get('TWILIO_AUTH_TOKEN');
@@ -27,11 +48,13 @@ async function readTwilio() {
   }
 
   const data = await res.json();
+  const usage = await readTwilioUsage(sid, token).catch(() => null);
   return {
     connected: true,
     balance: Number(data.balance ?? 0),
     currency: data.currency || 'USD',
     account_sid: sid,
+    usage,
   };
 }
 
@@ -55,12 +78,18 @@ async function readBrevo() {
   const plans = Array.isArray(data.plan) ? data.plan : [];
   // Brevo reports one entry per channel; sendLimit is the email allowance.
   const emailPlan = plans.find((p: any) => p.creditsType === 'sendLimit') || plans[0] || null;
+  // planVerticals carries the commercial plan (e.g. Starter) — Brevo never
+  // reports the price, so the monthly fee stays a figure staff record.
+  const verticals = Array.isArray(data.planVerticals) ? data.planVerticals : [];
+  const emailVertical = verticals.find((v: any) => v.planCategory === 'Marketing') || verticals[0] || null;
 
   return {
     connected: true,
     email: data.email || null,
     company: data.companyName || null,
     plan_type: emailPlan?.type || null,
+    plan_name: emailVertical?.name || null,
+    plan_status: emailVertical?.status || null,
     credits: typeof emailPlan?.credits === 'number' ? emailPlan.credits : null,
     credits_type: emailPlan?.creditsType || null,
     plans,

@@ -113,9 +113,22 @@ export default function ExternalAccountsTab() {
                     </div>
                     <div>
                       <p className="text-[11px] uppercase tracking-wider text-muted-foreground">Recurring cost</p>
-                      <p className="text-foreground">
-                        {account.cost_amount != null ? formatMoney(account.cost_amount, currency) : '—'}
-                      </p>
+                      {account.cost_amount != null ? (
+                        <p className="text-foreground">
+                          {formatMoney(account.cost_amount, currency)}
+                          <span className="text-muted-foreground text-xs">
+                            {account.billing_cycle === 'monthly' ? ' / month' : ''}
+                          </span>
+                        </p>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => setAccountDialog({ open: true, account })}
+                          className="text-primary text-sm hover:underline"
+                        >
+                          Add fee
+                        </button>
+                      )}
                     </div>
                     <div>
                       <p className="text-[11px] uppercase tracking-wider text-muted-foreground">Renewal</p>
