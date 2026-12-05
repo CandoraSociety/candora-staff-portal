@@ -12,6 +12,7 @@ import GiftShopRegistrationEditDialog from '@/components/winterwonderland/GiftSh
 import GiftShopChildPickerDialog from '@/components/winterwonderland/GiftShopChildPickerDialog';
 import GiftShopDeleteRegistrationDialog from '@/components/winterwonderland/GiftShopDeleteRegistrationDialog';
 import GiftShopSlotBoard from '@/components/winterwonderland/GiftShopSlotBoard';
+import GiftShopRegistrationSources from '@/components/winterwonderland/GiftShopRegistrationSources';
 import { KIDS_GIFT_SHOP_TIME_SLOTS, KIDS_GIFT_SHOP_SLOT_CAPACITY } from '@/lib/centralRegConstants';
 import { groupGiftShopFamilies, giftShopSlotCounts, giftShopAgeBandCounts, giftShopGiftTally, giftShopRecipientLabel, giftShopMessageFamilies } from '@/lib/giftShopFamilies';
 import { useGiftShopRegistrations } from '@/lib/useGiftShopRegistrations';
@@ -176,6 +177,8 @@ export default function GiftShopRegistrations() {
           </CardContent>
         </Card>
       </div>
+
+      <GiftShopRegistrationSources registrations={active} />
 
       <div>
         <h2 className="text-lg font-display font-semibold mb-2">Time slots</h2>
