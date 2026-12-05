@@ -54,7 +54,7 @@ export default function EAFloatingWidget() {
       <button
         onPointerDown={onPointerDown}
         onClick={() => { if (wasDragged()) return; setOpen(o => !o); }}
-        className="fixed z-[9999] w-14 h-14 rounded-full shadow-2xl flex items-center justify-center transition-all hover:scale-105 active:scale-95 select-none"
+        className="fixed z-[9999] w-14 h-14 rounded-full shadow-2xl flex items-center justify-center transition-[box-shadow,transform] hover:scale-105 active:scale-95 select-none touch-none"
         style={{
           bottom: pos.bottom,
           right: pos.right,

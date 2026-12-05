@@ -90,7 +90,7 @@ export default function AppChangeRequestButton() {
       <button
         onPointerDown={onPointerDown}
         onClick={() => { if (wasDragged()) return; setOpen(true); }}
-        className="fixed z-[9998] flex items-center gap-2 px-4 py-3 rounded-full shadow-lg bg-gradient-to-r from-accent to-accent/80 text-white font-semibold text-sm hover:shadow-xl hover:scale-105 transition-all select-none"
+        className="fixed z-[9998] flex items-center gap-2 px-4 py-3 rounded-full shadow-lg bg-gradient-to-r from-accent to-accent/80 text-white font-semibold text-sm hover:shadow-xl hover:scale-105 transition-[box-shadow,transform] select-none touch-none"
         style={{ bottom: pos.bottom, right: pos.right, cursor: isDragging ? 'grabbing' : 'grab' }}
       >
         <Lightbulb className="h-5 w-5" />

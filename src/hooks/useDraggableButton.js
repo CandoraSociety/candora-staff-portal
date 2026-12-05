@@ -32,6 +32,8 @@ export function useDraggableButton(storageKey, defaultPosition = { bottom: 80, r
 
   const onPointerDown = useCallback((e) => {
     if (e.pointerType === 'mouse' && e.button !== 0) return;
+    // One pointer at a time — a second finger landing mid-drag must not restart it.
+    if (dragState.current.active) return;
     const el = e.currentTarget;
     const w = el.offsetWidth || 50;
     const h = el.offsetHeight || 50;
@@ -41,6 +43,7 @@ export function useDraggableButton(storageKey, defaultPosition = { bottom: 80, r
       startY: e.clientY,
       startPos: { ...pos },
       moved: false,
+      active: true,
       w,
       h,
     };
@@ -63,14 +66,26 @@ export function useDraggableButton(storageKey, defaultPosition = { bottom: 80, r
       }
     };
 
+    // Also ends on pointercancel: a phone that turns the touch into a page
+    // scroll or loses the finger fires cancel, never up, and the button would
+    // otherwise be stuck mid-drag.
     const onUp = () => {
+      const ended = dragState.current;
+      ended.active = false;
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onUp);
       setIsDragging(false);
+      // A cancelled touch never fires a click, so the drag flag is cleared
+      // shortly after the finger lifts — long enough for a real click to read it.
+      setTimeout(() => {
+        if (dragState.current === ended) ended.moved = false;
+      }, 350);
     };
 
     window.addEventListener('pointermove', onMove);
     window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onUp);
   }, [pos]);
 
   /** Call in onClick — returns true if the pointer interaction was a drag (so you can skip the click action). */
