@@ -5,9 +5,10 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Plus, Pencil, Loader2, Receipt } from 'lucide-react';
-import { formatMoney } from '@/lib/externalAccounts';
+import { formatMoney, fetchExternalAccountBalances, EXTERNAL_ACCOUNTS_KEY } from '@/lib/externalAccounts';
 import ExternalAccountDialog from './ExternalAccountDialog';
 import ExternalAccountDetailDialog from './ExternalAccountDetailDialog';
+import AccountLiveStatus from './AccountLiveStatus';
 
 const CYCLE_LABEL = {
   monthly: 'Monthly', annual: 'Annual', prepaid: 'Prepaid / top-up',
@@ -39,6 +40,13 @@ export default function ExternalAccountsTab() {
       });
       return Object.fromEntries((rows || []).map((r) => [r.account_id, { total: r.sum_amount || 0, count: r.count }]));
     },
+  });
+
+  // Live plan, credits and balance straight from the providers.
+  const { data: live } = useQuery({
+    queryKey: EXTERNAL_ACCOUNTS_KEY,
+    queryFn: fetchExternalAccountBalances,
+    retry: false,
   });
 
   const openDetail = accounts.find((a) => a.id === detailId) || null;
@@ -86,6 +94,9 @@ export default function ExternalAccountsTab() {
                       <p className="text-xs text-muted-foreground mt-0.5">
                         {[account.provider, account.plan_name].filter(Boolean).join(' · ') || 'No plan recorded'}
                       </p>
+                      <div className="mt-1">
+                        <AccountLiveStatus providerKey={account.provider_key} live={live} />
+                      </div>
                     </div>
                     <Button
                       variant="ghost" size="icon" className="h-7 w-7 shrink-0"

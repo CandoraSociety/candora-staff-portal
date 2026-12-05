@@ -7,6 +7,21 @@
       "type": "string",
       "description": "How the account is labelled, e.g. Twilio or Brevo"
     },
+    "provider_key": {
+      "type": "string",
+      "enum": [
+        "none",
+        "brevo",
+        "twilio"
+      ],
+      "enumColors": [
+        "gray",
+        "green",
+        "blue"
+      ],
+      "default": "none",
+      "description": "Which provider this account is, so the page can show its live plan, credits or balance. none = no live feed for this provider."
+    },
     "category": {
       "type": "string",
       "enum": [

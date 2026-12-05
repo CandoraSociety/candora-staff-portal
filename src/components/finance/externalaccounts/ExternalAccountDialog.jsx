@@ -26,8 +26,14 @@ const CYCLES = [
   { value: 'other', label: 'Other' },
 ];
 
+const PROVIDER_FEEDS = [
+  { value: 'none', label: 'No live feed' },
+  { value: 'brevo', label: 'Brevo' },
+  { value: 'twilio', label: 'Twilio' },
+];
+
 const EMPTY = {
-  name: '', category: 'comms', provider: '', account_reference: '', billing_email: '',
+  name: '', provider_key: 'none', category: 'comms', provider: '', account_reference: '', billing_email: '',
   plan_name: '', billing_cycle: 'monthly', cost_amount: '', currency: 'CAD',
   contract_number: '', contract_start: '', contract_end: '', auto_renew: true,
   notice_days: '', cancellation_terms: '', payment_method: '', notes: '', is_active: true,
@@ -101,6 +107,16 @@ export default function ExternalAccountDialog({ open, onOpenChange, account, onS
               <SelectTrigger><SelectValue /></SelectTrigger>
               <SelectContent>
                 {CATEGORIES.map((c) => <SelectItem key={c.value} value={c.value}>{c.label}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          </div>
+
+          <div className="space-y-1.5">
+            <Label>Live provider feed</Label>
+            <Select value={form.provider_key || 'none'} onValueChange={(v) => set('provider_key', v)}>
+              <SelectTrigger><SelectValue /></SelectTrigger>
+              <SelectContent>
+                {PROVIDER_FEEDS.map((p) => <SelectItem key={p.value} value={p.value}>{p.label}</SelectItem>)}
               </SelectContent>
             </Select>
           </div>
