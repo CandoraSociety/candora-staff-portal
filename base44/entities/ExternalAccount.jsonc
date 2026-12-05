@@ -1,0 +1,267 @@
+{
+  "name": "ExternalAccount",
+  "type": "object",
+  "description": "One account Candora holds with an outside service \u2014 the vendor, what the arrangement costs and how it bills, and the handful of contract terms the finance team needs to keep in view. The payments made to it live in ExternalAccountPayment.",
+  "properties": {
+    "name": {
+      "type": "string",
+      "description": "How the account is labelled, e.g. Twilio or Brevo"
+    },
+    "category": {
+      "type": "string",
+      "enum": [
+        "comms",
+        "software",
+        "finance",
+        "other"
+      ],
+      "enumColors": [
+        "blue",
+        "purple",
+        "green",
+        "gray"
+      ],
+      "default": "other",
+      "description": "What kind of service the account is for"
+    },
+    "provider": {
+      "type": "string",
+      "description": "Company behind the account, when it differs from the label"
+    },
+    "account_reference": {
+      "type": "string",
+      "description": "The vendor's own account, customer or subscription number"
+    },
+    "billing_email": {
+      "type": "string",
+      "description": "Where the vendor sends invoices and receipts"
+    },
+    "plan_name": {
+      "type": "string",
+      "description": "Plan or package in use, e.g. Standard or Pay as you go"
+    },
+    "billing_cycle": {
+      "type": "string",
+      "enum": [
+        "monthly",
+        "annual",
+        "prepaid",
+        "usage",
+        "other"
+      ],
+      "enumColors": [
+        "blue",
+        "purple",
+        "green",
+        "yellow",
+        "gray"
+      ],
+      "default": "monthly"
+    },
+    "cost_amount": {
+      "type": "number",
+      "description": "The recurring charge, or the usual top-up, in the account's currency"
+    },
+    "currency": {
+      "type": "string",
+      "default": "CAD"
+    },
+    "contract_number": {
+      "type": "string",
+      "description": "Contract or agreement reference, when there is a signed one"
+    },
+    "contract_start": {
+      "type": "string",
+      "format": "date"
+    },
+    "contract_end": {
+      "type": "string",
+      "format": "date",
+      "description": "Day the term ends or comes up for renewal"
+    },
+    "auto_renew": {
+      "type": "boolean",
+      "default": true,
+      "description": "Whether the term renews on its own unless cancelled"
+    },
+    "notice_days": {
+      "type": "number",
+      "description": "Days of notice needed to cancel or change the plan"
+    },
+    "cancellation_terms": {
+      "type": "string",
+      "description": "The short version of how to get out \u2014 notice, penalties, what happens to unused credit"
+    },
+    "payment_method": {
+      "type": "string",
+      "description": "How the vendor is paid, e.g. Visa ending 4242, pre-authorized debit"
+    },
+    "notes": {
+      "type": "string"
+    },
+    "is_active": {
+      "type": "boolean",
+      "default": true,
+      "description": "Off for an account no longer in use \u2014 kept for its payment history"
+    },
+    "created_by_name": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "name"
+  ],
+  "rls": {
+    "read": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "super_admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "executive_director"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "manager"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "team_lead"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "frontline_staff"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "board"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "extended"
+          }
+        }
+      ]
+    },
+    "create": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "super_admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "executive_director"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "manager"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "team_lead"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "frontline_staff"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "board"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "extended"
+          }
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "super_admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "executive_director"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "manager"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "team_lead"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "frontline_staff"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "board"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "extended"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "super_admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "executive_director"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    }
+  }
+}

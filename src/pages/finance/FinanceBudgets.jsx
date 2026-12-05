@@ -7,9 +7,12 @@ import FundersTab from '@/components/finance/budgets/FundersTab';
 import ScenarioLabTab from '@/components/finance/budgets/ScenarioLabTab';
 import MasterBudgetTab from '@/components/finance/budgets/MasterBudgetTab';
 import CashFlowCalendarTab from '@/components/finance/budgets/CashFlowCalendarTab';
+import ExternalAccountsTab from '@/components/finance/externalaccounts/ExternalAccountsTab';
 
 export default function FinanceBudgets() {
-  const [tab, setTab] = useState('budgets');
+  const [tab, setTab] = useState(
+    () => new URLSearchParams(window.location.search).get('tab') || 'budgets'
+  );
   const [seedBudgetId, setSeedBudgetId] = useState(null);
 
   return (
@@ -30,6 +33,7 @@ export default function FinanceBudgets() {
           <TabsTrigger value="master">Master budget</TabsTrigger>
           <TabsTrigger value="cashflow">Cash flow calendar</TabsTrigger>
           <TabsTrigger value="agreements">Funder agreements</TabsTrigger>
+          <TabsTrigger value="external">External accounts</TabsTrigger>
           <TabsTrigger value="funders">Funders</TabsTrigger>
           <TabsTrigger value="scenarios">Budget scenarios</TabsTrigger>
         </TabsList>
@@ -53,6 +57,10 @@ export default function FinanceBudgets() {
 
         <TabsContent value="agreements" className="mt-4">
           <FunderAgreementsTab />
+        </TabsContent>
+
+        <TabsContent value="external" className="mt-4">
+          <ExternalAccountsTab />
         </TabsContent>
 
         <TabsContent value="funders" className="mt-4">

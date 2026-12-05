@@ -1,4 +1,5 @@
 import React from 'react';
+import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { AlertTriangle, ExternalLink, Loader2 } from 'lucide-react';
@@ -52,7 +53,15 @@ export default function ExternalAccountsBillingCard() {
       <CardHeader className="pb-3">
         <div className="flex items-center justify-between gap-3">
           <CardTitle className="text-base">External accounts</CardTitle>
-          {checkedAt && <span className="text-xs text-muted-foreground">Checked {checkedAt}</span>}
+          <div className="flex items-center gap-3">
+            {checkedAt && <span className="text-xs text-muted-foreground">Checked {checkedAt}</span>}
+            <Link
+              to="/finance/budgets?tab=external"
+              className="text-xs font-medium text-primary hover:underline"
+            >
+              Payments &amp; terms
+            </Link>
+          </div>
         </div>
       </CardHeader>
       <CardContent className="pt-0">
