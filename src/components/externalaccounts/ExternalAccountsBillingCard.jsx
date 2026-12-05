@@ -56,7 +56,7 @@ export default function ExternalAccountsBillingCard() {
           <div className="flex items-center gap-3">
             {checkedAt && <span className="text-xs text-muted-foreground">Checked {checkedAt}</span>}
             <Link
-              to="/finance/budgets?tab=external"
+              to="/finance/external-accounts"
               className="text-xs font-medium text-primary hover:underline"
             >
               Payments &amp; terms

@@ -451,6 +451,7 @@ import FinanceDonations from '@/pages/finance/FinanceDonations';
 import FinanceESignatures from '@/pages/finance/FinanceESignatures';
 import FinanceInvoiceGenerator from '@/pages/finance/FinanceInvoiceGenerator';
 import FinanceCashFlow from '@/pages/finance/FinanceCashFlow';
+import FinanceExternalAccounts from '@/pages/finance/FinanceExternalAccounts';
 import ReceptionDashboard from '@/pages/reception/ReceptionDashboard';
 import ReceptionAppointments from '@/pages/reception/ReceptionAppointments';
 import ReceptionDropIns from '@/pages/reception/ReceptionDropIns';
@@ -1020,6 +1021,7 @@ const AuthenticatedApp = () => {
           <Route path="/finance/reimbursements" element={<FinanceReimbursements />} />
           <Route path="/finance/mastercard" element={<FinanceMasterCard />} />
           <Route path="/finance/cash-flow" element={<FinanceCashFlow />} />
+          <Route path="/finance/external-accounts" element={<FinanceExternalAccounts />} />
           <Route path="/finance/budgets" element={<FinanceBudgets />} />
           <Route path="/finance/food" element={<FinanceFoodServices />} />
           <Route path="/finance/donations" element={<FinanceDonations />} />
