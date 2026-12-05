@@ -23,24 +23,28 @@ export default function GiftShopEmailInvitesDialog({ open, onOpenChange, invites
   const draft = reminder
     ? inviteReminderDraft({ eventDate: event.eventDate, eventLocation: event.eventLocation })
     : inviteMessageDraft({ eventDate: event.eventDate, eventLocation: event.eventLocation });
-  const lastDraft = useRef(draft);
+  const lastOpen = useRef(false);
   const lastMode = useRef(mode);
   const [message, setMessage] = useState(draft);
   const [sending, setSending] = useState(false);
   const [progress, setProgress] = useState({ done: 0, total: 0 });
   const [results, setResults] = useState(null);
 
+  // Each send starts from the wording for its own mode: opening the dialog — or
+  // switching between invitations and reminders — replaces whatever was left in
+  // the box, so an invitation never goes out with reminder wording.
   useEffect(() => {
-    if (open) {
-      const modeChanged = lastMode.current !== mode;
-      setMessage(prev => (!prev || prev === lastDraft.current || modeChanged ? draft : prev));
+    const justOpened = open && !lastOpen.current;
+    const modeChanged = open && lastMode.current !== mode;
+    if (justOpened || modeChanged) {
+      setMessage(draft);
       setSending(false);
       setProgress({ done: 0, total: 0 });
       setResults(null);
     }
-    lastDraft.current = draft;
+    lastOpen.current = open;
     lastMode.current = mode;
-  }, [open, draft, mode]);
+  }, [open, mode, draft]);
 
   const reachable = invites.filter(invite => invite.guardian_email || invite.guardian_phone);
   const unreachable = invites.length - reachable.length;
