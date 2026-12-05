@@ -5,7 +5,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Plus, Pencil, Loader2, Receipt } from 'lucide-react';
-import { formatMoney, fetchExternalAccountBalances, EXTERNAL_ACCOUNTS_KEY } from '@/lib/externalAccounts';
+import { formatMoney, fetchExternalAccountBalances, EXTERNAL_ACCOUNTS_KEY, BREVO_CREDITS_URL } from '@/lib/externalAccounts';
 import ExternalAccountDialog from './ExternalAccountDialog';
 import ExternalAccountDetailDialog from './ExternalAccountDetailDialog';
 import AccountLiveStatus from './AccountLiveStatus';
@@ -121,13 +121,25 @@ export default function ExternalAccountsTab() {
                           </span>
                         </p>
                       ) : (
-                        <button
-                          type="button"
-                          onClick={() => setAccountDialog({ open: true, account })}
-                          className="text-primary text-sm hover:underline"
-                        >
-                          Add fee
-                        </button>
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => setAccountDialog({ open: true, account })}
+                            className="text-primary text-sm hover:underline"
+                          >
+                            Add fee
+                          </button>
+                          {account.provider_key === 'brevo' && (
+                            <a
+                              href={BREVO_CREDITS_URL}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="block text-xs text-muted-foreground hover:underline"
+                            >
+                              See it on Brevo
+                            </a>
+                          )}
+                        </>
                       )}
                     </div>
                     <div>
