@@ -15,7 +15,7 @@ export const defaultOfferExpiry = () =>
 export const waitlistOfferMessage = ({ guardian_name, expires_at }) => {
   const first = String(guardian_name || '').trim().split(/\s+/)[0];
   const deadline = offerExpiryLabel(expires_at);
-  return `Hi ${first || 'there'}, spaces have become available for the Kids Gift Shop. If you would like to register for these spaces, please select from the available time slot(s) below. If you are no longer interested, please select "remove me from waitlist". Due to the waitlist volume, you will have until ${deadline} to register.`;
+  return `Hi ${first || 'there'}, spaces have become available for the Kids Gift Shop. If you would like to register for these spaces, please select from the available time slot(s) in the link below. If you are no longer interested, please select "remove me from waitlist". Due to the waitlist volume, you will have until ${deadline} to register.`;
 };
 
 // The same text with the family's own link on the end, exactly as it is sent.
