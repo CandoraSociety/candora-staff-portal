@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Plus, ExternalLink, Copy, Link2, MessageSquare } from 'lucide-react';
+import { Plus, ExternalLink, Copy, Link2, MessageSquare, Clock } from 'lucide-react';
 import { useToast } from '@/components/ui/use-toast';
 import { generalRegistrationLink } from '@/lib/giftShopInvites';
 import GiftShopMessageDialog from '@/components/winterwonderland/GiftShopMessageDialog';
@@ -26,6 +26,7 @@ export default function GiftShopRegistrations() {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [selectedKey, setSelectedKey] = useState(null);
   const [slot, setSlot] = useState('');
+  const [order, setOrder] = useState('slot');
   const [messageOpen, setMessageOpen] = useState(false);
   const [editingChild, setEditingChild] = useState(null);
   const [pickingFamily, setPickingFamily] = useState(null);
@@ -62,8 +63,19 @@ export default function GiftShopRegistrations() {
     (sum, s) => sum + Math.max(0, KIDS_GIFT_SHOP_SLOT_CAPACITY - (counts[s.value] || 0)),
     0
   );
+  // The moment a family registered — the earliest of its children's rows.
+  const registeredAt = (family) => family.children
+    .map(c => c.created_date)
+    .filter(Boolean)
+    .sort()[0] || '';
   // Siblings registered by the same guardian into the same slot share one card.
-  const families = groupGiftShopFamilies(active).sort((a, b) => (a.time_slot || '').localeCompare(b.time_slot || ''));
+  const families = groupGiftShopFamilies(active).sort((a, b) => (
+    order === 'slot'
+      ? (a.time_slot || '').localeCompare(b.time_slot || '')
+      : order === 'newest'
+        ? registeredAt(b).localeCompare(registeredAt(a))
+        : registeredAt(a).localeCompare(registeredAt(b))
+  ));
   const familySizes = families.map(f => (f.children || []).length);
   const sizeCounts = familySizes.reduce((acc, n) => ({ ...acc, [n]: (acc[n] || 0) + 1 }), {});
   const modeFamilySize = familySizes.length
@@ -209,9 +221,27 @@ export default function GiftShopRegistrations() {
         </div>
       </div>
 
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-lg font-display font-semibold">Registered children</h2>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex items-center rounded-md border p-0.5">
+            {[
+              { value: 'slot', label: 'Shopping time' },
+              { value: 'newest', label: 'Newest first' },
+              { value: 'oldest', label: 'Oldest first' },
+            ].map(o => (
+              <Button
+                key={o.value}
+                size="sm"
+                variant={order === o.value ? 'default' : 'ghost'}
+                className="h-7 gap-1 px-2 text-[11px]"
+                onClick={() => setOrder(o.value)}
+              >
+                {o.value !== 'slot' && <Clock className="h-3 w-3" />}
+                {o.label}
+              </Button>
+            ))}
+          </div>
           <Button size="sm" variant="outline" onClick={() => window.open('/winter-wonderland/kids-gift-shop/children', '_blank', 'noopener')}>
             <ExternalLink className="h-3.5 w-3.5" /> Open in new window
           </Button>
@@ -244,6 +274,7 @@ export default function GiftShopRegistrations() {
                 onClick={() => setSelectedKey(family.key)}
                 onEdit={handleEditFamily}
                 onDelete={setDeletingFamily}
+                showRegisteredAt
               />
             )}
           />

@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { CheckCheck, CheckCircle2, Gift, Loader2, MessageSquare, Pencil, ShoppingBag, Trash2 } from 'lucide-react';
+import { CheckCheck, CheckCircle2, Clock, Gift, Loader2, MessageSquare, Pencil, ShoppingBag, Trash2 } from 'lucide-react';
 import { useToast } from '@/components/ui/use-toast';
 import { base44 } from '@/api/base44Client';
+import moment from 'moment';
 import GiftShopTextThreadDialog from '@/components/winterwonderland/GiftShopTextThreadDialog';
 import { lastComeUpSent, lastReply, normalizeSmsPhone, unreadReplies } from '@/lib/giftShopTexts';
 import { contactCardMediaUrl } from '@/lib/giftShopContactCard';
@@ -17,8 +18,12 @@ const statusPill = (status) => {
 
 // One registration card per family: the children's names lead, the guardian sits
 // underneath. Clicking it opens sign-in and editing for that family.
-export default function GiftShopFamilyCard({ family, onClick, texts = [], onTextsChanged, onEdit, onDelete }) {
+export default function GiftShopFamilyCard({ family, onClick, texts = [], onTextsChanged, onEdit, onDelete, showRegisteredAt = false }) {
   const { toast } = useToast();
+  // When the family registered — the earliest of its children's rows.
+  const registeredAt = showRegisteredAt
+    ? family.children.map(c => c.created_date).filter(Boolean).sort()[0] || ''
+    : '';
   const [sending, setSending] = useState(false);
   const [threadOpen, setThreadOpen] = useState(false);
   const waitlisted = family.children.some(c => c.status === 'waitlisted');
@@ -157,10 +162,17 @@ export default function GiftShopFamilyCard({ family, onClick, texts = [], onText
           </div>
         </div>
         <div className="border-t pt-2 flex items-center justify-between gap-2">
-          <p className="text-xs text-muted-foreground truncate">
-            {giftShopSlotLabel(family.time_slot)} • {family.guardian_name}
-            {family.guardian_phone ? ` • ${family.guardian_phone}` : ''}
-          </p>
+          <div className="min-w-0">
+            <p className="text-xs text-muted-foreground truncate">
+              {giftShopSlotLabel(family.time_slot)} • {family.guardian_name}
+              {family.guardian_phone ? ` • ${family.guardian_phone}` : ''}
+            </p>
+            {registeredAt && (
+              <p className="text-[11px] text-muted-foreground flex items-center gap-1">
+                <Clock className="h-3 w-3" /> Registered {moment(registeredAt).format('MMM D, YYYY · h:mm A')}
+              </p>
+            )}
+          </div>
           <span className="flex flex-shrink-0 items-center gap-2">
             {done ? (
               <span className="text-[10px] font-semibold text-accent flex items-center gap-1">
