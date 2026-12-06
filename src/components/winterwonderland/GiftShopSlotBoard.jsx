@@ -12,7 +12,7 @@ const allIn = (family) => (family.children || []).every(c => c.checked_in);
 // Time-slot board for the Kids Gift Shop: pick a shopping time to see only the
 // families booked into it, with the children already signed in kept apart from
 // those still to arrive.
-export default function GiftShopSlotBoard({ families, renderFamily, slot: controlledSlot, onSelectSlot, hideSlots = false, emptyText = 'No children registered for this time slot.' }) {
+export default function GiftShopSlotBoard({ families, renderFamily, slot: controlledSlot, onSelectSlot, hideSlots = false, groupByStage = true, emptyText = 'No children registered for this time slot.' }) {
   const [internalSlot, setInternalSlot] = useState('');
   const [query, setQuery] = useState('');
   const slot = controlledSlot !== undefined ? controlledSlot : internalSlot;
@@ -75,6 +75,10 @@ export default function GiftShopSlotBoard({ families, renderFamily, slot: contro
               ? `No family in ${slot ? 'this time slot' : 'the list'} matches “${query.trim()}”.`
               : emptyText}
         </p>
+      ) : !groupByStage ? (
+        // Sorted by registration date: keep the list in that one order instead
+        // of splitting it into the sign-in stages.
+        <div className="space-y-2">{shown.map(renderFamily)}</div>
       ) : (
         <div className="space-y-5">
           {waiting.length > 0 && (

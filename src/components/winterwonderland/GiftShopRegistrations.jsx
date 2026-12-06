@@ -264,6 +264,7 @@ export default function GiftShopRegistrations() {
             slot={slot}
             onSelectSlot={setSlot}
             hideSlots
+            groupByStage={order === 'slot'}
             emptyText="No children registered for this time slot."
             renderFamily={(family) => (
               <GiftShopFamilyCard
