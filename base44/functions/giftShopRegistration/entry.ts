@@ -115,7 +115,8 @@ export default async function (req) {
     const data = await buildPublicGeneral(base44.asServiceRole);
 
     // The staff "Test waitlist" button in the portal preview walks the whole
-    // full-and-waitlist flow even while shopping times are still open.
+    // full-and-waitlist flow even while shopping times are still open. The
+    // preview flag rides on the link and on the posted form.
     if (url.searchParams.get('preview_waitlist') === '1') {
       if (url.searchParams.get('waitlist') === '1') {
         return giftShopHtmlResponse(
