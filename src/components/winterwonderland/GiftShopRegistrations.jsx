@@ -63,6 +63,16 @@ export default function GiftShopRegistrations() {
     (sum, s) => sum + Math.max(0, KIDS_GIFT_SHOP_SLOT_CAPACITY - (counts[s.value] || 0)),
     0
   );
+  // Of the places still free, how many are held back for invitations and the
+  // front desk, and how many the public link can actually take.
+  const spacesHeld = KIDS_GIFT_SHOP_TIME_SLOTS.reduce(
+    (sum, s) => sum + Math.min(
+      KIDS_GIFT_SHOP_SLOT_RESERVES[s.value] || 0,
+      Math.max(0, KIDS_GIFT_SHOP_SLOT_CAPACITY - (counts[s.value] || 0))
+    ),
+    0
+  );
+  const spacesPublic = spacesLeft - spacesHeld;
   // The moment a family registered — the earliest of its children's rows.
   const registeredAt = (family) => family.children
     .map(c => c.created_date)
@@ -185,6 +195,16 @@ export default function GiftShopRegistrations() {
             <div className="mt-2 flex items-center gap-2 border-t border-accent/25 pt-2">
               <span className="text-xs text-muted-foreground">Spaces left in total</span>
               <span className="border-l border-accent/30 pl-2 text-base font-bold leading-none text-accent">{spacesLeft}</span>
+            </div>
+            <div className="mt-2 space-y-1 border-t border-accent/25 pt-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs text-muted-foreground">Available on the public link</span>
+                <span className="text-sm font-bold leading-none text-accent">{spacesPublic}</span>
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs text-muted-foreground">Held for invited families &amp; front desk</span>
+                <span className="text-sm font-bold leading-none text-highlight">{spacesHeld}</span>
+              </div>
             </div>
           </CardContent>
         </Card>
