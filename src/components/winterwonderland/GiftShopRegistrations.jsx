@@ -64,7 +64,7 @@ export default function GiftShopRegistrations() {
     0
   );
   // Of the places still free, how many are held back for invitations and the
-  // front desk, and how many the public link can actually take.
+  // the registrar, and how many the public link can actually take.
   const spacesHeld = KIDS_GIFT_SHOP_TIME_SLOTS.reduce(
     (sum, s) => sum + Math.min(
       KIDS_GIFT_SHOP_SLOT_RESERVES[s.value] || 0,
@@ -119,7 +119,7 @@ export default function GiftShopRegistrations() {
             <div>
               <p className="text-sm font-semibold">General registration link</p>
               <p className="text-sm text-muted-foreground">
-                Open to everyone — share it however you like. It closes on {registrationClosesLabel}, or as soon as every shopping time is full. Places held for invited families and front-desk registrations are not offered on this link.
+                Open to everyone — share it however you like. It closes on {registrationClosesLabel}, or as soon as every shopping time is full. Places held for invited families and registrar registrations are not offered on this link.
               </p>
             </div>
           </div>
@@ -202,7 +202,7 @@ export default function GiftShopRegistrations() {
                 <span className="text-sm font-bold leading-none text-accent">{spacesPublic}</span>
               </div>
               <div className="flex items-center justify-between gap-2">
-                <span className="text-xs text-muted-foreground">Held for invited families &amp; front desk</span>
+                <span className="text-xs text-muted-foreground">Held for invited families &amp; registrar</span>
                 <span className="text-sm font-bold leading-none text-highlight">{spacesHeld}</span>
               </div>
             </div>

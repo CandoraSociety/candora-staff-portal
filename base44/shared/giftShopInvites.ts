@@ -16,7 +16,7 @@ export const GIFT_SHOP_SLOT_TIMES = [
 // registrations, so the public link can never take the last of a slot's
 // places. Every afternoon time keeps five; the times that still had more than
 // fifteen places free keep ten. The public link sees capacity minus taken
-// minus this reserve; invitations and front-desk registrations use the whole
+// minus this reserve; invitations and registrar registrations use the whole
 // slot.
 export const GIFT_SHOP_SLOT_RESERVES = {
   '13:00': 5,
@@ -104,7 +104,7 @@ export function buildSlotAvailability(registrations, { publicOnly = false } = {}
 }
 
 // Only the gift shop's own rows, asked for by name — so places already taken
-// (from another invitation or from the front desk) always count against the slot.
+// (from another invitation or from the registrar) always count against the slot.
 async function loadRegistrations(base44) {
   const rows = await base44.entities.ProgramRegistration.filter({ program_name: GIFT_SHOP_PROGRAM_NAME });
   return (rows || []).filter(r => r.program_name === GIFT_SHOP_PROGRAM_NAME);
