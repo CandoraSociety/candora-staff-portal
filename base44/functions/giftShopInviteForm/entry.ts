@@ -2,7 +2,13 @@ import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
 import {
   buildPublicInvite,
   redeemGiftShopInvite,
+  submitGiftShopWaitlist,
+} from '../../shared/giftShopInvites.ts';
+import {
   renderGiftShopForm,
+  renderGiftShopFullPage,
+  renderGiftShopWaitlistForm,
+  renderWaitlistSuccessPage,
   renderSuccessPage,
   readInviteForm,
   giftShopHtmlResponse,
@@ -26,6 +32,38 @@ export default async function (req) {
       const form = await req.formData();
       const { payload, values } = readInviteForm(form);
       const token = values.token || queryToken;
+
+      // Every place in the event is taken — the family is joining the waitlist
+      // rather than booking a shopping time.
+      if (String(form.get('intent') || '') === 'waitlist') {
+        const current = token ? await buildPublicInvite(base44.asServiceRole, token) : null;
+        if (!values.data_ack) {
+          return giftShopHtmlResponse(
+            renderGiftShopWaitlistForm({
+              mode: 'invite',
+              token,
+              invite: current?.invite,
+              values: { ...values, token },
+              error: 'Please tick the box confirming how your information is stored, then register for the waitlist.',
+            }),
+            400,
+          );
+        }
+        const waited = await submitGiftShopWaitlist(base44.asServiceRole, { source: 'invite', token, payload });
+        if (waited.ok) {
+          return giftShopHtmlResponse(renderWaitlistSuccessPage({ mode: 'invite', ...waited }));
+        }
+        return giftShopHtmlResponse(
+          renderGiftShopWaitlistForm({
+            mode: 'invite',
+            token,
+            invite: current?.invite,
+            values: { ...values, token },
+            error: waited.message,
+          }),
+          waited.status || 400,
+        );
+      }
 
       if (!values.data_ack) {
         const current = token ? await buildPublicInvite(base44.asServiceRole, token) : null;
@@ -68,6 +106,22 @@ export default async function (req) {
     }
 
     const data = queryToken ? await buildPublicInvite(base44.asServiceRole, queryToken) : null;
+
+    // Full: first the message, then the waitlist form once they ask for it.
+    if (data?.state === 'full') {
+      if (url.searchParams.get('waitlist') === '1') {
+        return giftShopHtmlResponse(
+          renderGiftShopWaitlistForm({
+            mode: 'invite',
+            token: queryToken,
+            invite: data.invite,
+            values: { token: queryToken, guardian_name: data.invite?.guardian_name || '' },
+          }),
+        );
+      }
+      return giftShopHtmlResponse(renderGiftShopFullPage({ mode: 'invite', token: queryToken }));
+    }
+
     return giftShopHtmlResponse(
       renderGiftShopForm({
         state: data?.state || 'invalid',

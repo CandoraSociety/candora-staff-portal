@@ -1,8 +1,12 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
+import { submitGiftShopWaitlist } from '../../shared/giftShopInvites.ts';
 import {
   buildPublicGeneral,
   redeemGeneralRegistration,
   renderGiftShopForm,
+  renderGiftShopFullPage,
+  renderGiftShopWaitlistForm,
+  renderWaitlistSuccessPage,
   renderSuccessPage,
   readInviteForm,
   giftShopHtmlResponse,
@@ -20,6 +24,7 @@ import { loadGiftShopEvent } from '../../shared/giftShopEvent.ts';
 export default async function (req) {
   try {
     const base44 = createClientFromRequest(req);
+    const url = new URL(req.url);
 
     if (req.method === 'POST') {
       const form = await req.formData();
@@ -31,6 +36,36 @@ export default async function (req) {
         time_slot: payload.time_slot,
         children: payload.children,
       };
+
+      // Every place the public link can offer is taken — the family is joining
+      // the waitlist rather than booking a shopping time.
+      if (String(form.get('intent') || '') === 'waitlist') {
+        const current = await buildPublicGeneral(base44.asServiceRole);
+        if (!values.data_ack) {
+          return giftShopHtmlResponse(
+            renderGiftShopWaitlistForm({
+              mode: 'general',
+              invite: current,
+              values,
+              error: 'Please tick the box confirming how your information is stored, then register for the waitlist.',
+            }),
+            400,
+          );
+        }
+        const waited = await submitGiftShopWaitlist(base44.asServiceRole, { source: 'general', payload });
+        if (waited.ok) {
+          return giftShopHtmlResponse(renderWaitlistSuccessPage({ mode: 'general', ...waited }));
+        }
+        return giftShopHtmlResponse(
+          renderGiftShopWaitlistForm({
+            mode: 'general',
+            invite: current,
+            values,
+            error: waited.message,
+          }),
+          waited.status || 400,
+        );
+      }
 
       if (!values.data_ack) {
         const current = await buildPublicGeneral(base44.asServiceRole);
@@ -75,6 +110,17 @@ export default async function (req) {
     }
 
     const data = await buildPublicGeneral(base44.asServiceRole);
+
+    // Full: first the message, then the waitlist form once they ask for it.
+    if (data.state === 'full') {
+      if (url.searchParams.get('waitlist') === '1') {
+        return giftShopHtmlResponse(
+          renderGiftShopWaitlistForm({ mode: 'general', invite: data, values: {} }),
+        );
+      }
+      return giftShopHtmlResponse(renderGiftShopFullPage({ mode: 'general' }));
+    }
+
     return giftShopHtmlResponse(
       renderGiftShopForm({
         mode: 'general',

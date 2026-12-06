@@ -120,17 +120,22 @@ export async function findInviteByToken(base44, token) {
 export async function buildPublicInvite(base44, token) {
   const invite = await findInviteByToken(base44, token);
   if (!invite) return null;
-  const state = inviteState(invite);
-  const slots = state === 'open' ? buildSlotAvailability(await loadRegistrations(base44)) : [];
+  const slots = inviteState(invite) === 'open'
+    ? buildSlotAvailability(await loadRegistrations(base44))
+    : [];
+  // An invitation counts every place in the event, the ones held back for
+  // invited families and the registrar included, so it is full only when the
+  // whole event is.
+  const full = slots.length > 0 && slots.every(slot => slot.remaining === 0);
   return {
-    state,
+    state: full ? 'full' : inviteState(invite),
     invite: {
       guardian_name: invite.guardian_name || '',
       expires_at: invite.expires_at || null,
       time_slot: invite.time_slot || null,
       registered_summary: invite.registered_summary || null,
     },
-    slots,
+    slots: full ? [] : slots,
   };
 }
 
@@ -352,4 +357,100 @@ export async function redeemGeneralRegistration(base44, payload) {
     time_label: slotLabel(timeSlot),
     registration_ids: (created || []).map(r => r.id).filter(Boolean),
   };
+}
+
+// ---- Wait list ----
+// Taken only once every place the family's link can offer is gone: the general
+// link counts just the places it may give out, an invitation counts the whole
+// event including the places held for invited families and the registrar.
+// The order the records are created in is the order families are contacted.
+
+function waitlistChildren(children) {
+  return children.map(child => ({
+    child_name: child.child_name,
+    age_band: child.age_band,
+    gift_count: child.gift_count,
+    gift_1_recipient: child.gift_1_recipient,
+    gift_1_gender: child.gift_1_gender,
+    gift_2_recipient: child.gift_2_recipient || null,
+    gift_2_gender: child.gift_2_gender || null,
+  }));
+}
+
+async function alreadyWaiting(base44, phone, email) {
+  const rows = await base44.entities.GiftShopWaitlist.filter({ status: 'waiting' });
+  return (rows || []).some(row =>
+    (phone && normalizePhone(row.guardian_phone) === phone) ||
+    (email && normalizeEmail(row.guardian_email) === email)
+  );
+}
+
+const noPlacesLeft = 'There are still places available — please choose a shopping time and register.';
+
+export async function submitGiftShopWaitlist(base44, { source = 'general', token = '', payload = {} } = {}) {
+  const guardianName = String(payload?.guardian_name || '').trim();
+  if (!guardianName) return fail(400, 'Enter the parent or guardian’s name.');
+
+  const guardianPhone = String(payload?.guardian_phone || '').trim();
+  if (!guardianPhone) return fail(400, 'Enter the parent or guardian’s phone number.');
+
+  let invite = null;
+  let guardianEmail = String(payload?.guardian_email || '').trim();
+
+  if (source === 'invite') {
+    invite = await findInviteByToken(base44, token);
+    if (!invite) return fail(404, 'This invitation link was not recognised. Please call the office.');
+
+    const state = inviteState(invite);
+    if (state === 'registered') return fail(409, 'This invitation has already been used. Please call the office if you need to change anything.');
+    if (state === 'revoked') return fail(403, 'This invitation has been cancelled. Please call the office.');
+    if (state === 'expired') return fail(410, 'This invitation has expired. Please call the office.');
+
+    const contact = String(payload?.contact || '').trim();
+    if (!contact) return fail(400, 'Enter the email address or phone number this invitation was sent to.');
+
+    const inviteEmail = normalizeEmail(invite.guardian_email);
+    const invitePhone = normalizePhone(invite.guardian_phone);
+    const typedEmail = normalizeEmail(contact);
+    const typedPhone = normalizePhone(contact);
+    const contactMatches =
+      (inviteEmail && typedEmail === inviteEmail) ||
+      (invitePhone && typedPhone.length === 10 && typedPhone === invitePhone);
+    if (!contactMatches) {
+      return fail(403, 'That email or phone number does not match this invitation. Please use the contact details the invitation was sent to, or call the office.');
+    }
+
+    guardianEmail = invite.guardian_email || guardianEmail;
+
+    const slots = buildSlotAvailability(await loadRegistrations(base44));
+    if (!slots.every(slot => slot.remaining === 0)) return fail(409, noPlacesLeft);
+  } else {
+    if (Date.now() > new Date(GIFT_SHOP_GENERAL_CLOSES_AT).getTime()) {
+      return fail(410, 'Registration for the Kids Gift Shop has closed. Please email the office.');
+    }
+    const slots = buildSlotAvailability(await loadRegistrations(base44), { publicOnly: true });
+    if (!slots.every(slot => slot.remaining === 0)) return fail(409, noPlacesLeft);
+  }
+
+  const parsed = parseChildren(payload?.children, source === 'general' ? GIFT_SHOP_GENERAL_MAX_CHILDREN : Infinity);
+  if (!parsed.ok) return parsed;
+
+  if (await alreadyWaiting(base44, normalizePhone(guardianPhone), normalizeEmail(guardianEmail))) {
+    return { ok: true, already: true, children: parsed.children.map(child => child.child_name) };
+  }
+
+  await base44.entities.GiftShopWaitlist.create({
+    guardian_name: guardianName,
+    guardian_phone: guardianPhone,
+    guardian_email: guardianEmail || null,
+    contact: String(payload?.contact || '').trim() || null,
+    source,
+    invite_id: invite?.id || null,
+    children: waitlistChildren(parsed.children),
+    child_count: parsed.children.length,
+    status: 'waiting',
+    notes: source === 'invite' ? 'Pre-registration wait list' : 'General registration wait list',
+  });
+
+  return { ok: true, already: false, children: parsed.children.map(child => child.child_name) };
 }

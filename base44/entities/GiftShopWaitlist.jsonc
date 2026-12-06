@@ -1,0 +1,139 @@
+{
+  "name": "GiftShopWaitlist",
+  "type": "object",
+  "description": "One family waiting for a place in the Kids Gift Shop once every shopping time is full \u2014 who they are, how to reach them, the children they would bring, and the order they joined in. Written only by the public registration and pre-registration links, so a family's place in line is always the moment they registered. Staff contact waiting families in the order the records were created.",
+  "properties": {
+    "guardian_name": {
+      "type": "string",
+      "description": "Parent or guardian the family is under"
+    },
+    "guardian_phone": {
+      "type": "string"
+    },
+    "guardian_email": {
+      "type": "string"
+    },
+    "contact": {
+      "type": "string",
+      "description": "The email or phone the family confirmed on a pre-registration link, when they came through one"
+    },
+    "source": {
+      "type": "string",
+      "enum": [
+        "invite",
+        "general"
+      ],
+      "enumColors": [
+        "blue",
+        "green"
+      ],
+      "default": "general",
+      "description": "invite = a private pre-registration link; general = the public registration link"
+    },
+    "invite_id": {
+      "type": "string",
+      "description": "The invitation the family came through, when there was one"
+    },
+    "children": {
+      "type": "array",
+      "description": "The children the family would bring, with the gifts each one would pick",
+      "items": {
+        "type": "object",
+        "properties": {
+          "child_name": {
+            "type": "string"
+          },
+          "age_band": {
+            "type": "string"
+          },
+          "gift_count": {
+            "type": "number"
+          },
+          "gift_1_recipient": {
+            "type": "string"
+          },
+          "gift_1_gender": {
+            "type": "string"
+          },
+          "gift_2_recipient": {
+            "type": "string"
+          },
+          "gift_2_gender": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "child_name"
+        ]
+      }
+    },
+    "child_count": {
+      "type": "number",
+      "description": "How many children the family would bring"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "waiting",
+        "contacted",
+        "placed",
+        "removed"
+      ],
+      "enumColors": [
+        "yellow",
+        "blue",
+        "green",
+        "gray"
+      ],
+      "default": "waiting",
+      "description": "waiting = still in line; contacted = a space was offered; placed = the family was registered; removed = no longer waiting"
+    },
+    "notes": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "guardian_name",
+    "guardian_phone"
+  ],
+  "rls": {
+    "read": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "user"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "user"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

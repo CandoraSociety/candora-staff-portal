@@ -355,7 +355,39 @@ function successPage({
   });
 }
 
+// The general form has no invitation to confirm, so it asks for an email
+// address instead of the contact the link was sent to.
+function guardianCard({ general, invite, values }) {
+  if (general) {
+    return `        <div class="card">
+          <label>Parent or guardian’s name
+            <input type="text" name="guardian_name" value="${escapeHtml(values.guardian_name || '')}" autocomplete="name" required />
+          </label>
+          <label>Parent or guardian’s phone number
+            <input type="tel" name="guardian_phone" value="${escapeHtml(values.guardian_phone || '')}" autocomplete="tel" placeholder="780-555-1234" required />
+          </label>
+          <label>Email address <span style="font-weight:400;color:var(--muted)">(optional)</span>
+            <input type="email" name="guardian_email" value="${escapeHtml(values.guardian_email || '')}" autocomplete="email" placeholder="you@example.com" />
+          </label>
+        </div>`;
+  }
+  return `        <div class="card">
+          <label>Parent or guardian’s name
+            <input type="text" name="guardian_name" value="${escapeHtml(values.guardian_name || invite?.guardian_name || '')}" autocomplete="name" required />
+          </label>
+          <label>Parent or guardian’s phone number
+            <input type="tel" name="guardian_phone" value="${escapeHtml(values.guardian_phone || '')}" autocomplete="tel" placeholder="780-555-1234" required />
+          </label>
+          <label>Email or phone this invitation was sent to
+            <input type="text" name="contact" value="${escapeHtml(values.contact || '')}" autocomplete="email" placeholder="you@example.com or 780-555-1234" required />
+          </label>
+          <p class="eyebrow" style="margin:0">Either one works, whichever your invitation came to.</p>
+        </div>`;
+}
+
 export function renderGiftShopForm({ mode = 'invite', state, invite, slots = [], values = {}, error = '' }) {
+  // Full: the family is offered the waitlist instead of a shopping time.
+  if (state === 'full') return renderGiftShopFullPage({ mode, token: values.token || '' });
   if (state !== 'open') return closedPage(state, mode);
 
   const general = mode === 'general';
@@ -374,32 +406,7 @@ export function renderGiftShopForm({ mode = 'invite', state, invite, slots = [],
     </label>
   `).join('');
 
-  // The general form has no invitation to confirm, so it asks for an email
-  // address instead of the contact the link was sent to.
-  const guardianCard = general
-    ? `        <div class="card">
-          <label>Parent or guardian’s name
-            <input type="text" name="guardian_name" value="${escapeHtml(values.guardian_name || '')}" autocomplete="name" required />
-          </label>
-          <label>Parent or guardian’s phone number
-            <input type="tel" name="guardian_phone" value="${escapeHtml(values.guardian_phone || '')}" autocomplete="tel" placeholder="780-555-1234" required />
-          </label>
-          <label>Email address <span style="font-weight:400;color:var(--muted)">(optional)</span>
-            <input type="email" name="guardian_email" value="${escapeHtml(values.guardian_email || '')}" autocomplete="email" placeholder="you@example.com" />
-          </label>
-        </div>`
-    : `        <div class="card">
-          <label>Parent or guardian’s name
-            <input type="text" name="guardian_name" value="${escapeHtml(values.guardian_name || invite?.guardian_name || '')}" autocomplete="name" required />
-          </label>
-          <label>Parent or guardian’s phone number
-            <input type="tel" name="guardian_phone" value="${escapeHtml(values.guardian_phone || '')}" autocomplete="tel" placeholder="780-555-1234" required />
-          </label>
-          <label>Email or phone this invitation was sent to
-            <input type="text" name="contact" value="${escapeHtml(values.contact || '')}" autocomplete="email" placeholder="you@example.com or 780-555-1234" required />
-          </label>
-          <p class="eyebrow" style="margin:0">Either one works, whichever your invitation came to.</p>
-        </div>`;
+  const guardianCardHtml = guardianCard({ general, invite, values });
 
   return shell({
     mode,
@@ -423,7 +430,7 @@ export function renderGiftShopForm({ mode = 'invite', state, invite, slots = [],
       <form method="post">
         ${general ? '' : `<input type="hidden" name="token" value="${escapeHtml(values.token || '')}" />`}
 
-${guardianCard}
+${guardianCardHtml}
 
         <div class="card">
           <p class="eyebrow">Children</p>
@@ -445,6 +452,94 @@ ${guardianCard}
 
         <button type="submit" class="btn submit">Complete registration</button>
       </form>
+    `,
+  });
+}
+
+const WAITLIST_ORDER_NOTE =
+  'If a space becomes available, waitlisted families are contacted in the order in which they registered for the waitlist.';
+
+// Shown once every place the family's link can offer is gone. The family is
+// asked whether they want to be waitlisted, and told how the waitlist works,
+// before they are asked to fill anything in.
+export function renderGiftShopFullPage({ mode = 'invite', token = '' }) {
+  const href = mode === 'general'
+    ? '?waitlist=1'
+    : `?token=${encodeURIComponent(token)}&waitlist=1`;
+  return shell({
+    mode,
+    title: 'Registration is full · Kids Gift Shop',
+    body: `
+      <div class="card">
+        <h2>Registration for the Kids Gift Shop is full</h2>
+        <p class="lede">Every shopping time is taken right now. Would you like us to put your family on the waitlist in case a space becomes available?</p>
+        <p style="font-size:13px;color:var(--muted);margin:0 0 18px">${escapeHtml(WAITLIST_ORDER_NOTE)}</p>
+        <a class="btn" href="${escapeHtml(href)}">Register for Waitlist</a>
+      </div>
+    `,
+  });
+}
+
+// The same information as registration, without a shopping time to choose.
+export function renderGiftShopWaitlistForm({ mode = 'invite', token = '', invite, values = {}, error = '' }) {
+  const general = mode === 'general';
+  const maxChildren = general
+    ? Math.min(Math.max(Number(invite?.max_children) || GIFT_SHOP_GENERAL_MAX_CHILDREN, 1), 6)
+    : 12;
+  return shell({
+    mode,
+    title: 'Register for the waitlist · Kids Gift Shop',
+    maxChildren,
+    body: `
+      <h2>Register for the waitlist</h2>
+      <p class="lede">Tell us about the children who would like to shop and we will contact you if a space opens up.</p>
+
+      <div class="notice">
+        <strong>No shopping time yet</strong>
+        ${escapeHtml(WAITLIST_ORDER_NOTE)}
+      </div>
+
+      ${error ? `<div class="error">${escapeHtml(error)}</div>` : ''}
+
+      <form method="post">
+        <input type="hidden" name="intent" value="waitlist" />
+        ${general ? '' : `<input type="hidden" name="token" value="${escapeHtml(token || values.token || '')}" />`}
+
+${guardianCard({ general, invite, values })}
+
+        <div class="card">
+          <p class="eyebrow">Children</p>
+          <p class="lede" style="margin-bottom:14px">Add each child who would like to shop.</p>
+          ${childBlocks(maxChildren, values.children)}
+        </div>
+
+        <div class="privacy">
+          <label>
+            <input type="checkbox" name="data_ack" value="yes"${values.data_ack ? ' checked' : ''} required />
+            <span>${DATA_STORAGE_ACK}</span>
+          </label>
+        </div>
+
+        <button type="submit" class="btn submit">Register for Waitlist</button>
+      </form>
+    `,
+  });
+}
+
+export function renderWaitlistSuccessPage({ mode = 'invite', children = [], already = false }) {
+  const names = children.length > 1
+    ? `${children.slice(0, -1).join(', ')} and ${children[children.length - 1]}`
+    : children[0] || 'Your family';
+  return shell({
+    mode,
+    title: 'You’re on the waitlist · Kids Gift Shop',
+    body: `
+      <div class="card done">
+        <div class="tick">✓</div>
+        <h2>${already ? 'You’re already on the waitlist' : 'You’re on the waitlist'}</h2>
+        <p class="lede">${escapeHtml(names)} ${children.length > 1 ? 'are' : 'is'} on the Kids Gift Shop waitlist. We will contact you if a space becomes available.</p>
+        <div class="notice" style="text-align:left">${escapeHtml(WAITLIST_ORDER_NOTE)}</div>
+      </div>
     `,
   });
 }
