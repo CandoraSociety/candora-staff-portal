@@ -40,6 +40,7 @@ export default async function (req) {
       // Every place the public link can offer is taken — the family is joining
       // the waitlist rather than booking a shopping time.
       if (String(form.get('intent') || '') === 'waitlist') {
+        const preview = String(form.get('preview_waitlist') || '') === '1';
         const current = await buildPublicGeneral(base44.asServiceRole);
         if (!values.data_ack) {
           return giftShopHtmlResponse(
@@ -47,12 +48,13 @@ export default async function (req) {
               mode: 'general',
               invite: current,
               values,
+              preview,
               error: 'Please tick the box confirming how your information is stored, then register for the waitlist.',
             }),
             400,
           );
         }
-        const waited = await submitGiftShopWaitlist(base44.asServiceRole, { source: 'general', payload });
+        const waited = await submitGiftShopWaitlist(base44.asServiceRole, { source: 'general', payload, preview });
         if (waited.ok) {
           return giftShopHtmlResponse(renderWaitlistSuccessPage({ mode: 'general', ...waited }));
         }
@@ -61,6 +63,7 @@ export default async function (req) {
             mode: 'general',
             invite: current,
             values,
+            preview,
             error: waited.message,
           }),
           waited.status || 400,
@@ -110,6 +113,17 @@ export default async function (req) {
     }
 
     const data = await buildPublicGeneral(base44.asServiceRole);
+
+    // The staff "Test waitlist" button in the portal preview walks the whole
+    // full-and-waitlist flow even while shopping times are still open.
+    if (url.searchParams.get('preview_waitlist') === '1') {
+      if (url.searchParams.get('waitlist') === '1') {
+        return giftShopHtmlResponse(
+          renderGiftShopWaitlistForm({ mode: 'general', invite: data, values: {}, preview: true }),
+        );
+      }
+      return giftShopHtmlResponse(renderGiftShopFullPage({ mode: 'general', preview: true }));
+    }
 
     // Full: first the message, then the waitlist form once they ask for it.
     if (data.state === 'full') {

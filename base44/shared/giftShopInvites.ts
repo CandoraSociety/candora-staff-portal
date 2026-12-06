@@ -387,7 +387,7 @@ async function alreadyWaiting(base44, phone, email) {
 
 const noPlacesLeft = 'There are still places available — please choose a shopping time and register.';
 
-export async function submitGiftShopWaitlist(base44, { source = 'general', token = '', payload = {} } = {}) {
+export async function submitGiftShopWaitlist(base44, { source = 'general', token = '', payload = {}, preview = false } = {}) {
   const guardianName = String(payload?.guardian_name || '').trim();
   if (!guardianName) return fail(400, 'Enter the parent or guardian’s name.');
 
@@ -424,7 +424,9 @@ export async function submitGiftShopWaitlist(base44, { source = 'general', token
 
     const slots = buildSlotAvailability(await loadRegistrations(base44));
     if (!slots.every(slot => slot.remaining === 0)) return fail(409, noPlacesLeft);
-  } else {
+  } else if (!preview) {
+    // The staff test run in the portal preview walks the flow while places
+    // remain, so only the real public form is held to this check.
     if (Date.now() > new Date(GIFT_SHOP_GENERAL_CLOSES_AT).getTime()) {
       return fail(410, 'Registration for the Kids Gift Shop has closed. Please email the office.');
     }
@@ -435,7 +437,7 @@ export async function submitGiftShopWaitlist(base44, { source = 'general', token
   const parsed = parseChildren(payload?.children, source === 'general' ? GIFT_SHOP_GENERAL_MAX_CHILDREN : Infinity);
   if (!parsed.ok) return parsed;
 
-  if (await alreadyWaiting(base44, normalizePhone(guardianPhone), normalizeEmail(guardianEmail))) {
+  if (!preview && await alreadyWaiting(base44, normalizePhone(guardianPhone), normalizeEmail(guardianEmail))) {
     return { ok: true, already: true, children: parsed.children.map(child => child.child_name) };
   }
 
@@ -449,7 +451,9 @@ export async function submitGiftShopWaitlist(base44, { source = 'general', token
     children: waitlistChildren(parsed.children),
     child_count: parsed.children.length,
     status: 'waiting',
-    notes: source === 'invite' ? 'Pre-registration wait list' : 'General registration wait list',
+    notes: preview
+      ? 'Preview test waitlist entry'
+      : source === 'invite' ? 'Pre-registration wait list' : 'General registration wait list',
   });
 
   return { ok: true, already: false, children: parsed.children.map(child => child.child_name) };

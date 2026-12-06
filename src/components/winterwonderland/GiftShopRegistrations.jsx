@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Plus, ExternalLink, Copy, Link2, MessageSquare, Clock } from 'lucide-react';
+import { Plus, ExternalLink, Copy, Link2, MessageSquare, Clock, FlaskConical } from 'lucide-react';
 import { useToast } from '@/components/ui/use-toast';
 import { generalRegistrationLink } from '@/lib/giftShopInvites';
+import { isPreviewMode } from '@/lib/previewMode';
 import GiftShopMessageDialog from '@/components/winterwonderland/GiftShopMessageDialog';
 import KidsGiftShopRegistrationDialog from '@/components/centralreg/KidsGiftShopRegistrationDialog';
 import GiftShopFamilyCard from '@/components/winterwonderland/GiftShopFamilyCard';
@@ -273,6 +274,17 @@ export default function GiftShopRegistrations() {
           <Button size="sm" variant="outline" onClick={() => setMessageOpen(true)} disabled={!messageFamilies.length}>
             <MessageSquare className="h-4 w-4" /> Send message
           </Button>
+          {isPreviewMode() && (
+            <Button
+              size="sm"
+              variant="outline"
+              className="border-dashed"
+              onClick={() => window.open(`${generalLink}?preview_waitlist=1`, '_blank', 'noopener')}
+              title="Walk the full-and-waitlist flow without touching real places"
+            >
+              <FlaskConical className="h-4 w-4" /> Test waitlist
+            </Button>
+          )}
           <Button size="sm" onClick={() => setDialogOpen(true)}><Plus className="h-4 w-4" /> Register a child</Button>
         </div>
       </div>

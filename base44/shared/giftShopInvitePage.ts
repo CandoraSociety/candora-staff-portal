@@ -462,10 +462,11 @@ const WAITLIST_ORDER_NOTE =
 // Shown once every place the family's link can offer is gone. The family is
 // asked whether they want to be waitlisted, and told how the waitlist works,
 // before they are asked to fill anything in.
-export function renderGiftShopFullPage({ mode = 'invite', token = '' }) {
+export function renderGiftShopFullPage({ mode = 'invite', token = '', preview = false }) {
+  const previewQuery = preview ? '&preview_waitlist=1' : '';
   const href = mode === 'general'
-    ? '?waitlist=1'
-    : `?token=${encodeURIComponent(token)}&waitlist=1`;
+    ? `?waitlist=1${previewQuery}`
+    : `?token=${encodeURIComponent(token)}&waitlist=1${previewQuery}`;
   return shell({
     mode,
     title: 'Registration is full · Kids Gift Shop',
@@ -481,7 +482,7 @@ export function renderGiftShopFullPage({ mode = 'invite', token = '' }) {
 }
 
 // The same information as registration, without a shopping time to choose.
-export function renderGiftShopWaitlistForm({ mode = 'invite', token = '', invite, values = {}, error = '' }) {
+export function renderGiftShopWaitlistForm({ mode = 'invite', token = '', invite, values = {}, error = '', preview = false }) {
   const general = mode === 'general';
   const maxChildren = general
     ? Math.min(Math.max(Number(invite?.max_children) || GIFT_SHOP_GENERAL_MAX_CHILDREN, 1), 6)
@@ -503,6 +504,7 @@ export function renderGiftShopWaitlistForm({ mode = 'invite', token = '', invite
 
       <form method="post">
         <input type="hidden" name="intent" value="waitlist" />
+        ${preview ? '<input type="hidden" name="preview_waitlist" value="1" />' : ''}
         ${general ? '' : `<input type="hidden" name="token" value="${escapeHtml(token || values.token || '')}" />`}
 
 ${guardianCard({ general, invite, values })}
