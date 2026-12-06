@@ -14,18 +14,18 @@ export const GIFT_SHOP_SLOT_TIMES = [
 ];
 // Places in each shopping time held back for invited families and staff
 // registrations, so the public link can never take the last of a slot's
-// places. Set from the places free when the public link opened: every time
-// that had ten or more left keeps five. The public link sees capacity minus
-// taken minus this reserve; invitations and front-desk registrations use the
-// whole slot.
+// places. Every afternoon time keeps five; the times that still had more than
+// fifteen places free keep ten. The public link sees capacity minus taken
+// minus this reserve; invitations and front-desk registrations use the whole
+// slot.
 export const GIFT_SHOP_SLOT_RESERVES = {
   '13:00': 5,
-  '13:15': 5,
-  '13:30': 5,
-  '13:45': 5,
+  '13:15': 10,
+  '13:30': 10,
+  '13:45': 10,
   '14:00': 5,
-  '14:15': 5,
-  '14:30': 5,
+  '14:15': 10,
+  '14:30': 10,
 };
 
 export const GIFT_SHOP_AGE_BANDS = ['0-5', '6-16'];

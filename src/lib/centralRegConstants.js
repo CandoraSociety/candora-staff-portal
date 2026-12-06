@@ -178,12 +178,12 @@ export const KIDS_GIFT_SHOP_SLOT_CAPACITY = 25;
 // base44/shared/giftShopInvites.ts.
 export const KIDS_GIFT_SHOP_SLOT_RESERVES = {
   '13:00': 5,
-  '13:15': 5,
-  '13:30': 5,
-  '13:45': 5,
+  '13:15': 10,
+  '13:30': 10,
+  '13:45': 10,
   '14:00': 5,
-  '14:15': 5,
-  '14:30': 5,
+  '14:15': 10,
+  '14:30': 10,
 };
 
 export const KIDS_GIFT_SHOP_AGE_BANDS = [
