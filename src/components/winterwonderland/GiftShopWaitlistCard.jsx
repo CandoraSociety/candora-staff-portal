@@ -1,10 +1,13 @@
 import React, { useEffect, useState } from 'react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Trash2 } from 'lucide-react';
+import { MessageSquare, Trash2 } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
 import { useToast } from '@/components/ui/use-toast';
 import moment from 'moment';
+import GiftShopTextThreadDialog from '@/components/winterwonderland/GiftShopTextThreadDialog';
+import { useGiftShopTexts } from '@/lib/useGiftShopTexts';
+import { unreadReplies } from '@/lib/giftShopTexts';
 
 // Families waiting for a place once every shopping time is full, in the order
 // they registered — the order they are contacted in when a place opens up.
@@ -12,7 +15,9 @@ export default function GiftShopWaitlistCard() {
   const [rows, setRows] = useState([]);
   const [loading, setLoading] = useState(true);
   const [deletingId, setDeletingId] = useState(null);
+  const [threadRow, setThreadRow] = useState(null);
   const { toast } = useToast();
+  const { texts, refresh: refreshTexts } = useGiftShopTexts();
 
   useEffect(() => {
     let live = true;
@@ -72,6 +77,22 @@ export default function GiftShopWaitlistCard() {
               <span className="whitespace-nowrap text-[11px] text-muted-foreground">
                 {row.created_date ? moment(row.created_date).format('MMM D, h:mm a') : ''}
               </span>
+              {row.guardian_phone && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className={`relative h-7 gap-1 px-2 text-[11px] ${
+                    unreadReplies(texts, row.guardian_phone).length > 0 ? 'border-red-600/40 bg-red-50 text-red-700 hover:bg-red-100' : ''
+                  }`}
+                  onClick={() => setThreadRow(row)}
+                  title={`Text ${row.guardian_name}`}
+                >
+                  <MessageSquare className="h-3 w-3" /> Text
+                  {unreadReplies(texts, row.guardian_phone).length > 0 && (
+                    <span className="absolute -right-1 -top-1 h-2 w-2 rounded-full bg-red-600" />
+                  )}
+                </Button>
+              )}
               <Button
                 size="icon"
                 variant="ghost"
@@ -86,6 +107,14 @@ export default function GiftShopWaitlistCard() {
           ))}
         </div>
       </CardContent>
+
+      <GiftShopTextThreadDialog
+        open={!!threadRow}
+        onOpenChange={(open) => { if (!open) setThreadRow(null); }}
+        family={threadRow}
+        texts={texts}
+        onRead={refreshTexts}
+      />
     </Card>
   );
 }
