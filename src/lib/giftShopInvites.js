@@ -21,6 +21,11 @@ export const inviteLink = (token) => `${PUBLIC_APP_ORIGIN}/functions/giftShopInv
 export const generalRegistrationLink = (origin) =>
   `${origin || PUBLIC_APP_ORIGIN}/functions/giftShopRegistration`;
 
+// A waiting family's own offer page — the link staff text them when a place
+// opens up. It only works until the deadline staff chose.
+export const waitlistOfferLink = (token) =>
+  `${PUBLIC_APP_ORIGIN}/functions/giftShopWaitlistOffer?token=${token}`;
+
 // How a family is identified for its message history — its phone number when
 // it has one, otherwise its email address. The same key is used on the
 // Registration, Check-In and Pre-registration tabs, so one family keeps one

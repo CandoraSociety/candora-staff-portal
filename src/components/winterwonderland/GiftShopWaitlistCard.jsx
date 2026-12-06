@@ -1,31 +1,38 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { MessageSquare, Trash2 } from 'lucide-react';
+import { Gift, MessageSquare, Trash2 } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
 import { useToast } from '@/components/ui/use-toast';
 import moment from 'moment';
 import GiftShopTextThreadDialog from '@/components/winterwonderland/GiftShopTextThreadDialog';
+import GiftShopWaitlistOfferDialog from '@/components/winterwonderland/GiftShopWaitlistOfferDialog';
 import { useGiftShopTexts } from '@/lib/useGiftShopTexts';
 import { unreadReplies } from '@/lib/giftShopTexts';
 
 // Families waiting for a place once every shopping time is full, in the order
-// they registered — the order they are contacted in when a place opens up.
+// they registered — the order they are contacted in when a place opens up. A
+// family that has been offered a place stays in the line until it registers or
+// asks to come off it.
 export default function GiftShopWaitlistCard() {
   const [rows, setRows] = useState([]);
   const [loading, setLoading] = useState(true);
   const [deletingId, setDeletingId] = useState(null);
   const [threadRow, setThreadRow] = useState(null);
+  const [offerRow, setOfferRow] = useState(null);
   const { toast } = useToast();
   const { texts, refresh: refreshTexts } = useGiftShopTexts();
 
-  useEffect(() => {
-    let live = true;
-    base44.entities.GiftShopWaitlist.filter({ status: 'waiting' }, { sort: 'created_date', limit: 200 })
-      .then(page => { if (live) setRows(page.items || []); })
-      .finally(() => { if (live) setLoading(false); });
-    return () => { live = false; };
+  const load = useCallback(async () => {
+    const page = await base44.entities.GiftShopWaitlist.filter(
+      { status: { $in: ['waiting', 'contacted'] } },
+      { sort: 'created_date', limit: 200 },
+    );
+    setRows(page.items || []);
+    setLoading(false);
   }, []);
+
+  useEffect(() => { load(); }, [load]);
 
   const remove = async (row) => {
     setDeletingId(row.id);
@@ -42,69 +49,100 @@ export default function GiftShopWaitlistCard() {
 
   if (loading) return null;
 
+  const waitingCount = rows.filter(row => row.status === 'waiting').length;
+  const offeredCount = rows.length - waitingCount;
+
+  // The deadline staff set when the offer was texted, and whether it has passed.
+  const offerFor = (row) => {
+    if (!row.offer_expires_at) return null;
+    const label = moment(row.offer_expires_at).format('MMM D, h:mm a');
+    return { label, expired: new Date(row.offer_expires_at).getTime() < Date.now() };
+  };
+
   return (
     <Card>
       <CardContent className="pt-5">
         <div className="flex items-center justify-between gap-2">
           <p className="text-sm font-semibold">Waitlist</p>
-          <span className="text-xs font-medium text-muted-foreground">{rows.length} waiting</span>
+          <span className="text-xs font-medium text-muted-foreground">
+            {waitingCount} waiting{offeredCount ? ` · ${offeredCount} offered` : ''}
+          </span>
         </div>
         <p className="mt-1 text-xs text-muted-foreground">
           {rows.length
-            ? 'Contact these families in this order when a place opens up.'
+            ? 'Contact these families in this order when a place opens up. Offer a place to text them a link with a deadline — choosing a time registers the children listed here.'
             : 'Nobody is waiting. Families join this list on their own once every shopping time is full.'}
         </p>
         <div className={`mt-3 divide-y ${rows.length ? '' : 'hidden'}`}>
-          {rows.map((row, index) => (
-            <div key={row.id} className="flex items-start gap-3 py-2">
-              <span className="w-5 text-xs font-bold text-accent">{index + 1}</span>
-              <div className="min-w-0 flex-1">
-                <p className="flex items-center gap-2 text-sm font-medium">
-                  {row.guardian_name}
-                  {row.notes === 'Preview test waitlist entry' && (
-                    <span className="rounded bg-primary/20 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-accent">
-                      Test
-                    </span>
+          {rows.map((row, index) => {
+            const offer = offerFor(row);
+            return (
+              <div key={row.id} className="flex items-start gap-3 py-2">
+                <span className="w-5 text-xs font-bold text-accent">{index + 1}</span>
+                <div className="min-w-0 flex-1">
+                  <p className="flex items-center gap-2 text-sm font-medium">
+                    {row.guardian_name}
+                    {row.notes === 'Preview test waitlist entry' && (
+                      <span className="rounded bg-primary/20 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-accent">
+                        Test
+                      </span>
+                    )}
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    {(row.children || []).map(child => child.child_name).filter(Boolean).join(', ') || 'No children listed'}
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    {[row.guardian_phone, row.guardian_email].filter(Boolean).join(' · ')}
+                  </p>
+                  {offer && (
+                    <p className={`text-[11px] font-medium ${offer.expired ? 'text-destructive' : 'text-highlight'}`}>
+                      {offer.expired ? `Offer expired ${offer.label}` : `Offer sent · register by ${offer.label}`}
+                    </p>
                   )}
-                </p>
-                <p className="text-xs text-muted-foreground">
-                  {(row.children || []).map(child => child.child_name).filter(Boolean).join(', ') || 'No children listed'}
-                </p>
-                <p className="text-xs text-muted-foreground">
-                  {[row.guardian_phone, row.guardian_email].filter(Boolean).join(' · ')}
-                </p>
-              </div>
-              <span className="whitespace-nowrap text-[11px] text-muted-foreground">
-                {row.created_date ? moment(row.created_date).format('MMM D, h:mm a') : ''}
-              </span>
-              {row.guardian_phone && (
+                </div>
+                <span className="whitespace-nowrap text-[11px] text-muted-foreground">
+                  {row.created_date ? moment(row.created_date).format('MMM D, h:mm a') : ''}
+                </span>
+                {row.guardian_phone && (
+                  <>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="h-7 gap-1 px-2 text-[11px]"
+                      onClick={() => setOfferRow(row)}
+                      title={`Offer a place to ${row.guardian_name}`}
+                    >
+                      <Gift className="h-3 w-3" /> {offer ? 'Offer again' : 'Offer'}
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className={`relative h-7 gap-1 px-2 text-[11px] ${
+                        unreadReplies(texts, row.guardian_phone).length > 0 ? 'border-red-600/40 bg-red-50 text-red-700 hover:bg-red-100' : ''
+                      }`}
+                      onClick={() => setThreadRow(row)}
+                      title={`Text ${row.guardian_name}`}
+                    >
+                      <MessageSquare className="h-3 w-3" /> Text
+                      {unreadReplies(texts, row.guardian_phone).length > 0 && (
+                        <span className="absolute -right-1 -top-1 h-2 w-2 rounded-full bg-red-600" />
+                      )}
+                    </Button>
+                  </>
+                )}
                 <Button
-                  size="sm"
-                  variant="outline"
-                  className={`relative h-7 gap-1 px-2 text-[11px] ${
-                    unreadReplies(texts, row.guardian_phone).length > 0 ? 'border-red-600/40 bg-red-50 text-red-700 hover:bg-red-100' : ''
-                  }`}
-                  onClick={() => setThreadRow(row)}
-                  title={`Text ${row.guardian_name}`}
+                  size="icon"
+                  variant="ghost"
+                  className="h-7 w-7 text-muted-foreground hover:text-destructive"
+                  disabled={deletingId === row.id}
+                  onClick={() => remove(row)}
+                  title="Remove from waitlist"
                 >
-                  <MessageSquare className="h-3 w-3" /> Text
-                  {unreadReplies(texts, row.guardian_phone).length > 0 && (
-                    <span className="absolute -right-1 -top-1 h-2 w-2 rounded-full bg-red-600" />
-                  )}
+                  <Trash2 className="h-3.5 w-3.5" />
                 </Button>
-              )}
-              <Button
-                size="icon"
-                variant="ghost"
-                className="h-7 w-7 text-muted-foreground hover:text-destructive"
-                disabled={deletingId === row.id}
-                onClick={() => remove(row)}
-                title="Remove from waitlist"
-              >
-                <Trash2 className="h-3.5 w-3.5" />
-              </Button>
-            </div>
-          ))}
+              </div>
+            );
+          })}
         </div>
       </CardContent>
 
@@ -114,6 +152,13 @@ export default function GiftShopWaitlistCard() {
         family={threadRow}
         texts={texts}
         onRead={refreshTexts}
+      />
+
+      <GiftShopWaitlistOfferDialog
+        row={offerRow}
+        open={!!offerRow}
+        onOpenChange={(open) => { if (!open) setOfferRow(null); }}
+        onSent={load}
       />
     </Card>
   );

@@ -1,7 +1,7 @@
 {
   "name": "GiftShopWaitlist",
   "type": "object",
-  "description": "One family waiting for a place in the Kids Gift Shop once every shopping time is full \u2014 who they are, how to reach them, the children they would bring, and the order they joined in. Written only by the public registration and pre-registration links, so a family's place in line is always the moment they registered. Staff contact waiting families in the order the records were created.",
+  "description": "One family waiting for a place in the Kids Gift Shop once every shopping time is full \u2014 who they are, how to reach them, the children they would bring, and the order they joined in. Written only by the public registration and pre-registration links, so a family's place in line is always the moment they registered. Staff contact waiting families in the order the records were created, and offer a place through the family's own link.",
   "properties": {
     "guardian_name": {
       "type": "string",
@@ -87,6 +87,41 @@
       ],
       "default": "waiting",
       "description": "waiting = still in line; contacted = a space was offered; placed = the family was registered; removed = no longer waiting"
+    },
+    "offer_token": {
+      "type": "string",
+      "description": "Unguessable code carried in the offer link staff text the family. Created with the offer and reused if the offer is sent again."
+    },
+    "offer_sent_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When the offer was last texted to the family"
+    },
+    "offer_expires_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Moment the offer link stops working \u2014 chosen by the staff member who sent it"
+    },
+    "offer_time_slot": {
+      "type": "string",
+      "description": "Shopping time the family chose through the offer"
+    },
+    "offer_used_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When the family registered through the offer link"
+    },
+    "offer_removed_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When the family chose to come off the waitlist from the offer link"
+    },
+    "registration_ids": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "The Kids Gift Shop registrations created when the family took the offer"
     },
     "notes": {
       "type": "string"

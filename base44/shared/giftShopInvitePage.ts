@@ -42,7 +42,7 @@ const RECIPIENT_LABELS = {
   other: 'Other',
 };
 
-const escapeHtml = (value) => String(value ?? '')
+export const escapeHtml = (value) => String(value ?? '')
   .replace(/&/g, '&amp;')
   .replace(/</g, '&lt;')
   .replace(/>/g, '&gt;')
@@ -192,7 +192,7 @@ function childBlocks(maxChildren, values) {
   `;
 }
 
-function shell({ title, body, maxChildren = 1, mode = 'invite' }) {
+export function shell({ title, body, maxChildren = 1, mode = 'invite' }) {
   const general = mode === 'general';
   return `<!doctype html>
 <html lang="en">

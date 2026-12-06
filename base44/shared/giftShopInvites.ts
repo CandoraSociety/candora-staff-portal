@@ -378,7 +378,7 @@ function waitlistChildren(children) {
 }
 
 async function alreadyWaiting(base44, phone, email) {
-  const rows = await base44.entities.GiftShopWaitlist.filter({ status: 'waiting' });
+  const rows = await base44.entities.GiftShopWaitlist.filter({ status: { $in: ['waiting', 'contacted'] } });
   return (rows || []).some(row =>
     (phone && normalizePhone(row.guardian_phone) === phone) ||
     (email && normalizeEmail(row.guardian_email) === email)
@@ -457,4 +457,113 @@ export async function submitGiftShopWaitlist(base44, { source = 'general', token
   });
 
   return { ok: true, already: false, children: parsed.children.map(child => child.child_name) };
+}
+
+// ---- Waitlist offers ----
+// A place opening up is offered to one waiting family through its own link.
+// The link carries the children already filled in on the waitlist, so choosing
+// a shopping time registers them exactly as the public form would — the same
+// records, the same confirmation email and text, the same check-in code. The
+// offer stops working at the moment staff chose when they sent it.
+
+export async function findWaitlistByOfferToken(base44, token) {
+  const code = String(token || '').trim();
+  if (!code) return null;
+  const matches = await base44.entities.GiftShopWaitlist.filter({ offer_token: code });
+  return (matches || [])[0] || null;
+}
+
+// missing | registered | removed | expired | open
+export function waitlistOfferState(row, now) {
+  if (!row) return 'missing';
+  if (row.status === 'placed') return 'registered';
+  if (row.status === 'removed') return 'removed';
+  if (!row.offer_token) return 'missing';
+  if (row.offer_expires_at && new Date(row.offer_expires_at).getTime() < (now || new Date()).getTime()) return 'expired';
+  return 'open';
+}
+
+// What the family's own page may see: their children, the deadline, and the
+// shopping times that still have room in the whole event.
+export async function buildWaitlistOffer(base44, token, now) {
+  const row = await findWaitlistByOfferToken(base44, token);
+  const state = waitlistOfferState(row, now);
+  const slots = state === 'open' ? buildSlotAvailability(await loadRegistrations(base44)) : [];
+  const full = slots.length > 0 && slots.every(slot => slot.remaining === 0);
+  return {
+    state: full ? 'full' : state,
+    guardian_name: row?.guardian_name || '',
+    expires_at: row?.offer_expires_at || null,
+    time_slot: row?.offer_time_slot || '',
+    children: (row?.children || []).map(child => ({
+      name: child.child_name || '',
+      age_band: child.age_band || '',
+      gift_count: Number(child.gift_count) === 2 ? 2 : 1,
+    })),
+    slots: full ? [] : slots,
+  };
+}
+
+export async function redeemWaitlistOffer(base44, token, payload) {
+  const row = await findWaitlistByOfferToken(base44, token);
+  if (!row) return fail(404, 'This link was not recognised. Please email the office.');
+
+  const state = waitlistOfferState(row);
+  if (state === 'registered') return fail(409, 'Your family is already registered. Please email the office if you need to change anything.');
+  if (state === 'removed') return fail(410, 'Your family has been taken off the waitlist. Please email the office if that was a mistake.');
+  if (state === 'expired') return fail(410, 'This offer has expired. Please email the office and we will let you know what is still available.');
+
+  const children = (row.children || []).map(child => ({ ...child }));
+  if (!children.length) return fail(409, 'There are no children on this waitlist entry. Please email the office.');
+
+  const timeSlot = String(payload?.time_slot || '');
+  if (!GIFT_SHOP_SLOT_TIMES.includes(timeSlot)) return fail(400, 'Choose a shopping time.');
+
+  const registrations = await loadRegistrations(base44);
+  const taken = countsBySlot(registrations)[timeSlot] || 0;
+  if (taken + children.length > GIFT_SHOP_SLOT_CAPACITY) {
+    return fail(409, `That time no longer has enough places left (${Math.max(0, GIFT_SHOP_SLOT_CAPACITY - taken)} remaining). Please choose another time.`);
+  }
+
+  const records = registrationRecords({
+    guardianName: String(row.guardian_name || '').trim(),
+    guardianPhone: String(row.guardian_phone || '').trim(),
+    guardianEmail: row.guardian_email || null,
+    children,
+    timeSlot,
+    notes: 'Waitlist offer',
+  });
+
+  const created = await base44.entities.ProgramRegistration.bulkCreate(records);
+  const registrationIds = (created || []).map(r => r.id).filter(Boolean);
+
+  await base44.entities.GiftShopWaitlist.update(row.id, {
+    status: 'placed',
+    offer_time_slot: timeSlot,
+    offer_used_at: new Date().toISOString(),
+    registration_ids: registrationIds,
+  });
+
+  return {
+    ok: true,
+    state: 'registered',
+    children: children.map(c => c.child_name),
+    time_slot: timeSlot,
+    time_label: slotLabel(timeSlot),
+    registration_ids: registrationIds,
+  };
+}
+
+// "Remove me from waitlist" — the place goes to the next family in line.
+export async function removeWaitlistOffer(base44, token) {
+  const row = await findWaitlistByOfferToken(base44, token);
+  if (!row) return fail(404, 'This link was not recognised. Please email the office.');
+  if (row.status === 'placed') return fail(409, 'Your family is already registered. Please email the office if you need to change anything.');
+
+  await base44.entities.GiftShopWaitlist.update(row.id, {
+    status: 'removed',
+    offer_removed_at: new Date().toISOString(),
+  });
+
+  return { ok: true, guardian_name: row.guardian_name || '' };
 }
