@@ -13,7 +13,7 @@ import GiftShopChildPickerDialog from '@/components/winterwonderland/GiftShopChi
 import GiftShopDeleteRegistrationDialog from '@/components/winterwonderland/GiftShopDeleteRegistrationDialog';
 import GiftShopSlotBoard from '@/components/winterwonderland/GiftShopSlotBoard';
 import GiftShopRegistrationSources from '@/components/winterwonderland/GiftShopRegistrationSources';
-import { KIDS_GIFT_SHOP_TIME_SLOTS, KIDS_GIFT_SHOP_SLOT_CAPACITY } from '@/lib/centralRegConstants';
+import { KIDS_GIFT_SHOP_TIME_SLOTS, KIDS_GIFT_SHOP_SLOT_CAPACITY, KIDS_GIFT_SHOP_SLOT_RESERVES } from '@/lib/centralRegConstants';
 import { groupGiftShopFamilies, giftShopSlotCounts, giftShopAgeBandCounts, giftShopGiftTally, giftShopRecipientLabel, giftShopMessageFamilies } from '@/lib/giftShopFamilies';
 import { useGiftShopRegistrations } from '@/lib/useGiftShopRegistrations';
 import { useGiftShopTexts } from '@/lib/useGiftShopTexts';
@@ -109,7 +109,7 @@ export default function GiftShopRegistrations() {
             <div>
               <p className="text-sm font-semibold">General registration link</p>
               <p className="text-sm text-muted-foreground">
-                Open to everyone — share it however you like. It closes on {registrationClosesLabel}, or as soon as every shopping time is full.
+                Open to everyone — share it however you like. It closes on {registrationClosesLabel}, or as soon as every shopping time is full. Places held for invited families and front-desk registrations are not offered on this link.
               </p>
             </div>
           </div>
@@ -198,6 +198,7 @@ export default function GiftShopRegistrations() {
         <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
           {KIDS_GIFT_SHOP_TIME_SLOTS.map(s => {
             const remaining = Math.max(0, KIDS_GIFT_SHOP_SLOT_CAPACITY - (counts[s.value] || 0));
+            const held = KIDS_GIFT_SHOP_SLOT_RESERVES[s.value] || 0;
             const full = remaining === 0;
             const active = slot === s.value;
             return (
@@ -214,6 +215,7 @@ export default function GiftShopRegistrations() {
                 <p className="text-xs font-medium">{s.label}</p>
                 <p className={`text-[10px] font-semibold ${full ? 'text-destructive' : 'text-accent'}`}>
                   {remaining}
+                  {held > 0 && <span className="font-normal text-muted-foreground"> · {held} held</span>}
                 </p>
               </button>
             );

@@ -172,6 +172,20 @@ export const KIDS_GIFT_SHOP_TIME_SLOTS = KIDS_GIFT_SHOP_SLOT_TIMES.map(value => 
 
 export const KIDS_GIFT_SHOP_SLOT_CAPACITY = 25;
 
+// Places held in a slot for invited families and staff registrations. The
+// public link offers the slot's places minus this reserve; invitations and
+// staff registration use the whole slot. Mirrors GIFT_SHOP_SLOT_RESERVES in
+// base44/shared/giftShopInvites.ts.
+export const KIDS_GIFT_SHOP_SLOT_RESERVES = {
+  '13:00': 5,
+  '13:15': 5,
+  '13:30': 5,
+  '13:45': 5,
+  '14:00': 5,
+  '14:15': 5,
+  '14:30': 5,
+};
+
 export const KIDS_GIFT_SHOP_AGE_BANDS = [
   { value: '0-5', label: '0–5' },
   { value: '6-16', label: '6–16' },

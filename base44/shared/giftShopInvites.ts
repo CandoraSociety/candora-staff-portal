@@ -12,6 +12,22 @@ export const GIFT_SHOP_SLOT_TIMES = [
   '13:00', '13:15', '13:30', '13:45',
   '14:00', '14:15', '14:30', '14:45',
 ];
+// Places in each shopping time held back for invited families and staff
+// registrations, so the public link can never take the last of a slot's
+// places. Set from the places free when the public link opened: every time
+// that had ten or more left keeps five. The public link sees capacity minus
+// taken minus this reserve; invitations and front-desk registrations use the
+// whole slot.
+export const GIFT_SHOP_SLOT_RESERVES = {
+  '13:00': 5,
+  '13:15': 5,
+  '13:30': 5,
+  '13:45': 5,
+  '14:00': 5,
+  '14:15': 5,
+  '14:30': 5,
+};
+
 export const GIFT_SHOP_AGE_BANDS = ['0-5', '6-16'];
 export const GIFT_SHOP_GENDERS = ['female', 'male'];
 // Who each gift is for — the person the child is shopping for.
@@ -71,14 +87,18 @@ function countsBySlot(registrations) {
     }, {});
 }
 
-export function buildSlotAvailability(registrations) {
+// publicOnly = what the general public link may offer: the slot's places minus
+// the reserve held for invited families and staff registrations.
+export function buildSlotAvailability(registrations, { publicOnly = false } = {}) {
   const counts = countsBySlot(registrations);
   return GIFT_SHOP_SLOT_TIMES.map(value => {
     const taken = counts[value] || 0;
+    const held = publicOnly ? (GIFT_SHOP_SLOT_RESERVES[value] || 0) : 0;
     return {
       value,
       label: slotLabel(value),
-      remaining: Math.max(0, GIFT_SHOP_SLOT_CAPACITY - taken),
+      remaining: Math.max(0, GIFT_SHOP_SLOT_CAPACITY - taken - held),
+      held,
     };
   });
 }
@@ -266,7 +286,7 @@ export async function redeemGiftShopInvite(base44, token, payload) {
 // every shopping time is full.
 export async function buildPublicGeneral(base44, now) {
   const at = now || new Date();
-  const slots = buildSlotAvailability(await loadRegistrations(base44));
+  const slots = buildSlotAvailability(await loadRegistrations(base44), { publicOnly: true });
   const closed = at.getTime() > new Date(GIFT_SHOP_GENERAL_CLOSES_AT).getTime();
   const full = slots.every(slot => slot.remaining === 0);
   return {
@@ -301,14 +321,16 @@ export async function redeemGeneralRegistration(base44, payload) {
   if (!GIFT_SHOP_SLOT_TIMES.includes(timeSlot)) return fail(400, 'Choose a shopping time.');
 
   const registrations = await loadRegistrations(base44);
-  const availability = buildSlotAvailability(registrations);
+  const availability = buildSlotAvailability(registrations, { publicOnly: true });
   if (availability.every(slot => slot.remaining === 0)) {
     return fail(409, 'Every shopping time is now full. Please email the office and we will let you know if a place opens up.');
   }
 
   const taken = countsBySlot(registrations)[timeSlot] || 0;
-  if (taken + children.length > GIFT_SHOP_SLOT_CAPACITY) {
-    return fail(409, `That time no longer has enough places left (${Math.max(0, GIFT_SHOP_SLOT_CAPACITY - taken)} remaining). Please choose another time.`);
+  const held = GIFT_SHOP_SLOT_RESERVES[timeSlot] || 0;
+  const openPlaces = Math.max(0, GIFT_SHOP_SLOT_CAPACITY - taken - held);
+  if (children.length > openPlaces) {
+    return fail(409, `That time no longer has enough places left (${openPlaces} remaining). Please choose another time.`);
   }
 
   const records = registrationRecords({
