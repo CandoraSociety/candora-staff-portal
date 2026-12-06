@@ -214,8 +214,6 @@ export default function GiftShopRegistrations() {
 
       <GiftShopRegistrationSources registrations={active} />
 
-      <GiftShopWaitlistCard />
-
       <div>
         <h2 className="text-lg font-display font-semibold mb-2">Time slots</h2>
         <p className="text-xs text-muted-foreground mb-2">Tap a time to see only the children booked into it.</p>
@@ -246,6 +244,8 @@ export default function GiftShopRegistrations() {
           })}
         </div>
       </div>
+
+      <GiftShopWaitlistCard />
 
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-lg font-display font-semibold">Registered children</h2>

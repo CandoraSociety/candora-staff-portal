@@ -35,7 +35,7 @@ export default function GiftShopWaitlistCard() {
     }
   };
 
-  if (loading || !rows.length) return null;
+  if (loading) return null;
 
   return (
     <Card>
@@ -45,9 +45,11 @@ export default function GiftShopWaitlistCard() {
           <span className="text-xs font-medium text-muted-foreground">{rows.length} waiting</span>
         </div>
         <p className="mt-1 text-xs text-muted-foreground">
-          Contact these families in this order when a place opens up.
+          {rows.length
+            ? 'Contact these families in this order when a place opens up.'
+            : 'Nobody is waiting. Families join this list on their own once every shopping time is full.'}
         </p>
-        <div className="mt-3 divide-y">
+        <div className={`mt-3 divide-y ${rows.length ? '' : 'hidden'}`}>
           {rows.map((row, index) => (
             <div key={row.id} className="flex items-start gap-3 py-2">
               <span className="w-5 text-xs font-bold text-accent">{index + 1}</span>
