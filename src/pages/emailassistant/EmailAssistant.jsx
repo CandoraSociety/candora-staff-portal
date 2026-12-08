@@ -163,7 +163,7 @@ export default function EmailAssistant() {
       )}
 
       <Tabs value={tab} onValueChange={setTab}>
-        <TabsList className="bg-muted h-auto flex-wrap justify-start">
+        <TabsList className="h-auto flex-wrap justify-start">
           <TabsTrigger value="overview" className="text-xs">Overview</TabsTrigger>
           <TabsTrigger value="suggested" className="text-xs">
             Suggested actions{pendingCount ? ` (${pendingCount})` : ""}

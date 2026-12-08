@@ -121,7 +121,7 @@ export default function GrantsProjectDetail() {
 
       {/* Tabs */}
       <Tabs value={activeTab} onValueChange={setActiveTab} className="flex-1">
-        <TabsList className="flex-wrap h-auto gap-1 bg-accent/10 p-1">
+        <TabsList className="flex-wrap h-auto gap-1 p-1">
           <TabsTrigger value="proposal">Proposal Builder</TabsTrigger>
           <TabsTrigger value="documents">Documents</TabsTrigger>
           <TabsTrigger value="submission">Final Submission</TabsTrigger>

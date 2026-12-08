@@ -172,10 +172,7 @@ export default function FestivalAreaPage({ area, extraTabs = [], accent, showEve
 
       {extraTabs.length > 0 ? (
         <Tabs defaultValue="overview">
-          <TabsList
-            style={accent ? { background: `linear-gradient(90deg, ${accent.from}24, ${accent.to}2e)` } : undefined}
-            className={accent ? 'border' : undefined}
-          >
+          <TabsList>
             <TabsTrigger value="overview" className={tabTriggerClass}>Overview</TabsTrigger>
             {extraTabs.map(tab => <TabsTrigger key={tab.value} value={tab.value} className={tabTriggerClass}>{tab.label}</TabsTrigger>)}
           </TabsList>

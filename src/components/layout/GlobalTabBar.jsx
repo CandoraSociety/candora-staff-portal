@@ -36,7 +36,7 @@ export default function GlobalTabBar() {
               className={cn(
                 'group relative flex items-center gap-1.5 px-3 cursor-pointer border-r border-sidebar-border text-xs whitespace-nowrap transition-colors select-none',
                 isActive
-                  ? 'bg-sidebar-accent text-sidebar-accent-foreground'
+                  ? 'bg-sidebar-primary text-sidebar-primary-foreground font-semibold'
                   : 'text-sidebar-foreground/70 hover:bg-sidebar-accent/30 hover:text-sidebar-foreground'
               )}
             >

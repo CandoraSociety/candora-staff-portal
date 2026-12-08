@@ -67,7 +67,7 @@ export default function Portal() {
           />
         </div>
         <Tabs value={category} onValueChange={setCategory}>
-          <TabsList className="bg-muted flex-wrap h-auto">
+          <TabsList className="flex-wrap h-auto">
             <TabsTrigger value="all" className="text-xs">All</TabsTrigger>
             {CARD_CATEGORIES.filter(c => categoriesWithCards.includes(c.value)).map(cat => (
               <TabsTrigger key={cat.value} value={cat.value} className="text-xs">{cat.label}</TabsTrigger>
