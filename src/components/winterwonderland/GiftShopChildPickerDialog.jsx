@@ -1,12 +1,12 @@
 import React from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
-import { Pencil } from 'lucide-react';
+import { Pencil, UserPlus } from 'lucide-react';
 import { giftShopChildFullName, giftShopTagGifts } from '@/lib/giftShopFamilies';
 
 // A family card can hold siblings. Before editing, the desk picks which child's
 // registration it is changing.
-export default function GiftShopChildPickerDialog({ family, open, onOpenChange, onPick }) {
+export default function GiftShopChildPickerDialog({ family, open, onOpenChange, onPick, onAddChild }) {
   const children = family?.children || [];
 
   return (
@@ -32,6 +32,12 @@ export default function GiftShopChildPickerDialog({ family, open, onOpenChange, 
             </div>
           ))}
         </div>
+
+        {onAddChild && (
+          <Button variant="outline" className="w-full" onClick={onAddChild}>
+            <UserPlus className="h-3.5 w-3.5" /> Add another child to this family
+          </Button>
+        )}
       </DialogContent>
     </Dialog>
   );

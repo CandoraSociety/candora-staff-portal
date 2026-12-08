@@ -7,6 +7,7 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useToast } from '@/components/ui/use-toast';
 import { cn } from '@/lib/utils';
+import { UserPlus } from 'lucide-react';
 import GiftFields from '@/components/centralreg/GiftShopGiftFields';
 import { KIDS_GIFT_SHOP_TIME_SLOTS, KIDS_GIFT_SHOP_SLOT_CAPACITY, KIDS_GIFT_SHOP_AGE_BANDS } from '@/lib/centralRegConstants';
 import { giftShopAsksGiftGender, giftShopGiftGender, giftShopSlotCounts } from '@/lib/giftShopFamilies';
@@ -28,7 +29,7 @@ const toForm = (reg) => ({
 
 // Edit one child's Kids Gift Shop registration — guardian details, the child,
 // who each gift is for, and the shopping slot.
-export default function GiftShopRegistrationEditDialog({ registration, open, onOpenChange, onSaved }) {
+export default function GiftShopRegistrationEditDialog({ registration, open, onOpenChange, onSaved, onAddChild }) {
   const { toast } = useToast();
   const [form, setForm] = useState(toForm(registration));
   const [saving, setSaving] = useState(false);
@@ -192,6 +193,11 @@ export default function GiftShopRegistrationEditDialog({ registration, open, onO
         </div>
 
         <DialogFooter>
+          {onAddChild && (
+            <Button variant="ghost" className="mr-auto" onClick={onAddChild}>
+              <UserPlus className="h-3.5 w-3.5" /> Add another child
+            </Button>
+          )}
           <Button variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
           <Button onClick={handleSave} disabled={saving}>{saving ? 'Saving…' : 'Save changes'}</Button>
         </DialogFooter>

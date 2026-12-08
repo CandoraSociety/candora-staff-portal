@@ -11,6 +11,7 @@ import GiftShopFamilyCard from '@/components/winterwonderland/GiftShopFamilyCard
 import GiftShopCheckInDialog from '@/components/winterwonderland/GiftShopCheckInDialog';
 import GiftShopRegistrationEditDialog from '@/components/winterwonderland/GiftShopRegistrationEditDialog';
 import GiftShopChildPickerDialog from '@/components/winterwonderland/GiftShopChildPickerDialog';
+import GiftShopAddChildDialog from '@/components/winterwonderland/GiftShopAddChildDialog';
 import GiftShopDeleteRegistrationDialog from '@/components/winterwonderland/GiftShopDeleteRegistrationDialog';
 import GiftShopSlotBoard from '@/components/winterwonderland/GiftShopSlotBoard';
 import GiftShopRegistrationSources from '@/components/winterwonderland/GiftShopRegistrationSources';
@@ -31,6 +32,7 @@ export default function GiftShopRegistrations() {
   const [messageOpen, setMessageOpen] = useState(false);
   const [editingChild, setEditingChild] = useState(null);
   const [pickingFamily, setPickingFamily] = useState(null);
+  const [addingFamily, setAddingFamily] = useState(null);
   const [deletingFamily, setDeletingFamily] = useState(null);
   const { toast } = useToast();
   // Always the published app's address — never the builder preview's, which
@@ -108,6 +110,14 @@ export default function GiftShopRegistrations() {
     if ((family.children || []).length > 1) setPickingFamily(family);
     else setEditingChild(family.children[0]);
   };
+
+  // A new child joins the family it was added from, so the card stays together.
+  const handleAddChild = (family) => {
+    setPickingFamily(null);
+    setEditingChild(null);
+    if (family) setAddingFamily(family);
+  };
+  const familyOfChild = (child) => families.find(f => (f.children || []).some(c => c.id === child?.id));
 
   return (
     <div className="space-y-4">
@@ -332,12 +342,21 @@ export default function GiftShopRegistrations() {
         open={!!pickingFamily}
         onOpenChange={(o) => { if (!o) setPickingFamily(null); }}
         onPick={(child) => { setPickingFamily(null); setEditingChild(child); }}
+        onAddChild={() => handleAddChild(pickingFamily)}
       />
 
       <GiftShopRegistrationEditDialog
         registration={editingChild}
         open={!!editingChild}
         onOpenChange={(o) => { if (!o) setEditingChild(null); }}
+        onSaved={refresh}
+        onAddChild={() => handleAddChild(familyOfChild(editingChild))}
+      />
+
+      <GiftShopAddChildDialog
+        family={addingFamily}
+        open={!!addingFamily}
+        onOpenChange={(o) => { if (!o) setAddingFamily(null); }}
         onSaved={refresh}
       />
 
