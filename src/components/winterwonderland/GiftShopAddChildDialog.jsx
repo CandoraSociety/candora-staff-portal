@@ -5,6 +5,8 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Checkbox } from '@/components/ui/checkbox';
+import { AlertTriangle } from 'lucide-react';
 import { useToast } from '@/components/ui/use-toast';
 import GiftFields from '@/components/centralreg/GiftShopGiftFields';
 import { KIDS_GIFT_SHOP_SLOT_CAPACITY, KIDS_GIFT_SHOP_AGE_BANDS, today } from '@/lib/centralRegConstants';
@@ -28,15 +30,21 @@ export default function GiftShopAddChildDialog({ family, open, onOpenChange, onS
   const { toast } = useToast();
   const [form, setForm] = useState(emptyForm);
   const [saving, setSaving] = useState(false);
+  // Staff can deliberately take a full shopping time over its limit to keep a
+  // family together — the new child is the only thing allowed past capacity.
+  const [override, setOverride] = useState(false);
 
   const { data: registrations = [], refresh } = useGiftShopRegistrations();
   const counts = giftShopSlotCounts(registrations);
   const remaining = Math.max(0, KIDS_GIFT_SHOP_SLOT_CAPACITY - (counts[family?.time_slot] || 0));
+  const slotFull = remaining < 1;
+  const overBy = Math.max(0, (counts[family?.time_slot] || 0) + 1 - KIDS_GIFT_SHOP_SLOT_CAPACITY);
 
   useEffect(() => {
     if (open) {
       setForm(emptyForm());
       setSaving(false);
+      setOverride(false);
       refresh();
     }
   }, [open, family?.key]);
@@ -51,7 +59,7 @@ export default function GiftShopAddChildDialog({ family, open, onOpenChange, onS
     if (form.gift_count === '2' && !form.gift_2_rec) return toast({ title: 'Select who the second gift is for (for example Mother or Uncle)', variant: 'destructive' });
     if (form.gift_count === '2' && giftShopAsksGiftGender(form.gift_2_rec) && !form.gift_2) return toast({ title: 'Select the gender of the second gift', variant: 'destructive' });
     if (!family?.time_slot) return toast({ title: 'This family has no shopping time recorded', variant: 'destructive' });
-    if (remaining < 1) return toast({ title: 'That time slot is full', description: 'Move the family to another slot first.', variant: 'destructive' });
+    if (slotFull && !override) return toast({ title: 'That time slot is full', description: 'Tick the box to add this child over the limit, or move the family to another slot first.', variant: 'destructive' });
 
     const childName = form.child_name.trim();
     const childParts = childName.split(/\s+/);
@@ -154,12 +162,28 @@ export default function GiftShopAddChildDialog({ family, open, onOpenChange, onS
             </div>
             <p className="mt-1 text-sm text-accent">{giftShopSlotLabel(family?.time_slot)}</p>
             <p className="mt-1 text-xs text-muted-foreground">The family's time — change it from the child's edit screen if it needs to move.</p>
+            {slotFull && (
+              <div className="mt-2 rounded-md border border-warning/40 bg-warning/10 p-2.5">
+                <p className="flex items-center gap-1.5 text-xs font-semibold text-warning">
+                  <AlertTriangle className="h-3.5 w-3.5" /> This time is full
+                </p>
+                <label className="mt-1.5 flex cursor-pointer items-start gap-2 text-xs text-foreground">
+                  <Checkbox checked={override} onCheckedChange={v => setOverride(!!v)} className="mt-0.5" />
+                  <span>
+                    Add this child anyway — the family is already booked for {giftShopSlotLabel(family?.time_slot)}
+                    {overBy > 0 ? ` and would go ${overBy} over the limit` : ''}.
+                  </span>
+                </label>
+              </div>
+            )}
           </div>
         </div>
 
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
-          <Button onClick={handleSave} disabled={saving || remaining < 1}>{saving ? 'Saving…' : 'Add child'}</Button>
+          <Button onClick={handleSave} disabled={saving || (slotFull && !override)}>
+            {saving ? 'Saving…' : slotFull ? 'Add child over limit' : 'Add child'}
+          </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
