@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Download, Gift, MessageSquare, Trash2 } from 'lucide-react';
+import { Download, Gift, Link2, MessageSquare, Trash2 } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
 import { useToast } from '@/components/ui/use-toast';
 import moment from 'moment';
@@ -10,6 +10,7 @@ import GiftShopWaitlistOfferDialog from '@/components/winterwonderland/GiftShopW
 import { useGiftShopTexts } from '@/lib/useGiftShopTexts';
 import { unreadReplies } from '@/lib/giftShopTexts';
 import { downloadWaitlist } from '@/lib/giftShopExport';
+import { waitlistOfferLink } from '@/lib/giftShopInvites';
 
 // Families waiting for a place once every shopping time is full, in the order
 // they registered — the order they are contacted in when a place opens up. A
@@ -45,6 +46,18 @@ export default function GiftShopWaitlistCard() {
       toast({ title: 'Could not remove', description: error.message, variant: 'destructive' });
     } finally {
       setDeletingId(null);
+    }
+  };
+
+  // The family's own offer link, copied in one click so it can be pasted into a
+  // message, an email, or read out over the phone.
+  const copyOfferLink = async (row) => {
+    const link = waitlistOfferLink(row.offer_token);
+    try {
+      await navigator.clipboard.writeText(link);
+      toast({ title: 'Offer link copied', description: `${row.guardian_name}'s link is ready to paste.` });
+    } catch {
+      window.prompt('Copy the offer link', link);
     }
   };
 
@@ -141,6 +154,17 @@ export default function GiftShopWaitlistCard() {
                       )}
                     </Button>
                   </>
+                )}
+                {row.offer_token && (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="h-7 gap-1 px-2 text-[11px]"
+                    onClick={() => copyOfferLink(row)}
+                    title={`Copy ${row.guardian_name}'s offer link`}
+                  >
+                    <Link2 className="h-3 w-3" /> Copy link
+                  </Button>
                 )}
                 <Button
                   size="icon"
