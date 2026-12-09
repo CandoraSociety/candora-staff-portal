@@ -18,7 +18,7 @@ function StatusPill({ status, options }) {
 
 // One festival area — its component details and its own scheduled events — with
 // any extra tabs the area needs (the Kids Gift Shop adds Registration).
-export default function FestivalAreaPage({ area, extraTabs = [], accent, showEvents = true, showComponent = true, overviewExtra }) {
+export default function FestivalAreaPage({ area, extraTabs = [], accent, showEvents = true, showComponent = true, overviewExtra, headerExtra }) {
   const { toast } = useToast();
   const qc = useQueryClient();
   const [componentDialog, setComponentDialog] = useState(false);
@@ -168,6 +168,7 @@ export default function FestivalAreaPage({ area, extraTabs = [], accent, showEve
           <h1 className="text-2xl font-display font-bold">{area.label}</h1>
           <p className="text-sm text-muted-foreground">{area.blurb}</p>
         </div>
+        {headerExtra && <div className="ml-auto flex-shrink-0">{headerExtra}</div>}
       </div>
 
       {extraTabs.length > 0 ? (
