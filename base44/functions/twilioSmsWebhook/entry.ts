@@ -12,6 +12,27 @@ function normalizePhone(raw) {
   return `+${digits}`;
 }
 
+// What every family is told the first time they text this number each day.
+const AUTO_REPLY_BODY =
+  "Thanks for your message. This number is not consistently monitored, so a reply may take a while. If you have a question, please email info@candorasociety.com.";
+
+const escapeXml = (value) =>
+  String(value)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&apos;');
+
+// Twilio sends whatever <Message> comes back, so the auto-reply rides on this
+// same answer and needs no second API call.
+function twiml(message) {
+  return new Response(
+    `<?xml version="1.0" encoding="UTF-8"?><Response>${message ? `<Message>${escapeXml(message)}</Message>` : ''}</Response>`,
+    { status: 200, headers: { 'Content-Type': 'text/xml' } }
+  );
+}
+
 // Twilio signs the full URL plus every posted field, sorted by name, so a post
 // that did not come from Twilio is rejected instead of appearing as a reply.
 async function signatureMatches(url, params, authToken, header) {
@@ -66,10 +87,7 @@ export default async function (req) {
     const body = String(params.Body || '').trim();
     if (!phone || !body) {
       // Nothing usable — answer Twilio so it does not retry.
-      return new Response('<?xml version="1.0" encoding="UTF-8"?><Response></Response>', {
-        status: 200,
-        headers: { 'Content-Type': 'text/xml' },
-      });
+      return twiml('');
     }
 
     const base44 = createClientFromRequest(req);
@@ -81,10 +99,33 @@ export default async function (req) {
       twilio_sid: params.MessageSid || '',
     });
 
-    return new Response('<?xml version="1.0" encoding="UTF-8"?><Response></Response>', {
-      status: 200,
-      headers: { 'Content-Type': 'text/xml' },
-    });
+    // Answer the family once a day at most, so someone texting back and forth
+    // is not told the same thing after every message.
+    let autoReply = '';
+    try {
+      const recent = await base44.asServiceRole.entities.GiftShopText.filter(
+        { phone, staff_name: 'Automatic reply' },
+        { sort: '-sent_at', limit: 1 }
+      );
+      const last = recent?.items?.[0];
+      const dayAgo = Date.now() - 24 * 60 * 60 * 1000;
+      if (!last || new Date(last.sent_at).getTime() < dayAgo) {
+        autoReply = AUTO_REPLY_BODY;
+        // Recorded so the conversation shows what the family was told.
+        await base44.asServiceRole.entities.GiftShopText.create({
+          phone,
+          direction: 'out',
+          body: AUTO_REPLY_BODY,
+          sent_at: new Date().toISOString(),
+          staff_name: 'Automatic reply',
+        });
+      }
+    } catch (error) {
+      // The message is still saved; the auto-reply is best effort.
+      console.error('twilioSmsWebhook: auto-reply failed', error.message);
+    }
+
+    return twiml(autoReply);
   } catch (error) {
     console.error('twilioSmsWebhook error', error.message);
     return new Response('', { status: 500 });
