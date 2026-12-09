@@ -7,6 +7,7 @@ import StaffAccessSyncPanel from '@/components/admin/StaffAccessSyncPanel';
 import TierPresetsPanel from '@/components/admin/TierPresetsPanel';
 import FolderManagerPanel from '@/components/admin/FolderManagerPanel';
 import AccessBrokerPanel from '@/components/admin/AccessBrokerPanel';
+import UserDetailDialog from '@/components/admin/UserDetailDialog';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -24,6 +25,7 @@ const roleColors = {
 };
 
 function UserListPanel({ users, departments, search, setSearch }) {
+  const [selectedUser, setSelectedUser] = useState(null);
   const deptMap = Object.fromEntries(departments.map(d => [d.id, d]));
 
   const { data: permissions = [] } = useQuery({
@@ -55,7 +57,12 @@ function UserListPanel({ users, departments, search, setSearch }) {
           const permCount = getUserPermissionCount(user.id);
 
           return (
-            <Card key={user.id} className="shadow-sm">
+            <Card
+              key={user.id}
+              className="shadow-sm cursor-pointer transition-colors hover:border-primary/40 hover:bg-muted/30"
+              onClick={() => setSelectedUser(user)}
+              title={`View ${user.full_name || 'user'} details`}
+            >
               <CardContent className="p-4 flex items-center gap-4">
                 <Avatar className="w-10 h-10">
                   <AvatarFallback className="bg-primary/10 text-primary text-xs font-semibold">{initials}</AvatarFallback>
@@ -81,6 +88,7 @@ function UserListPanel({ users, departments, search, setSearch }) {
                     </Badge>
                   )}
                 </div>
+                <ChevronRight className="w-4 h-4 text-muted-foreground flex-shrink-0" />
               </CardContent>
             </Card>
           );
@@ -91,6 +99,14 @@ function UserListPanel({ users, departments, search, setSearch }) {
           </div>
         )}
       </div>
+
+      <UserDetailDialog
+        user={selectedUser}
+        department={selectedUser ? deptMap[selectedUser.department_id] : null}
+        permCount={selectedUser ? getUserPermissionCount(selectedUser.id) : 0}
+        roleClass={selectedUser ? (roleColors[selectedUser.role] || roleColors.frontline_staff) : ''}
+        onOpenChange={(open) => { if (!open) setSelectedUser(null); }}
+      />
     </div>
   );
 }
