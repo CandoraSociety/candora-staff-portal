@@ -87,6 +87,7 @@ export default function GiftShopTextAlertsBell() {
         family={threadFamily}
         texts={texts}
         onRead={refresh}
+        floating
       />
     </>
   );
