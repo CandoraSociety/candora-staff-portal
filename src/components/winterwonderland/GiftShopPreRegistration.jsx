@@ -13,6 +13,7 @@ import GiftShopInviteRow from '@/components/winterwonderland/GiftShopInviteRow';
 import GiftShopSearchInput from '@/components/winterwonderland/GiftShopSearchInput';
 import { inviteLink, inviteDisplayStatus, inviteWasSent, familyMessageKey, INVITE_STATUS_META } from '@/lib/giftShopInvites';
 import { filterInvites } from '@/lib/giftShopSearch';
+import { downloadInvites } from '@/lib/giftShopExport';
 
 // Pre-registration tab — private, single-use links for the families invited
 // before the general public. A forwarded link cannot be used, because the
@@ -172,6 +173,9 @@ export default function GiftShopPreRegistration() {
             </Button>
             <Button size="sm" variant="outline" onClick={downloadLinks} disabled={!openInvites.length}>
               <Download className="h-4 w-4" /> Download links
+            </Button>
+            <Button size="sm" variant="outline" onClick={() => downloadInvites(invites)} disabled={!invites.length}>
+              <Download className="h-4 w-4" /> Download list
             </Button>
           </div>
           <p className="text-xs text-muted-foreground">

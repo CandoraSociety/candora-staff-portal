@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Plus, ExternalLink, Copy, Link2, MessageSquare, Clock, FlaskConical } from 'lucide-react';
+import { Plus, ExternalLink, Copy, Link2, MessageSquare, Clock, FlaskConical, Download } from 'lucide-react';
 import { useToast } from '@/components/ui/use-toast';
 import { generalRegistrationLink } from '@/lib/giftShopInvites';
 import { isPreviewMode } from '@/lib/previewMode';
@@ -20,6 +20,7 @@ import { groupGiftShopFamilies, giftShopSlotCounts, giftShopAgeBandCounts, giftS
 import { useGiftShopRegistrations } from '@/lib/useGiftShopRegistrations';
 import { useGiftShopTexts } from '@/lib/useGiftShopTexts';
 import { useGiftShopEventDetails } from '@/lib/giftShopEvent';
+import { downloadRegistrations } from '@/lib/giftShopExport';
 import moment from 'moment';
 
 // Kids Gift Shop registration tab — the children signed up for a shopping slot,
@@ -280,6 +281,9 @@ export default function GiftShopRegistrations() {
           </Button>
           <Button size="sm" variant="outline" onClick={() => setMessageOpen(true)} disabled={!messageFamilies.length}>
             <MessageSquare className="h-4 w-4" /> Send message
+          </Button>
+          <Button size="sm" variant="outline" onClick={() => downloadRegistrations(active)} disabled={!active.length}>
+            <Download className="h-4 w-4" /> Download list
           </Button>
           {isPreviewMode() && (
             <Button

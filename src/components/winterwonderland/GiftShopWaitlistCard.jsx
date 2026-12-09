@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Gift, MessageSquare, Trash2 } from 'lucide-react';
+import { Download, Gift, MessageSquare, Trash2 } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
 import { useToast } from '@/components/ui/use-toast';
 import moment from 'moment';
@@ -9,6 +9,7 @@ import GiftShopTextThreadDialog from '@/components/winterwonderland/GiftShopText
 import GiftShopWaitlistOfferDialog from '@/components/winterwonderland/GiftShopWaitlistOfferDialog';
 import { useGiftShopTexts } from '@/lib/useGiftShopTexts';
 import { unreadReplies } from '@/lib/giftShopTexts';
+import { downloadWaitlist } from '@/lib/giftShopExport';
 
 // Families waiting for a place once every shopping time is full, in the order
 // they registered — the order they are contacted in when a place opens up. A
@@ -64,9 +65,20 @@ export default function GiftShopWaitlistCard() {
       <CardContent className="pt-5">
         <div className="flex items-center justify-between gap-2">
           <p className="text-sm font-semibold">Waitlist</p>
-          <span className="text-xs font-medium text-muted-foreground">
-            {waitingCount} waiting{offeredCount ? ` · ${offeredCount} offered` : ''}
-          </span>
+          <div className="flex items-center gap-2">
+            <span className="text-xs font-medium text-muted-foreground">
+              {waitingCount} waiting{offeredCount ? ` · ${offeredCount} offered` : ''}
+            </span>
+            <Button
+              size="sm"
+              variant="outline"
+              className="h-7 gap-1 px-2 text-[11px]"
+              onClick={() => downloadWaitlist(rows)}
+              disabled={!rows.length}
+            >
+              <Download className="h-3 w-3" /> Download list
+            </Button>
+          </div>
         </div>
         <p className="mt-1 text-xs text-muted-foreground">
           {rows.length
