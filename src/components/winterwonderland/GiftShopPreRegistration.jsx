@@ -98,6 +98,9 @@ export default function GiftShopPreRegistration() {
   const cancelled = visible
     .filter(i => inviteDisplayStatus(i) === 'revoked')
     .sort((a, b) => new Date(b.updated_date || b.created_date || 0) - new Date(a.updated_date || a.created_date || 0));
+  // Downloads cover the whole list, not just what the search box is showing.
+  const registeredInvites = invites.filter(i => inviteDisplayStatus(i) === 'registered');
+  const unregisteredInvites = invites.filter(i => inviteDisplayStatus(i) !== 'registered');
 
   const refresh = () => {
     qc.invalidateQueries({ queryKey: ['giftShopInvites'] });
@@ -174,9 +177,25 @@ export default function GiftShopPreRegistration() {
             <Button size="sm" variant="outline" onClick={downloadLinks} disabled={!openInvites.length}>
               <Download className="h-4 w-4" /> Download links
             </Button>
-            <Button size="sm" variant="outline" onClick={() => downloadInvites(invites)} disabled={!invites.length}>
-              <Download className="h-4 w-4" /> Download list
-            </Button>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button size="sm" variant="outline" disabled={!invites.length}>
+                  <Download className="h-4 w-4" /> Download list
+                  <ChevronDown className="h-3.5 w-3.5" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start">
+                <DropdownMenuItem disabled={!unregisteredInvites.length} onClick={() => downloadInvites(unregisteredInvites)}>
+                  <Download /> Unregistered only ({unregisteredInvites.length})
+                </DropdownMenuItem>
+                <DropdownMenuItem disabled={!registeredInvites.length} onClick={() => downloadInvites(registeredInvites)}>
+                  <Download /> Registered only ({registeredInvites.length})
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => downloadInvites(invites)}>
+                  <Download /> All links ({invites.length})
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           </div>
           <p className="text-xs text-muted-foreground">
             Invite a family and Upload a family list create links only — use Send invitations to send them by email and
