@@ -12,7 +12,7 @@ import { useGiftShopTexts } from '@/lib/useGiftShopTexts';
 import { unreadReplies } from '@/lib/giftShopTexts';
 import { downloadWaitlist } from '@/lib/giftShopExport';
 import { waitlistOfferLink } from '@/lib/giftShopInvites';
-import { planWaitlistFamilyMerges } from '@/lib/giftShopWaitlistFamilies';
+import { planWaitlistFamilyMerges, sortByWaitlistPlace, waitlistJoinedAt } from '@/lib/giftShopWaitlistFamilies';
 
 // Families waiting for a place once every shopping time is full, in the order
 // they registered — the order they are contacted in when a place opens up. A
@@ -33,7 +33,7 @@ export default function GiftShopWaitlistCard() {
       { status: { $in: ['waiting', 'contacted'] } },
       { sort: 'created_date', limit: 200 },
     );
-    const items = page.items || [];
+    const items = sortByWaitlistPlace(page.items || []);
     // Two parents who each joined the line are one household: they become one
     // entry, named for both of them, at whichever registration came first.
     const merges = planWaitlistFamilyMerges(items);
@@ -152,7 +152,7 @@ export default function GiftShopWaitlistCard() {
                   )}
                 </div>
                 <span className="whitespace-nowrap text-[11px] text-muted-foreground">
-                  {row.created_date ? moment(row.created_date).format('MMM D, h:mm a') : ''}
+                  {waitlistJoinedAt(row) ? moment(waitlistJoinedAt(row)).format('MMM D, h:mm a') : ''}
                 </span>
                 {row.guardian_phone && (
                   <>

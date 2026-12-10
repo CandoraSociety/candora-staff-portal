@@ -3,6 +3,20 @@
 // they are one family: the earliest record keeps its place, carries both names,
 // and holds each child once.
 
+// When the family joined the line: the record's own creation time, or the
+// earlier date kept on it when the entry had to be rebuilt.
+export const waitlistJoinedAt = (row) => row?.joined_at || row?.created_date || null;
+
+export const waitlistJoinedTime = (row) => {
+  const value = waitlistJoinedAt(row);
+  return value ? new Date(value).getTime() : 0;
+};
+
+// Oldest first, so a family keeps the place it registered for.
+export const sortByWaitlistPlace = (rows = []) => [...rows].sort(
+  (a, b) => waitlistJoinedTime(a) - waitlistJoinedTime(b),
+);
+
 // The digits of a phone number, so (825) 526-2174 and 825-526-2174 match.
 export const waitlistPhoneDigits = (row) => String(row?.guardian_phone || '')
   .replace(/\D/g, '')

@@ -34,6 +34,11 @@
       "type": "string",
       "description": "The invitation the family came through, when there was one"
     },
+    "joined_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "The moment the family first joined the line. Normally empty \u2014 the record's own creation time is used \u2014 and set only when an entry had to be rebuilt, so the family keeps its original place in the waitlist."
+    },
     "children": {
       "type": "array",
       "description": "The children the family would bring, with the gifts each one would pick",
