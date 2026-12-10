@@ -186,7 +186,7 @@ export default function CommunitySurveyReport({ rows, analyses }) {
           <p>
             Respondents most often named {topLabels(numbers.challenges)} as the challenges their households face, and
             identified {topLabels(numbers.programs)} as the programs and services they would most like to see. When
-            asked where Candora should focus over the next three years, the community pointed to{' '}
+            asked which areas they would like to see Candora focus on, the community pointed to{' '}
             {topLabels(numbers.priorities)}.
           </p>
         </ReportSection>

@@ -236,11 +236,11 @@ export const SURVEY_SECTIONS = [
         type: 'multi',
         required: true,
         max: 3,
-        label: 'Where should Candora focus over the next three years?',
+        label: 'What are some areas you would like to see Candora focus on?',
         help: 'Choose up to three.',
         options: PRIORITIES,
         otherKey: 'strategic_priorities_other',
-        otherPlaceholder: 'Where else should Candora focus?',
+        otherPlaceholder: 'What else would you like to see Candora focus on?',
       },
       {
         key: 'candora_purpose',
