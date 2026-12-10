@@ -110,7 +110,6 @@ const BARRIERS = [
   { value: 'times', label: 'Program times do not work for me' },
   { value: 'transportation', label: 'Transportation' },
   { value: 'childcare', label: 'Childcare' },
-  { value: 'cost', label: 'Cost' },
   { value: 'location', label: 'Location or accessibility' },
   { value: 'language', label: 'Language' },
   { value: 'awareness', label: 'I do not know what is available' },
