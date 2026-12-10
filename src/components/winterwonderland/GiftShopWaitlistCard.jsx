@@ -1,12 +1,13 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Download, Gift, Link2, MessageSquare, Trash2 } from 'lucide-react';
+import { Download, Gift, Link2, MessageSquare, Trash2, UserPen } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
 import { useToast } from '@/components/ui/use-toast';
 import moment from 'moment';
 import GiftShopTextThreadDialog from '@/components/winterwonderland/GiftShopTextThreadDialog';
 import GiftShopWaitlistOfferDialog from '@/components/winterwonderland/GiftShopWaitlistOfferDialog';
+import GiftShopWaitlistEditDialog from '@/components/winterwonderland/GiftShopWaitlistEditDialog';
 import { useGiftShopTexts } from '@/lib/useGiftShopTexts';
 import { unreadReplies } from '@/lib/giftShopTexts';
 import { downloadWaitlist } from '@/lib/giftShopExport';
@@ -22,6 +23,7 @@ export default function GiftShopWaitlistCard() {
   const [deletingId, setDeletingId] = useState(null);
   const [threadRow, setThreadRow] = useState(null);
   const [offerRow, setOfferRow] = useState(null);
+  const [editRow, setEditRow] = useState(null);
   const { toast } = useToast();
   const { texts, refresh: refreshTexts } = useGiftShopTexts();
 
@@ -169,6 +171,15 @@ export default function GiftShopWaitlistCard() {
                 <Button
                   size="icon"
                   variant="ghost"
+                  className="h-7 w-7 text-muted-foreground"
+                  onClick={() => setEditRow(row)}
+                  title={`Edit ${row.guardian_name}'s details`}
+                >
+                  <UserPen className="h-3.5 w-3.5" />
+                </Button>
+                <Button
+                  size="icon"
+                  variant="ghost"
                   className="h-7 w-7 text-muted-foreground hover:text-destructive"
                   disabled={deletingId === row.id}
                   onClick={() => remove(row)}
@@ -195,6 +206,13 @@ export default function GiftShopWaitlistCard() {
         open={!!offerRow}
         onOpenChange={(open) => { if (!open) setOfferRow(null); }}
         onSent={load}
+      />
+
+      <GiftShopWaitlistEditDialog
+        row={editRow}
+        open={!!editRow}
+        onOpenChange={(open) => { if (!open) setEditRow(null); }}
+        onSaved={load}
       />
     </Card>
   );
