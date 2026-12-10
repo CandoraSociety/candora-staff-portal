@@ -57,7 +57,10 @@ export default function SurveyContactStep({ contact, onChange, error }) {
           className="mt-0.5 h-6 w-6"
         />
         <label htmlFor="contact-consent" className="text-sm leading-relaxed text-foreground">
-          Candora may contact me about my survey responses or about future community consultation opportunities.
+          Would you like to subscribe to our mailing list and newsletter?
+          <span className="mt-1 block text-xs text-muted-foreground">
+            We will use the email address above. You can unsubscribe from any message we send.
+          </span>
         </label>
       </div>
 
