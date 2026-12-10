@@ -16,7 +16,7 @@ import GiftShopDeleteRegistrationDialog from '@/components/winterwonderland/Gift
 import GiftShopSlotBoard from '@/components/winterwonderland/GiftShopSlotBoard';
 import GiftShopRegistrationSources from '@/components/winterwonderland/GiftShopRegistrationSources';
 import { KIDS_GIFT_SHOP_TIME_SLOTS, KIDS_GIFT_SHOP_SLOT_CAPACITY, KIDS_GIFT_SHOP_SLOT_RESERVES } from '@/lib/centralRegConstants';
-import { groupGiftShopFamilies, giftShopSlotCounts, giftShopAgeBandCounts, giftShopGiftTally, giftShopRecipientLabel, giftShopMessageFamilies } from '@/lib/giftShopFamilies';
+import { groupGiftShopFamilies, giftShopSlotCounts, giftShopAgeBandCounts, giftShopGiftTally, giftShopGiftGenderByAgeBand, giftShopRecipientLabel, giftShopMessageFamilies } from '@/lib/giftShopFamilies';
 import { useGiftShopRegistrations } from '@/lib/useGiftShopRegistrations';
 import { useGiftShopTexts } from '@/lib/useGiftShopTexts';
 import { useGiftShopEventDetails } from '@/lib/giftShopEvent';
@@ -57,6 +57,7 @@ export default function GiftShopRegistrations() {
   const active = registrations.filter(r => !['declined', 'withdrawn'].includes(r.status));
   const giftsRequested = active.reduce((sum, r) => sum + (r.gift_count || 1), 0);
   const giftTally = giftShopGiftTally(active);
+  const giftByAgeBand = giftShopGiftGenderByAgeBand(active);
   const byRecipient = Object.entries(giftTally.recipients)
     .map(([value, count]) => ({ value, count, label: giftShopRecipientLabel(value) }))
     .sort((a, b) => b.count - a.count);
@@ -192,6 +193,21 @@ export default function GiftShopRegistrations() {
                 <span className="text-xs text-muted-foreground">Male gifts</span>
                 <span className="border-l border-highlight/30 pl-2 text-base font-bold leading-none text-accent">{giftTally.male}</span>
               </div>
+            </div>
+            <div className="mt-2 space-y-1 border-t border-highlight/30 pt-2">
+              {[
+                { key: '0-5', label: 'Ages 0–5' },
+                { key: '6-16', label: 'Ages 6–16' },
+              ].map(({ key, label }) => (
+                <div key={key} className="flex items-center justify-between gap-2">
+                  <span className="text-xs text-muted-foreground">{label}</span>
+                  <span className="text-xs leading-none text-muted-foreground">
+                    Female <span className="text-sm font-bold text-highlight">{giftByAgeBand[key].female}</span>
+                    <span className="mx-1">·</span>
+                    Male <span className="text-sm font-bold text-accent">{giftByAgeBand[key].male}</span>
+                  </span>
+                </div>
+              ))}
             </div>
             {byRecipient.length > 0 && (
               <p className="mt-2 text-[11px] leading-relaxed text-muted-foreground">

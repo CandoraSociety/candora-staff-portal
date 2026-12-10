@@ -67,6 +67,32 @@ export const giftShopGiftTally = (registrations) => {
   return tally;
 };
 
+// Gifts requested, split by the child's age band and the gender of the gift, so
+// the team knows how many male and female gifts to have ready for each group.
+export const giftShopGiftGenderByAgeBand = (registrations) => {
+  const bands = {
+    '0-5': { female: 0, male: 0, total: 0 },
+    '6-16': { female: 0, male: 0, total: 0 },
+  };
+  (registrations || [])
+    .filter(r => !['declined', 'withdrawn'].includes(r.status))
+    .forEach(reg => {
+      const band = bands[reg.child_age_band];
+      if (!band) return;
+      const count = Number(reg.gift_count) === 2 ? 2 : 1;
+      const gifts = [[reg.gift_1_recipient, reg.gift_1_gender]];
+      if (count === 2) gifts.push([reg.gift_2_recipient, reg.gift_2_gender]);
+      gifts.forEach(([recipient, gender]) => {
+        if (!recipient) return;
+        band.total += 1;
+        const value = giftShopGiftGender(recipient, gender);
+        if (value === 'female') band.female += 1;
+        if (value === 'male') band.male += 1;
+      });
+    });
+  return bands;
+};
+
 // How many places each shopping slot has taken. Every live registration counts,
 // whichever way it came in — a pre-registration link or the front desk.
 export const giftShopSlotCounts = (registrations) => (registrations || [])
