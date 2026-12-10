@@ -3,9 +3,15 @@
 // they are one family: the earliest record keeps its place, carries both names,
 // and holds each child once.
 
-// When the family joined the line: the record's own creation time, or the
-// earlier date kept on it when the entry had to be rebuilt.
-export const waitlistJoinedAt = (row) => row?.joined_at || row?.created_date || null;
+// Both timestamps represent UTC. The client stamps created_date with Z, but
+// a restored joined_at can still be bare UTC: normalize it before comparing
+// or displaying so the browser cannot shift the restored family's place.
+export const waitlistJoinedAt = (row) => {
+  const value = row?.joined_at || row?.created_date || null;
+  return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?$/.test(value)
+    ? `${value}Z`
+    : value;
+};
 
 export const waitlistJoinedTime = (row) => {
   const value = waitlistJoinedAt(row);
