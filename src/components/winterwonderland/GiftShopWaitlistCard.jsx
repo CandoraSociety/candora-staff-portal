@@ -95,7 +95,9 @@ export default function GiftShopWaitlistCard() {
   if (loading) return null;
 
   const waitingCount = rows.filter(row => row.status === 'waiting').length;
-  const offeredCount = rows.length - waitingCount;
+  const offeredRows = rows.filter(row => row.status === 'contacted');
+  const offeredCount = offeredRows.length;
+  const offeredKidCount = offeredRows.reduce((sum, row) => sum + (row.children || []).length, 0);
 
   // The deadline staff set when the offer was texted, and whether it has passed.
   const offerFor = (row) => {
@@ -111,7 +113,7 @@ export default function GiftShopWaitlistCard() {
           <p className="text-sm font-semibold">Waitlist</p>
           <div className="flex items-center gap-2">
             <span className="text-xs font-medium text-muted-foreground">
-              {waitingCount} waiting{offeredCount ? ` · ${offeredCount} offered` : ''}
+              {waitingCount} waiting{offeredCount ? ` · ${offeredCount} offered · ${offeredKidCount} kids` : ''}
             </span>
             <Button
               size="sm"
