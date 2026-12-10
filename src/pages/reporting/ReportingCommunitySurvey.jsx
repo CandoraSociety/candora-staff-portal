@@ -2,6 +2,13 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { base44 } from '@/api/base44Client';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Button } from '@/components/ui/button';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { ExternalLink, ShieldOff } from 'lucide-react';
 import SurveyFilters from '@/components/reporting/communitysurvey/SurveyFilters';
 import CommunitySurveyDashboard from '@/components/reporting/communitysurvey/CommunitySurveyDashboard';
@@ -9,6 +16,7 @@ import CommunitySurveyQualitative from '@/components/reporting/communitysurvey/C
 import CommunitySurveyResponses from '@/components/reporting/communitysurvey/CommunitySurveyResponses';
 import CommunitySurveyDistribution from '@/components/reporting/communitysurvey/CommunitySurveyDistribution';
 import CommunitySurveyReport from '@/components/reporting/communitysurvey/CommunitySurveyReport';
+import CommunitySurveysTab from '@/components/reporting/communitysurvey/CommunitySurveysTab';
 import { EMPTY_FILTERS, applyFilters, filterOptions } from '@/lib/communitySurveyStats';
 
 const ADMIN_ROLES = ['super_admin', 'executive_director', 'admin'];
@@ -20,7 +28,10 @@ export default function ReportingCommunitySurvey() {
   const [access, setAccess] = useState('checking');
   const [userName, setUserName] = useState('');
   const [rows, setRows] = useState([]);
-  const [analyses, setAnalyses] = useState({});
+  const [savedAnalyses, setSavedAnalyses] = useState([]);
+  const [surveys, setSurveys] = useState([]);
+  const [counts, setCounts] = useState({});
+  const [surveyId, setSurveyId] = useState('');
   const [loading, setLoading] = useState(true);
   const [filters, setFilters] = useState({ ...EMPTY_FILTERS });
 
@@ -35,17 +46,21 @@ export default function ReportingCommunitySurvey() {
   }, []);
 
   const load = async () => {
-    const [responses, saved] = await Promise.all([
+    const [responses, saved, surveyRecords] = await Promise.all([
       base44.entities.CommunitySurveyResponse.list('-submitted_at'),
       base44.entities.CommunitySurveyAiAnalysis.list('-created_date'),
+      base44.entities.CommunitySurvey.list('-created_date'),
     ]);
-    setRows((responses || []).filter(row => row.status !== 'deleted'));
 
-    const latest = {};
-    (saved || []).forEach(record => {
-      if (!latest[record.question_key]) latest[record.question_key] = record;
-    });
-    setAnalyses(latest);
+    setRows((responses || []).filter(row => row.status !== 'deleted'));
+    setSavedAnalyses(saved || []);
+    setSurveys(surveyRecords || []);
+
+    const pairs = await Promise.all((surveyRecords || []).map(async survey => {
+      const total = await base44.entities.CommunitySurveyResponse.count({ survey_id: survey.id, status: 'new' });
+      return [survey.id, total];
+    }));
+    setCounts(Object.fromEntries(pairs));
     setLoading(false);
   };
 
@@ -53,8 +68,34 @@ export default function ReportingCommunitySurvey() {
     if (access === 'allowed') load();
   }, [access]);
 
-  const filtered = useMemo(() => applyFilters(rows, filters), [rows, filters]);
-  const options = useMemo(() => filterOptions(rows), [rows]);
+  // The first open survey is the one the plain /community-survey link opens.
+  const defaultSurvey = useMemo(() => {
+    const ordered = [...surveys].sort((a, b) => new Date(a.created_date) - new Date(b.created_date));
+    return ordered.find(survey => survey.status === 'open') || ordered[0] || null;
+  }, [surveys]);
+
+  const selected = useMemo(
+    () => surveys.find(survey => survey.id === surveyId) || defaultSurvey,
+    [surveys, surveyId, defaultSurvey],
+  );
+
+  const surveyRows = useMemo(
+    () => rows.filter(row => row.survey_id === selected?.id || (!row.survey_id && selected?.id === defaultSurvey?.id)),
+    [rows, selected?.id, defaultSurvey?.id],
+  );
+
+  const analyses = useMemo(() => {
+    const latest = {};
+    savedAnalyses.forEach(record => {
+      const belongs = record.survey_id === selected?.id || (!record.survey_id && selected?.id === defaultSurvey?.id);
+      if (!belongs) return;
+      if (!latest[record.question_key]) latest[record.question_key] = record;
+    });
+    return latest;
+  }, [savedAnalyses, selected?.id, defaultSurvey?.id]);
+
+  const filtered = useMemo(() => applyFilters(surveyRows, filters), [surveyRows, filters]);
+  const options = useMemo(() => filterOptions(surveyRows), [surveyRows]);
 
   if (access === 'checking') {
     return (
@@ -81,20 +122,38 @@ export default function ReportingCommunitySurvey() {
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
         <div>
           <h1 className="font-heading text-2xl font-bold tracking-tight text-accent sm:text-3xl">
             Community Consultation
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Public feedback informing Candora's next strategic plan · {rows.length} valid responses
+            {selected ? selected.name : 'No survey yet'} · {surveyRows.length} valid{' '}
+            {surveyRows.length === 1 ? 'response' : 'responses'}
           </p>
         </div>
-        <Button variant="outline" size="sm" asChild className="gap-1.5">
-          <a href="/community-survey" target="_blank" rel="noreferrer">
-            <ExternalLink className="h-3.5 w-3.5" /> Open public survey
-          </a>
-        </Button>
+
+        <div className="flex flex-wrap items-center gap-2">
+          {surveys.length > 1 && (
+            <Select value={selected?.id || ''} onValueChange={setSurveyId}>
+              <SelectTrigger className="h-8 w-[260px] text-xs" aria-label="Survey">
+                <SelectValue placeholder="Choose a survey" />
+              </SelectTrigger>
+              <SelectContent>
+                {surveys.map(survey => (
+                  <SelectItem key={survey.id} value={survey.id}>{survey.name}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          )}
+          {selected && (
+            <Button variant="outline" size="sm" asChild className="gap-1.5">
+              <a href={`/community-survey/${selected.slug}`} target="_blank" rel="noreferrer">
+                <ExternalLink className="h-3.5 w-3.5" /> Open public survey
+              </a>
+            </Button>
+          )}
+        </div>
       </div>
 
       {!loading && <SurveyFilters filters={filters} onChange={setFilters} options={options} />}
@@ -111,6 +170,7 @@ export default function ReportingCommunitySurvey() {
             <TabsTrigger value="responses">Individual responses</TabsTrigger>
             <TabsTrigger value="distribution">Distribution</TabsTrigger>
             <TabsTrigger value="report">Board report</TabsTrigger>
+            <TabsTrigger value="surveys">Surveys</TabsTrigger>
           </TabsList>
 
           <TabsContent value="overview">
@@ -122,22 +182,27 @@ export default function ReportingCommunitySurvey() {
               rows={filtered}
               filters={filters}
               analyses={analyses}
-              onAnalysisSaved={(record) => {
-                setAnalyses(current => ({ ...current, [record.question_key]: record }));
+              survey={selected}
+              onAnalysisSaved={record => {
+                setSavedAnalyses(current => [record, ...current]);
               }}
             />
           </TabsContent>
 
           <TabsContent value="responses">
-            <CommunitySurveyResponses rows={filtered} allRows={rows} userName={userName} onChanged={load} />
+            <CommunitySurveyResponses rows={filtered} allRows={surveyRows} userName={userName} onChanged={load} />
           </TabsContent>
 
           <TabsContent value="distribution">
-            <CommunitySurveyDistribution />
+            <CommunitySurveyDistribution publicPath={selected ? `/community-survey/${selected.slug}` : '/community-survey'} />
           </TabsContent>
 
           <TabsContent value="report">
             <CommunitySurveyReport rows={filtered} analyses={analyses} />
+          </TabsContent>
+
+          <TabsContent value="surveys">
+            <CommunitySurveysTab surveys={surveys} counts={counts} onChanged={load} />
           </TabsContent>
         </Tabs>
       )}

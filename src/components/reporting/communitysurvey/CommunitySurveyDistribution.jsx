@@ -19,7 +19,7 @@ function copyText(text) {
 
 // One public survey, many doors: every link and QR code below opens the same
 // survey and only records which source the respondent arrived from.
-export default function CommunitySurveyDistribution() {
+export default function CommunitySurveyDistribution({ publicPath = '/community-survey' }) {
   const [copied, setCopied] = useState('');
 
   // Always hand out the published address, even when this page is open in a
@@ -27,7 +27,7 @@ export default function CommunitySurveyDistribution() {
   const liveOrigin = 'https://candora360.ca';
   const browserOrigin = typeof window !== 'undefined' ? window.location.origin : liveOrigin;
   const origin = /^https:\/\/(www\.)?candora360\.ca$/.test(browserOrigin) ? browserOrigin : liveOrigin;
-  const publicUrl = `${origin}/community-survey`;
+  const publicUrl = `${origin}${publicPath}`;
 
   const copy = async (key, link) => {
     await copyText(link);

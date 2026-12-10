@@ -93,7 +93,12 @@ export default async function (req) {
     }
 
     const filters = body.filters && typeof body.filters === 'object' ? body.filters : {};
+    // Analyses are kept per survey, so one round of consultation never reads
+    // another's answers.
+    const surveyId = sanitizeText(body.survey_id, 60);
+    const surveyName = sanitizeText(body.survey_name, 160);
     const query = { status: 'new' };
+    if (surveyId) query.survey_id = surveyId;
     if (filters.source) query.source = filters.source;
     if (filters.neighbourhood) query.neighbourhood = filters.neighbourhood;
     if (filters.familiarity) query.familiarity = filters.familiarity;
@@ -156,6 +161,8 @@ ${numbered}`;
     });
 
     const saved = await base44.asServiceRole.entities.CommunitySurveyAiAnalysis.create({
+      survey_id: surveyId || undefined,
+      survey_name: surveyName || undefined,
       question_key: key,
       question_label: question.label,
       response_count: texts.length,

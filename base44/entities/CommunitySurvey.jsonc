@@ -1,0 +1,120 @@
+{
+  "name": "CommunitySurvey",
+  "type": "object",
+  "description": "One named round of the Candora Community Consultation questionnaire. Each survey has its own public page at /community-survey/<slug> with its own QR code, and every response records which survey it belongs to so reports stay separate. The questions themselves are shared, so a new survey starts from the same questionnaire.",
+  "properties": {
+    "name": {
+      "type": "string",
+      "description": "How the survey is labelled for staff and on its public page, e.g. 2027-2030 Strat plan community survey"
+    },
+    "slug": {
+      "type": "string",
+      "description": "Stable web address of the survey page, used in /community-survey/<slug>. Set once when the survey is created and kept, so printed QR codes and shared links never break."
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "open",
+        "draft",
+        "closed"
+      ],
+      "enumColors": [
+        "green",
+        "gray",
+        "red"
+      ],
+      "default": "open",
+      "description": "open = the public page accepts responses; draft = the page is not published yet; closed = the page says the survey has closed and accepts nothing"
+    },
+    "notes": {
+      "type": "string",
+      "description": "Internal note on what this round of consultation is for. Never shown to the public."
+    },
+    "created_by_name": {
+      "type": "string",
+      "description": "Staff member who created the survey"
+    }
+  },
+  "required": [
+    "name",
+    "slug"
+  ],
+  "rls": {
+    "read": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "super_admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "executive_director"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "create": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "super_admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "executive_director"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "super_admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "executive_director"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "super_admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "executive_director"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    }
+  }
+}

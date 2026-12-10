@@ -49,6 +49,24 @@ export default async function (req) {
     }
 
     const service = base44.asServiceRole;
+
+    // Which stored survey this answer belongs to. An empty slug means the
+    // original /community-survey link, which opens the first open survey.
+    const requestedSlug = sanitizeText(body.survey_slug, 120).toLowerCase();
+    const surveyPage = requestedSlug
+      ? await service.entities.CommunitySurvey.filter({ slug: requestedSlug }, { limit: 1 })
+      : await service.entities.CommunitySurvey.filter({ status: 'open' }, { sort: 'created_date', limit: 1 });
+    const survey = surveyPage.items?.[0];
+    if (!survey) {
+      return Response.json({ error: 'This survey is no longer available.' }, { status: 404 });
+    }
+    if (survey.status !== 'open') {
+      return Response.json(
+        { error: 'This survey is closed and is no longer accepting responses.' },
+        { status: 409 },
+      );
+    }
+
     const forwarded = req.headers.get('x-forwarded-for') || req.headers.get('cf-connecting-ip') || '';
     const address = forwarded.split(',')[0].trim();
     const ipHash = address ? await hashAddress(address, Deno.env.get('BASE44_APP_ID') || 'community-survey') : '';
@@ -72,7 +90,7 @@ export default async function (req) {
     const submissionToken = sanitizeText(body.submission_token, 80);
     if (submissionToken) {
       const existing = await service.entities.CommunitySurveyResponse.filter(
-        { submission_token: submissionToken },
+        { submission_token: submissionToken, survey_id: survey.id },
         { limit: 1 },
       );
       if (existing.items?.length) {
@@ -87,6 +105,9 @@ export default async function (req) {
     const record = await service.entities.CommunitySurveyResponse.create({
       ...fields,
       ...contact,
+      survey_id: survey.id,
+      survey_name: survey.name,
+      survey_slug: survey.slug,
       survey_version: SURVEY_VERSION,
       submitted_at: new Date().toISOString(),
       source: cleanSource(body.source),

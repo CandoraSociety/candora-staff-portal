@@ -7,7 +7,7 @@ import { OPEN_ENDED_QUESTIONS } from '@/lib/communitySurvey';
 
 // The written answers, and an AI-assisted reading of them. Statistics stay
 // separate: anything the model produces is clearly labelled as interpretation.
-export default function CommunitySurveyQualitative({ rows, filters, analyses, onAnalysisSaved }) {
+export default function CommunitySurveyQualitative({ rows, filters, analyses, survey, onAnalysisSaved }) {
   const [busyKey, setBusyKey] = useState('');
   const [errors, setErrors] = useState({});
   const [expanded, setExpanded] = useState({});
@@ -29,6 +29,8 @@ export default function CommunitySurveyQualitative({ rows, filters, analyses, on
       const response = await base44.functions.invoke('communitySurveyAnalysis', {
         question_key: question.key,
         filters,
+        survey_id: survey?.id || '',
+        survey_name: survey?.name || '',
       });
       if (response.data?.analysis) {
         onAnalysisSaved(response.data.analysis);

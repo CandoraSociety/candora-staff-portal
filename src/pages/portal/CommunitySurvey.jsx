@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { useParams } from 'react-router-dom';
 import { base44 } from '@/api/base44Client';
 import { Button } from '@/components/ui/button';
 import { ArrowLeft, ArrowRight, Loader2, Lock } from 'lucide-react';
@@ -20,16 +21,17 @@ import {
   validateSection,
 } from '@/lib/communitySurvey';
 
-const TOKEN_KEY = 'candora-community-survey-token';
+const TOKEN_PREFIX = 'candora-community-survey-token';
 
 // A stable token for this browser: submitting the same completed survey twice
 // returns the first response instead of storing a duplicate.
-function surveyToken() {
+function surveyToken(slug) {
+  const key = `${TOKEN_PREFIX}:${slug || 'default'}`;
   try {
-    const existing = window.localStorage.getItem(TOKEN_KEY);
+    const existing = window.localStorage.getItem(key);
     if (existing) return existing;
     const created = crypto.randomUUID();
-    window.localStorage.setItem(TOKEN_KEY, created);
+    window.localStorage.setItem(key, created);
     return created;
   } catch {
     return crypto.randomUUID();
@@ -39,6 +41,9 @@ function surveyToken() {
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
 export default function CommunitySurvey() {
+  const { slug } = useParams();
+  const [survey, setSurvey] = useState(null);
+  const [loadState, setLoadState] = useState('loading');
   const [step, setStep] = useState(0);
   const [answers, setAnswers] = useState(emptyAnswers);
   const [contact, setContact] = useState({ email: '', phone: '', consent: false });
@@ -49,14 +54,35 @@ export default function CommunitySurvey() {
   const [responseCode, setResponseCode] = useState('');
 
   const source = useMemo(() => surveySourceFromUrl(window.location.search), []);
-  const token = useMemo(surveyToken, []);
+  const token = useMemo(() => surveyToken(survey?.slug), [survey?.slug]);
   const totalSteps = SURVEY_SECTIONS.length + 1;
+
+  // Each survey has its own page. The plain /community-survey link opens the
+  // current open survey, so every link and QR code already in circulation works.
+  useEffect(() => {
+    let active = true;
+    setLoadState('loading');
+    base44.functions.invoke('getPublicSurvey', { slug: slug || '' })
+      .then(response => {
+        if (!active) return;
+        if (response.data?.survey) {
+          setSurvey(response.data.survey);
+          setLoadState('ready');
+        } else {
+          setLoadState('missing');
+        }
+      })
+      .catch(() => {
+        if (active) setLoadState('missing');
+      });
+    return () => { active = false; };
+  }, [slug]);
 
   useEffect(() => {
     const previous = document.title;
-    document.title = 'Community Consultation Survey | Candora Society';
+    document.title = `${survey?.name || 'Community Consultation Survey'} | Candora Society`;
     return () => { document.title = previous; };
-  }, []);
+  }, [survey?.name]);
 
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -112,6 +138,7 @@ export default function CommunitySurvey() {
         source,
         referrer: document.referrer || '',
         submission_token: token,
+        survey_slug: survey?.slug || '',
       });
 
       if (response.data?.ok) {
@@ -128,6 +155,50 @@ export default function CommunitySurvey() {
       setSubmitting(false);
     }
   };
+
+  if (loadState !== 'ready') {
+    return (
+      <div className="flex min-h-screen flex-col bg-muted/30">
+        <BrandBand />
+        <main className="flex flex-1 items-center justify-center px-4 py-16">
+          {loadState === 'loading' ? (
+            <div className="flex flex-col items-center gap-3">
+              <Loader2 className="h-7 w-7 animate-spin text-accent" />
+              <p className="text-sm text-muted-foreground">Loading the survey…</p>
+            </div>
+          ) : (
+            <div className="w-full max-w-md rounded-2xl border bg-card p-8 text-center shadow-sm">
+              <h1 className="font-display text-lg font-bold text-accent">This survey is not available</h1>
+              <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+                The link may be out of date, or the survey may have been taken down. Please check the link you were
+                given, or contact Candora Society for the current survey.
+              </p>
+            </div>
+          )}
+        </main>
+        <PageFooter />
+      </div>
+    );
+  }
+
+  if (survey.status !== 'open') {
+    return (
+      <div className="flex min-h-screen flex-col bg-muted/30">
+        <BrandBand />
+        <main className="flex flex-1 items-center justify-center px-4 py-16">
+          <div className="w-full max-w-md rounded-2xl border bg-card p-8 text-center shadow-sm">
+            <h1 className="font-display text-lg font-bold text-accent">{survey.name}</h1>
+            <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+              {survey.status === 'draft'
+                ? 'This survey is not open yet. Please check back soon.'
+                : 'This survey is closed and is no longer accepting responses. Thank you to everyone who took part.'}
+            </p>
+          </div>
+        </main>
+        <PageFooter />
+      </div>
+    );
+  }
 
   if (responseCode) {
     return (
@@ -154,6 +225,7 @@ export default function CommunitySurvey() {
             <h1 className="mt-2 font-display text-2xl font-extrabold leading-tight sm:text-4xl">
               {SURVEY_TITLE}
             </h1>
+            <p className="mt-2 text-sm font-semibold text-accent-foreground/90">{survey.name}</p>
             <div className="mt-4 h-1 w-16 rounded bg-primary" />
             {SURVEY_INTRO.map(paragraph => (
               <p key={paragraph} className="mt-3 max-w-2xl text-sm leading-relaxed text-accent-foreground/80 sm:text-base">

@@ -1,8 +1,16 @@
 {
   "name": "CommunitySurveyAiAnalysis",
   "type": "object",
-  "description": "One AI-assisted reading of the written Community Consultation Survey answers for a single question. It is generated only by the protected analysis function from anonymized response text, is clearly an interpretation rather than a reported statistic, and is kept so the same analysis can be reopened without generating it again.",
+  "description": "One AI-assisted reading of the written Community Consultation Survey answers for a single question, within one survey. It is generated only by the protected analysis function from anonymized response text, is clearly an interpretation rather than a reported statistic, and is kept so the same analysis can be reopened without generating it again.",
   "properties": {
+    "survey_id": {
+      "type": "string",
+      "description": "The CommunitySurvey whose answers were analysed, so analyses of different surveys never mix"
+    },
+    "survey_name": {
+      "type": "string",
+      "description": "Survey name at the time of the analysis"
+    },
     "question_key": {
       "type": "string",
       "enum": [

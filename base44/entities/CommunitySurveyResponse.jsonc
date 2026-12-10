@@ -1,8 +1,20 @@
 {
   "name": "CommunitySurveyResponse",
   "type": "object",
-  "description": "One anonymous submission to the public Community Consultation Survey. Written only by the public submission function, which validates every answer server-side. Contact details are optional and are never used for reporting or AI analysis. A record is never edited by the public: staff may soft-delete a test or invalid response, which keeps an audit trail.",
+  "description": "One anonymous submission to a public Community Consultation Survey. Written only by the public submission function, which validates every answer server-side. Contact details are optional and are never used for reporting or AI analysis. A record is never edited by the public: staff may soft-delete a test or invalid response, which keeps an audit trail.",
   "properties": {
+    "survey_id": {
+      "type": "string",
+      "description": "The CommunitySurvey this response belongs to. Reports and analyses are scoped by it."
+    },
+    "survey_name": {
+      "type": "string",
+      "description": "Survey name at the time of the response, kept so a report still reads correctly if the survey is renamed"
+    },
+    "survey_slug": {
+      "type": "string",
+      "description": "Public page the response was submitted from"
+    },
     "response_code": {
       "type": "string",
       "description": "Short reference shown to the respondent on the thank-you page, e.g. CS-7F2A9C"
@@ -75,7 +87,7 @@
       "items": {
         "type": "string"
       },
-      "description": "Where the respondent believes Candora should focus over the next three years (up to three)"
+      "description": "Areas the respondent would like to see Candora focus on (up to three)"
     },
     "strategic_priorities_other": {
       "type": "string"

@@ -537,6 +537,7 @@ const AuthenticatedApp = () => {
 
       {/* Public community consultation survey — no login, no app chrome */}
       <Route path="/community-survey" element={<CommunitySurvey />} />
+      <Route path="/community-survey/:slug" element={<CommunitySurvey />} />
 
       {/* Public campaign page — supporters read the appeal and give online, no login */}
       <Route path="/campaign/:slug" element={<CampaignPublicPage />} />
