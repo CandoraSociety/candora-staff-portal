@@ -1,0 +1,227 @@
+{
+  "name": "CommunitySurveyResponse",
+  "type": "object",
+  "description": "One anonymous submission to the public Community Consultation Survey. Written only by the public submission function, which validates every answer server-side. Contact details are optional and are never used for reporting or AI analysis. A record is never edited by the public: staff may soft-delete a test or invalid response, which keeps an audit trail.",
+  "properties": {
+    "response_code": {
+      "type": "string",
+      "description": "Short reference shown to the respondent on the thank-you page, e.g. CS-7F2A9C"
+    },
+    "survey_version": {
+      "type": "string",
+      "description": "Version of the questionnaire the respondent answered"
+    },
+    "submitted_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When the response was received, recorded by the server"
+    },
+    "source": {
+      "type": "string",
+      "description": "Distribution source key from the link or QR code the respondent used, e.g. kids-gift-shop"
+    },
+    "referrer": {
+      "type": "string",
+      "description": "Page the respondent arrived from, when the browser sent one"
+    },
+    "neighbourhood": {
+      "type": "string",
+      "description": "Neighbourhood or area the respondent lives in"
+    },
+    "neighbourhood_other": {
+      "type": "string",
+      "description": "Area typed in when the respondent chose Other"
+    },
+    "familiarity": {
+      "type": "string",
+      "description": "How familiar the respondent is with Candora"
+    },
+    "household_challenges": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Challenges the respondent's household is currently facing (up to four)"
+    },
+    "household_challenges_other": {
+      "type": "string"
+    },
+    "programs_requested": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Programs, services and opportunities the respondent would like to see"
+    },
+    "programs_requested_other": {
+      "type": "string"
+    },
+    "barriers": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "What makes it hard for the respondent to access programs and services"
+    },
+    "barriers_other": {
+      "type": "string"
+    },
+    "community_connection": {
+      "type": "string",
+      "description": "How connected the respondent feels to their community"
+    },
+    "strategic_priorities": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Where the respondent believes Candora should focus over the next three years (up to three)"
+    },
+    "strategic_priorities_other": {
+      "type": "string"
+    },
+    "candora_purpose": {
+      "type": "string",
+      "description": "In the respondent's own words, what they understand Candora's purpose to be"
+    },
+    "unmet_needs": {
+      "type": "string",
+      "description": "Needs the respondent sees going unmet in their community"
+    },
+    "community_improvements": {
+      "type": "string",
+      "description": "The respondent's suggestions for improving their community"
+    },
+    "additional_comments": {
+      "type": "string",
+      "description": "Any other comments or ideas"
+    },
+    "contact_email": {
+      "type": "string",
+      "description": "Optional email address the respondent left. Never included in anonymized exports, AI analysis or the strategic planning report."
+    },
+    "contact_phone": {
+      "type": "string",
+      "description": "Optional phone number the respondent left. Never included in anonymized exports, AI analysis or the strategic planning report."
+    },
+    "contact_consent": {
+      "type": "boolean",
+      "default": false,
+      "description": "Whether the respondent agreed to be contacted about their responses or future consultation. Unchecked by default."
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "new",
+        "deleted"
+      ],
+      "enumColors": [
+        "green",
+        "gray"
+      ],
+      "default": "new",
+      "description": "new = a valid response; deleted = removed by staff as a test, spam or invalid entry. Deleted responses stay in the record for the audit trail but are excluded from every report."
+    },
+    "deleted_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "deleted_by_name": {
+      "type": "string"
+    },
+    "delete_reason": {
+      "type": "string"
+    },
+    "submission_token": {
+      "type": "string",
+      "description": "Random token held in the respondent's browser, used to recognise a duplicate submission of the same completed survey"
+    },
+    "ip_hash": {
+      "type": "string",
+      "description": "Salted hash of the request address, used only for rate limiting and duplicate protection. Never displayed."
+    }
+  },
+  "required": [
+    "survey_version",
+    "submitted_at",
+    "status"
+  ],
+  "rls": {
+    "read": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "super_admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "executive_director"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "create": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "super_admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "executive_director"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "super_admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "executive_director"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "super_admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "executive_director"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    }
+  }
+}

@@ -2,7 +2,7 @@ import React from 'react';
 import { Outlet, Link, useLocation } from 'react-router-dom';
 import EAFloatingWidget from '@/components/ed/EAFloatingWidget';
 import ModuleGate from '@/components/shared/ModuleGate';
-import { LayoutDashboard, CalendarCheck, Users, Star, BookOpen, FileText } from 'lucide-react';
+import { LayoutDashboard, CalendarCheck, Users, Star, BookOpen, FileText, MessageSquare } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useOrgSettings } from '@/lib/useOrgSettings';
 
@@ -12,6 +12,7 @@ const NAV_ITEMS = [
   { path: '/reporting/funder',    label: 'Funder Reports',         icon: Users },
   { path: '/reporting/special',   label: 'Special Reports',        icon: Star },
   { path: '/reporting/agr',       label: 'Annual General Report',  icon: BookOpen },
+  { path: '/reporting/community-survey', label: 'Community Consultation', icon: MessageSquare },
 ];
 
 export default function ReportingLayout() {
@@ -35,13 +36,13 @@ export default function ReportingLayout() {
               </span>
             </Link>
 
-            <nav className="hidden md:flex items-center gap-1">
+            <nav className="hidden md:flex items-center gap-1 overflow-x-auto">
               {NAV_ITEMS.map((item) => (
                 <Link
                   key={item.path}
                   to={item.path}
                   className={cn(
-                    "flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-all",
+                    "flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium transition-all whitespace-nowrap",
                     isActive(item)
                       ? "bg-primary text-primary-foreground shadow-sm"
                       : "text-accent-foreground/70 hover:text-accent-foreground hover:bg-white/10"

@@ -857,3 +857,27 @@ ul.ql-list-sunflower > li {
     border: none !important;
   }
 }
+
+/* ===== Community consultation report — print only the report document ===== */
+@media print {
+  body.survey-report-printing * { visibility: hidden !important; }
+  body.survey-report-printing .survey-report,
+  body.survey-report-printing .survey-report * { visibility: visible !important; }
+  body.survey-report-printing .survey-report {
+    position: absolute !important;
+    inset: 0 !important;
+    width: 100% !important;
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: none !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    background: #fff !important;
+  }
+  body.survey-report-printing .survey-report section,
+  body.survey-report-printing .survey-report header {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+}

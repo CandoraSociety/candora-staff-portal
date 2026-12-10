@@ -1,0 +1,198 @@
+{
+  "name": "CommunitySurveyAiAnalysis",
+  "type": "object",
+  "description": "One AI-assisted reading of the written Community Consultation Survey answers for a single question. It is generated only by the protected analysis function from anonymized response text, is clearly an interpretation rather than a reported statistic, and is kept so the same analysis can be reopened without generating it again.",
+  "properties": {
+    "question_key": {
+      "type": "string",
+      "enum": [
+        "candora_purpose",
+        "unmet_needs",
+        "community_improvements",
+        "additional_comments"
+      ],
+      "enumColors": [
+        "blue",
+        "purple",
+        "green",
+        "yellow"
+      ],
+      "description": "Which written question this analysis covers"
+    },
+    "question_label": {
+      "type": "string"
+    },
+    "response_count": {
+      "type": "number",
+      "description": "How many written answers were read for this analysis"
+    },
+    "filters_summary": {
+      "type": "string",
+      "description": "Plain-language description of the filters applied when the analysis was generated"
+    },
+    "analysis": {
+      "type": "object",
+      "description": "The structured interpretation returned by the model: a summary, recurring themes with respondent counts, emerging gaps and strategic considerations, plus representative quotes copied from the answers.",
+      "properties": {
+        "summary": {
+          "type": "string"
+        },
+        "themes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "theme": {
+                "type": "string"
+              },
+              "respondents": {
+                "type": "number"
+              },
+              "detail": {
+                "type": "string"
+              },
+              "quotes": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": [
+              "theme"
+            ]
+          }
+        },
+        "gaps": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "needs": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Commonly identified needs, when the answers support them"
+        },
+        "perceptions": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "How residents describe Candora, when the answers support it"
+        },
+        "misconceptions": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Possible misunderstandings about Candora, when the answers support them"
+        },
+        "opportunities": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Frequently suggested opportunities, when the answers support them"
+        },
+        "considerations": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "model_note": {
+      "type": "string",
+      "description": "Which model produced the analysis, for transparency"
+    },
+    "created_by_name": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "question_key",
+    "response_count"
+  ],
+  "rls": {
+    "read": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "super_admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "executive_director"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "create": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "super_admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "executive_director"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "super_admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "executive_director"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "super_admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "executive_director"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    }
+  }
+}

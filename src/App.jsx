@@ -24,6 +24,7 @@ import GiftShopInvite from '@/pages/portal/GiftShopInvite';
 import CampaignPublicPage from '@/pages/portal/CampaignPublicPage';
 import InterviewGuide from '@/pages/portal/InterviewGuide';
 import GeneralDonationPage from '@/pages/portal/GeneralDonationPage';
+import CommunitySurvey from '@/pages/portal/CommunitySurvey';
 import GiftThankYou from '@/pages/portal/GiftThankYou';
 import CampaignGiftCardPage from '@/pages/portal/CampaignGiftCardPage';
 import CampaignCertificatePage from '@/pages/portal/CampaignCertificatePage';
@@ -215,6 +216,7 @@ import ReportingAGREditor from '@/pages/reporting/ReportingAGREditor';
 import ReportingAGRPreview from '@/pages/reporting/ReportingAGRPreview';
 import ReportingAGRPrint from '@/pages/reporting/ReportingAGRPrint';
 import ReportingAGRAnalysis from '@/pages/reporting/ReportingAGRAnalysis';
+import ReportingCommunitySurvey from '@/pages/reporting/ReportingCommunitySurvey';
 
 // Food Services
 import FoodLayout from '@/components/food/FoodLayout';
@@ -486,6 +488,7 @@ const AuthenticatedApp = () => {
     || location.startsWith('/gift-card')
     || location.startsWith('/certificate')
     || location.startsWith('/gift-shop-invite')
+    || location.startsWith('/community-survey')
     || location.startsWith('/interview-guide')
     || location.startsWith('/empoweru-apply');
 
@@ -531,6 +534,9 @@ const AuthenticatedApp = () => {
 
       {/* Kids Gift Shop private pre-registration — opened from an invitation link only */}
       <Route path="/gift-shop-invite" element={<GiftShopInvite />} />
+
+      {/* Public community consultation survey — no login, no app chrome */}
+      <Route path="/community-survey" element={<CommunitySurvey />} />
 
       {/* Public campaign page — supporters read the appeal and give online, no login */}
       <Route path="/campaign/:slug" element={<CampaignPublicPage />} />
@@ -732,6 +738,7 @@ const AuthenticatedApp = () => {
           <Route path="/reporting/agr/:id/preview" element={<ReportingAGRPreview />} />
           <Route path="/reporting/agr/:id/print" element={<ReportingAGRPrint />} />
           <Route path="/reporting/agr/analysis/:id" element={<ReportingAGRAnalysis />} />
+          <Route path="/reporting/community-survey" element={<ReportingCommunitySurvey />} />
         </Route>
 
         {/* Food Services - standalone layout */}
