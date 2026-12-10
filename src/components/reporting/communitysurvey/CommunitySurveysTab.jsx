@@ -9,12 +9,12 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { ExternalLink, Plus, QrCode } from 'lucide-react';
+import { ExternalLink, Eye, Plus, QrCode } from 'lucide-react';
 import CommunitySurveyQrDialog from './CommunitySurveyQrDialog';
 import SurveyCreateDialog from './SurveyCreateDialog';
 
 // Every stored survey, each with its own public page and QR code.
-export default function CommunitySurveysTab({ surveys, counts, onChanged }) {
+export default function CommunitySurveysTab({ surveys, counts, onChanged, onPreview }) {
   const [qrSurvey, setQrSurvey] = useState(null);
   const [creating, setCreating] = useState(false);
 
@@ -58,6 +58,9 @@ export default function CommunitySurveysTab({ surveys, counts, onChanged }) {
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
+                <Button size="sm" variant="outline" onClick={() => onPreview(survey)} className="gap-1.5">
+                  <Eye className="h-3.5 w-3.5" /> Preview
+                </Button>
                 <Button size="sm" variant="outline" asChild className="gap-1.5">
                   <a href={`/community-survey/${survey.slug}`} target="_blank" rel="noreferrer">
                     <ExternalLink className="h-3.5 w-3.5" /> Open public page

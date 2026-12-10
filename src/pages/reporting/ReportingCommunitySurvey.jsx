@@ -9,7 +9,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { ExternalLink, ShieldOff } from 'lucide-react';
+import { ExternalLink, Eye, ShieldOff } from 'lucide-react';
 import SurveyFilters from '@/components/reporting/communitysurvey/SurveyFilters';
 import CommunitySurveyDashboard from '@/components/reporting/communitysurvey/CommunitySurveyDashboard';
 import CommunitySurveyQualitative from '@/components/reporting/communitysurvey/CommunitySurveyQualitative';
@@ -17,6 +17,7 @@ import CommunitySurveyResponses from '@/components/reporting/communitysurvey/Com
 import CommunitySurveyDistribution from '@/components/reporting/communitysurvey/CommunitySurveyDistribution';
 import CommunitySurveyReport from '@/components/reporting/communitysurvey/CommunitySurveyReport';
 import CommunitySurveysTab from '@/components/reporting/communitysurvey/CommunitySurveysTab';
+import SurveyPreviewDialog from '@/components/reporting/communitysurvey/SurveyPreviewDialog';
 import { EMPTY_FILTERS, applyFilters, filterOptions } from '@/lib/communitySurveyStats';
 
 const ADMIN_ROLES = ['super_admin', 'executive_director', 'admin'];
@@ -32,6 +33,7 @@ export default function ReportingCommunitySurvey() {
   const [surveys, setSurveys] = useState([]);
   const [counts, setCounts] = useState({});
   const [surveyId, setSurveyId] = useState('');
+  const [previewSurvey, setPreviewSurvey] = useState(null);
   const [loading, setLoading] = useState(true);
   const [filters, setFilters] = useState({ ...EMPTY_FILTERS });
 
@@ -147,11 +149,16 @@ export default function ReportingCommunitySurvey() {
             </Select>
           )}
           {selected && (
-            <Button variant="outline" size="sm" asChild className="gap-1.5">
-              <a href={`/community-survey/${selected.slug}`} target="_blank" rel="noreferrer">
-                <ExternalLink className="h-3.5 w-3.5" /> Open public survey
-              </a>
-            </Button>
+            <>
+              <Button variant="outline" size="sm" onClick={() => setPreviewSurvey(selected)} className="gap-1.5">
+                <Eye className="h-3.5 w-3.5" /> Preview survey
+              </Button>
+              <Button variant="outline" size="sm" asChild className="gap-1.5">
+                <a href={`/community-survey/${selected.slug}`} target="_blank" rel="noreferrer">
+                  <ExternalLink className="h-3.5 w-3.5" /> Open public survey
+                </a>
+              </Button>
+            </>
           )}
         </div>
       </div>
@@ -202,10 +209,21 @@ export default function ReportingCommunitySurvey() {
           </TabsContent>
 
           <TabsContent value="surveys">
-            <CommunitySurveysTab surveys={surveys} counts={counts} onChanged={load} />
+            <CommunitySurveysTab
+              surveys={surveys}
+              counts={counts}
+              onChanged={load}
+              onPreview={setPreviewSurvey}
+            />
           </TabsContent>
         </Tabs>
       )}
+
+      <SurveyPreviewDialog
+        survey={previewSurvey}
+        open={Boolean(previewSurvey)}
+        onOpenChange={next => { if (!next) setPreviewSurvey(null); }}
+      />
     </div>
   );
 }
