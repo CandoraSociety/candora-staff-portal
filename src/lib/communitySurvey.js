@@ -250,20 +250,6 @@ export const SURVEY_SECTIONS = [
         placeholder: 'A sentence or two is plenty.',
       },
       {
-        key: 'unmet_needs',
-        type: 'text',
-        required: false,
-        label: 'What needs do you see going unmet in your community?',
-        placeholder: 'What is missing, or hard to find?',
-      },
-      {
-        key: 'community_improvements',
-        type: 'text',
-        required: false,
-        label: 'What would you suggest to improve your community?',
-        placeholder: 'Ideas, big or small.',
-      },
-      {
         key: 'additional_comments',
         type: 'text',
         required: false,
