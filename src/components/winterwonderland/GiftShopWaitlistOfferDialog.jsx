@@ -21,6 +21,7 @@ export default function GiftShopWaitlistOfferDialog({ row, open, onOpenChange, o
   const { texts, refresh } = useGiftShopTexts();
   const [expiresAt, setExpiresAt] = useState('');
   const [message, setMessage] = useState('');
+  const [phone, setPhone] = useState('');
   const [edited, setEdited] = useState(false);
   const [sending, setSending] = useState(false);
 
@@ -29,6 +30,7 @@ export default function GiftShopWaitlistOfferDialog({ row, open, onOpenChange, o
   useEffect(() => {
     if (!open || !row) return;
     setExpiresAt(defaultOfferExpiry());
+    setPhone(row.guardian_phone || '');
     setEdited(false);
   }, [open, row]);
 
@@ -44,7 +46,7 @@ export default function GiftShopWaitlistOfferDialog({ row, open, onOpenChange, o
 
   const send = async (event) => {
     event.preventDefault();
-    if (!row?.guardian_phone || !expiresAt || !message.trim()) return;
+    if (!phone.trim() || !expiresAt || !message.trim()) return;
     // A family offered a place before keeps its link, so an old text still
     // opens the same offer rather than a second one.
     const token = row.offer_token || newInviteToken();
@@ -53,11 +55,11 @@ export default function GiftShopWaitlistOfferDialog({ row, open, onOpenChange, o
     setSending(true);
     try {
       // The first text to a family carries the CANDORA contact card.
-      const mediaUrl = contactCardMediaUrl(texts, row.guardian_phone);
-      const res = await base44.functions.invoke('sendSms', { to: row.guardian_phone, body, mediaUrl });
+      const mediaUrl = contactCardMediaUrl(texts, phone);
+      const res = await base44.functions.invoke('sendSms', { to: phone, body, mediaUrl });
       if (res.data?.error) throw new Error(res.data.error);
       await base44.entities.GiftShopText.create({
-        phone: normalizeSmsPhone(row.guardian_phone),
+        phone: normalizeSmsPhone(phone),
         direction: 'out',
         body,
         guardian_name: row.guardian_name,
@@ -67,6 +69,8 @@ export default function GiftShopWaitlistOfferDialog({ row, open, onOpenChange, o
         contact_card_sent: !!mediaUrl,
       });
       await base44.entities.GiftShopWaitlist.update(row.id, {
+        // A number corrected here is kept on the family, so later texts reach them.
+        guardian_phone: phone.trim(),
         offer_token: token,
         offer_expires_at: expiresIso,
         offer_sent_at: new Date().toISOString(),
@@ -80,7 +84,10 @@ export default function GiftShopWaitlistOfferDialog({ row, open, onOpenChange, o
       });
       onOpenChange(false);
     } catch (err) {
-      toast({ title: 'Could not send the offer', description: err.message, variant: 'destructive' });
+      // Show what actually went wrong (a number missing a digit, for example)
+      // rather than the bare status code.
+      const reason = err?.response?.data?.error || err?.data?.error || err.message;
+      toast({ title: 'Could not send the offer', description: reason, variant: 'destructive' });
     } finally {
       setSending(false);
     }
@@ -96,11 +103,27 @@ export default function GiftShopWaitlistOfferDialog({ row, open, onOpenChange, o
             <MessageSquare className="h-4 w-4" /> Offer a place · {row?.guardian_name || 'Family'}
           </DialogTitle>
           <DialogDescription>
-            {row?.guardian_phone || 'No number'} • {children || 'No children listed'}
+            {children || 'No children listed'}
           </DialogDescription>
         </DialogHeader>
 
         <form onSubmit={send} className="space-y-3">
+          <div>
+            <Label htmlFor="offer-phone" className="text-xs">Text to</Label>
+            <Input
+              id="offer-phone"
+              type="tel"
+              value={phone}
+              onChange={(e) => setPhone(e.target.value)}
+              placeholder="(780) 555-0123"
+              className="mt-1"
+              required
+            />
+            <p className="mt-1 text-[11px] text-muted-foreground">
+              A correction here is saved on the family, so later texts reach the same number.
+            </p>
+          </div>
+
           <div>
             <Label htmlFor="offer-expiry" className="text-xs">Register by</Label>
             <Input
@@ -135,7 +158,7 @@ export default function GiftShopWaitlistOfferDialog({ row, open, onOpenChange, o
             <Button type="button" variant="ghost" onClick={() => onOpenChange(false)} disabled={sending}>
               Cancel
             </Button>
-            <Button type="submit" disabled={sending || !expiresAt || !message.trim()}>
+            <Button type="submit" disabled={sending || !phone.trim() || !expiresAt || !message.trim()}>
               {sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <MessageSquare className="h-4 w-4" />}
               {sending ? 'Sending…' : 'Send offer'}
             </Button>
