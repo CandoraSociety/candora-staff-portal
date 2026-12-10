@@ -62,6 +62,11 @@ export default function GiftShopWaitlistCard() {
 
   useEffect(() => { load(); }, [load]);
 
+  // The line is edited from more than one place (an offer, a family joining on
+  // their own), so the card follows the records instead of showing the order it
+  // was opened with.
+  useEffect(() => base44.entities.GiftShopWaitlist.subscribe(() => { load(); }), [load]);
+
   const remove = async (row) => {
     setDeletingId(row.id);
     try {
