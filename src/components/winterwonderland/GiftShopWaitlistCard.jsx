@@ -12,6 +12,7 @@ import { useGiftShopTexts } from '@/lib/useGiftShopTexts';
 import { unreadReplies } from '@/lib/giftShopTexts';
 import { downloadWaitlist } from '@/lib/giftShopExport';
 import { waitlistOfferLink } from '@/lib/giftShopInvites';
+import { planWaitlistFamilyMerges } from '@/lib/giftShopWaitlistFamilies';
 
 // Families waiting for a place once every shopping time is full, in the order
 // they registered — the order they are contacted in when a place opens up. A
@@ -32,7 +33,30 @@ export default function GiftShopWaitlistCard() {
       { status: { $in: ['waiting', 'contacted'] } },
       { sort: 'created_date', limit: 200 },
     );
-    setRows(page.items || []);
+    const items = page.items || [];
+    // Two parents who each joined the line are one household: they become one
+    // entry, named for both of them, at whichever registration came first.
+    const merges = planWaitlistFamilyMerges(items);
+    if (!merges.length) {
+      setRows(items);
+      setLoading(false);
+      return;
+    }
+    const removed = new Set();
+    const patched = new Map();
+    try {
+      for (const merge of merges) {
+        await base44.entities.GiftShopWaitlist.update(merge.primary.id, merge.patch);
+        patched.set(merge.primary.id, { ...merge.primary, ...merge.patch });
+        for (const id of merge.removeIds) {
+          await base44.entities.GiftShopWaitlist.delete(id);
+          removed.add(id);
+        }
+      }
+    } catch {
+      // Nothing is lost if the merge cannot be saved — the records stay as they are.
+    }
+    setRows(items.filter(row => !removed.has(row.id)).map(row => patched.get(row.id) || row));
     setLoading(false);
   }, []);
 

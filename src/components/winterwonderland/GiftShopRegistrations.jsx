@@ -83,11 +83,9 @@ export default function GiftShopRegistrations() {
     .filter(Boolean)
     .sort()[0] || '';
   // Siblings registered by the same guardian into the same slot share one card.
-  // A family is dated by its earliest registration, so when two parents' children
-  // merge onto one card it keeps the place of whichever parent registered first.
   const families = groupGiftShopFamilies(active).sort((a, b) => (
     order === 'slot'
-      ? (a.time_slot || '').localeCompare(b.time_slot || '') || registeredAt(a).localeCompare(registeredAt(b))
+      ? (a.time_slot || '').localeCompare(b.time_slot || '')
       : order === 'newest'
         ? registeredAt(b).localeCompare(registeredAt(a))
         : registeredAt(a).localeCompare(registeredAt(b))

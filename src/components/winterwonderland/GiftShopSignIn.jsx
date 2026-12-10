@@ -22,16 +22,7 @@ export default function GiftShopSignIn({ standalone = false }) {
   const { texts, refresh: refreshTexts } = useGiftShopTexts();
 
   const active = registrations.filter(r => !['declined', 'withdrawn'].includes(r.status));
-  // A family is dated by its earliest registration, so a merged card keeps the
-  // place of whichever parent registered first.
-  const familyRegisteredAt = (family) => family.children
-    .map(c => c.created_date)
-    .filter(Boolean)
-    .sort()[0] || '';
-  const families = groupGiftShopFamilies(active).sort((a, b) => (
-    (a.time_slot || '').localeCompare(b.time_slot || '')
-    || familyRegisteredAt(a).localeCompare(familyRegisteredAt(b))
-  ));
+  const families = groupGiftShopFamilies(active).sort((a, b) => (a.time_slot || '').localeCompare(b.time_slot || ''));
   // Every registered family, with the stage it is in, so the door can write to
   // everyone, one status, or chosen families.
   const messageFamilies = giftShopMessageFamilies(active);

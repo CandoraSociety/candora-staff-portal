@@ -181,24 +181,14 @@ export function giftShopMessageFamilies(registrations = []) {
       || a.guardian_name.localeCompare(b.guardian_name));
 }
 
-// The digits of a phone number, so (780) 555-0123 and 780-555-0123 are the same
-// family. Empty when no usable number was recorded.
-const familyPhoneDigits = (r) => String(r.parent_guardian_phone || r.participant_phone || '')
-  .replace(/\D/g, '')
-  .slice(-10);
+const familyKey = (r) => [
+  (r.parent_guardian_name || r.participant_name || '').trim().toLowerCase(),
+  (r.parent_guardian_phone || r.participant_phone || '').trim(),
+  r.time_slot || '',
+].join('|');
 
-// One household in one shopping time. The phone number is what identifies a
-// family: when a second parent signs the same children up under their own name,
-// they still belong on the one card. With no number, the guardian's name stands in.
-const familyKey = (r) => {
-  const phone = familyPhoneDigits(r);
-  const name = (r.parent_guardian_name || r.participant_name || '').trim().toLowerCase();
-  return [phone || name, r.time_slot || ''].join('|');
-};
-
-// Children registered by the same household into the same slot are one family,
-// so siblings sit together on a single registration card — and a child signed up
-// twice, once by each parent, is listed once.
+// Children registered by the same guardian into the same slot are one family,
+// so siblings sit together on a single registration card.
 export function groupGiftShopFamilies(registrations) {
   const map = new Map();
   registrations.forEach(reg => {
@@ -206,36 +196,21 @@ export function groupGiftShopFamilies(registrations) {
     if (!map.has(key)) {
       map.set(key, {
         key,
-        guardian_names: [],
-        guardian_name: 'No guardian recorded',
-        guardian_phone: '',
-        guardian_email: '',
+        guardian_name: reg.parent_guardian_name || reg.participant_name || 'No guardian recorded',
+        guardian_phone: reg.parent_guardian_phone || reg.participant_phone || '',
+        guardian_email: reg.parent_guardian_email || reg.participant_email || '',
         time_slot: reg.time_slot || '',
         children: [],
-        seenChildren: new Set(),
       });
     }
-    const family = map.get(key);
-
-    // Both parents who registered children in this slot are named on the card.
-    const name = (reg.parent_guardian_name || reg.participant_name || '').trim();
-    if (name && !family.guardian_names.some(existing => existing.toLowerCase() === name.toLowerCase())) {
-      family.guardian_names.push(name);
-      family.guardian_name = family.guardian_names.join(' & ');
-    }
-
     // A family's contact details can sit on any of its children's rows — the
     // first row registered may carry only one of them, so take whichever row has each.
+    const family = map.get(key);
+    family.children.push(reg);
     if (!family.guardian_phone) family.guardian_phone = reg.parent_guardian_phone || reg.participant_phone || '';
     if (!family.guardian_email) family.guardian_email = reg.parent_guardian_email || reg.participant_email || '';
-
-    // The same child registered twice stays one child on the card.
-    const childName = (reg.child_name || reg.participant_name || '').trim().toLowerCase();
-    if (childName && family.seenChildren.has(childName)) return;
-    if (childName) family.seenChildren.add(childName);
-    family.children.push(reg);
   });
-  return Array.from(map.values()).map(({ seenChildren, ...family }) => family);
+  return Array.from(map.values());
 }
 
 export const giftShopGiftSummary = (reg) => {
