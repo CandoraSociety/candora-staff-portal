@@ -1,7 +1,6 @@
-// Prints Kids Gift Shop tags straight to the DYMO LabelWriter through the DYMO
-// Connect service that runs beside the printer. This is what makes the tag come
-// out at its real 2.3 x 4 in size: the browser print dialog is never involved,
-// so the printer's paper size can never be overridden by a remembered sheet size.
+// Send fixed-size Kids Gift Shop artwork through DYMO Connect. The complete
+// label face has one physical bounding box; printer-side text fitting cannot
+// shrink its individual fields. Browser print settings are not involved.
 import buildTagLabelXml, { buildGuardianLabelXml, buildCheckinQrLabelXml } from '@/lib/dymoTagLabel';
 import dymoQrImage, { dymoQrImageFromLink } from '@/lib/dymoQrImage';
 import { dymoLogoImage } from '@/lib/dymoImage';
@@ -11,11 +10,12 @@ import { callService } from '@/lib/dymoService';
 export { findDymoPrinter, dymoServiceStatus } from '@/lib/dymoService';
 
 const send = async (target, labelXml, who) => {
-  // All four fields are required. Send one copy at native text/QR quality.
+  // All four fields are required. Artwork includes text and QR pixels, so use
+  // graphics quality instead of the text-only raster mode.
   // Match DYMO's own framework encoding (spaces as %20, not +).
   const fields = {
     printerName: target.printer,
-    printParamsXml: '<LabelWriterPrintParams><Copies>1</Copies><PrintQuality>Text</PrintQuality></LabelWriterPrintParams>',
+    printParamsXml: '<LabelWriterPrintParams><Copies>1</Copies><PrintQuality>BarcodeAndGraphics</PrintQuality></LabelWriterPrintParams>',
     labelXml,
     labelSetXml: '',
   };
@@ -37,7 +37,7 @@ const send = async (target, labelXml, who) => {
 // in at — so it always reaches the DYMO attached to that machine.
 export async function printDymoGuardianTag(family, target) {
   const logoPng = await dymoLogoImage();
-  await send(target, buildGuardianLabelXml(family, { logoPng }), family.guardian_name || 'the parent or guardian');
+  await send(target, await buildGuardianLabelXml(family, { logoPng }), family.guardian_name || 'the parent or guardian');
 }
 
 // The check-in desk's own QR code, printed on a label so a fresh sticker can be
@@ -45,7 +45,7 @@ export async function printDymoGuardianTag(family, target) {
 export async function printDymoCheckinQr(link, target) {
   const qrPng = await dymoQrImageFromLink(link);
   const logoPng = await dymoLogoImage();
-  await send(target, buildCheckinQrLabelXml({ qrPng, logoPng }), 'the check-in desk');
+  await send(target, await buildCheckinQrLabelXml({ qrPng, logoPng }), 'the check-in desk');
 }
 
 // Prepare every QR before sending anything, then submit each tag exactly once.
@@ -65,10 +65,10 @@ export default async function printDymoTags(records, target, families = [], prog
   };
   for (let index = 0; index < waiting.length; index++) {
     const tag = waiting[index];
-    await submit(`child:${tag.id}`, buildTagLabelXml(tag, { qrPng: qrImages[index], logoPng }), tag.child_name || 'this child');
+    await submit(`child:${tag.id}`, await buildTagLabelXml(tag, { qrPng: qrImages[index], logoPng }), tag.child_name || 'this child');
   }
   for (let index = 0; index < families.length; index++) {
     const family = families[index];
-    await submit(`guardian:${index}`, buildGuardianLabelXml(family, { logoPng }), family.guardian_name || 'the parent or guardian');
+    await submit(`guardian:${index}`, await buildGuardianLabelXml(family, { logoPng }), family.guardian_name || 'the parent or guardian');
   }
 }
