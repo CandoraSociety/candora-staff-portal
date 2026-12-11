@@ -10,7 +10,7 @@ import { findDymoPrinter } from "@/lib/dymoPrint";
 // moment the printer answers — after which every label prints straight to the
 // printer with no print window and no paper-size choice, on that computer, for
 // good.
-const TRUST_URL = 'https://localhost:41951/DYMO/DLS/Printing/GetPrinters';
+const TRUST_URL = 'https://127.0.0.1:41951/DYMO/DLS/Printing/GetPrinters';
 
 export default function GiftShopPrinterSetup({ target, onReady }) {
   const [waiting, setWaiting] = useState(false);
@@ -102,7 +102,7 @@ export default function GiftShopPrinterSetup({ target, onReady }) {
         access, choose Allow. This permission is separate from accepting the printer's security certificate.
       </p>
       <ol className="ml-4 list-decimal space-y-1 text-xs text-muted-foreground">
-        <li>Open <span className="font-semibold text-foreground">DYMO Connect</span> and leave it running.</li>
+        <li>Open <span className="font-semibold text-foreground">DYMO Connect</span> and leave its Web Service running. A successful Windows test print checks the driver, not this web connection.</li>
         <li>
           Click the button below, then choose <span className="font-semibold text-foreground">Advanced → Proceed</span>{' '}
           on the warning page, and close that tab.

@@ -176,7 +176,7 @@ export default function GiftShopCheckInDialog({ family, open, onOpenChange, onCh
         onSaved={onChanged}
       />
 
-      <GiftShopNameTagSheet tags={tags} onClose={() => setTags([])} />
+      <GiftShopNameTagSheet tags={tags} family={view} onClose={() => setTags([])} />
     </>
   );
 }

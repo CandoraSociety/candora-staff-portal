@@ -5,16 +5,17 @@
 import buildTagLabelXml, { buildGuardianLabelXml, buildCheckinQrLabelXml } from '@/lib/dymoTagLabel';
 import dymoQrImage, { dymoQrImageFromLink } from '@/lib/dymoQrImage';
 import { dymoLogoImage } from '@/lib/dymoImage';
+import prepareGiftShopTags from '@/lib/prepareGiftShopTags';
 
 import { callService } from '@/lib/dymoService';
 export { findDymoPrinter, dymoServiceStatus } from '@/lib/dymoService';
 
 const send = async (target, labelXml, who) => {
-  // All four fields are required, including the blank print settings.
+  // All four fields are required. Send one copy at native text/QR quality.
   // Match DYMO's own framework encoding (spaces as %20, not +).
   const fields = {
     printerName: target.printer,
-    printParamsXml: '',
+    printParamsXml: '<LabelWriterPrintParams><Copies>1</Copies><PrintQuality>Text</PrintQuality></LabelWriterPrintParams>',
     labelXml,
     labelSetXml: '',
   };
@@ -27,7 +28,7 @@ const send = async (target, labelXml, who) => {
     body,
   }, 30000);
   // PrintLabel is a void operation: an empty/null response is normal success.
-  if (/^"?false"?$/i.test(answer.trim())) {
+  if (answer === false || /^false$/i.test(String(answer ?? '').trim())) {
     throw new Error(`DYMO did not accept the name tag for ${who}.`);
   }
 };
@@ -50,7 +51,8 @@ export async function printDymoCheckinQr(link, target) {
 // Prepare every QR before sending anything, then submit each tag exactly once.
 // Never retry a successful job or silently remove the volunteer's QR code.
 // Each family also gets one tag for the parent or guardian, listing their children.
-export default async function printDymoTags(tags, target, families = []) {
+export default async function printDymoTags(records, target, families = []) {
+  const tags = await prepareGiftShopTags(records);
   const qrImages = await Promise.all(tags.map(dymoQrImage));
   const logoPng = await dymoLogoImage();
   for (let index = 0; index < tags.length; index++) {

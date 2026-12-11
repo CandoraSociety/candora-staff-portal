@@ -3,7 +3,8 @@
 // Connect restarts on a different port. Never retry a submitted print job.
 const PRINT_PATH = '/DYMO/DLS/Printing';
 const ports = Array.from({ length: 10 }, (_, index) => 41951 + index);
-const bases = ports.map(port => `https://localhost:${port}`);
+// Current DYMO Connect uses the IPv4 loopback host; localhost is legacy.
+const bases = ['127.0.0.1', 'localhost'].flatMap(host => ports.map(port => `https://${host}:${port}`));
 let workingBase = null;
 let discovery = null;
 
@@ -20,7 +21,10 @@ export async function callService(base, path, init = {}, timeout = 5000) {
         ?.replace(/\s+/g, ' ').trim().slice(0, 500);
       throw new Error(`DYMO service answered ${response.status}${detail ? `: ${detail}` : ''}`);
     }
-    return answer;
+    // DYMO Connect returns JSON-encoded strings, including the printer XML.
+    // Decode exactly as DYMO's framework does before parsing XML or results.
+    // Older Label Software versions return unwrapped XML instead.
+    try { return JSON.parse(answer); } catch { return answer; }
   } finally {
     clearTimeout(timer);
   }
@@ -56,7 +60,7 @@ async function discover() {
   const found = secure.find(result => result.target);
   if (found) return found;
   // Older DYMO installations expose only HTTP on the same documented ports.
-  const legacy = await Promise.all(ports.map(port => probe(`http://localhost:${port}`)));
+  const legacy = await Promise.all(['127.0.0.1', 'localhost'].flatMap(host => ports.map(port => probe(`http://${host}:${port}`))));
   return legacy.find(result => result.target)
     || [...secure, ...legacy].find(result => result.answered)
     || { target: null, answered: false };

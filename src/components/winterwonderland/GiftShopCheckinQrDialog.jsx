@@ -4,9 +4,7 @@ import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Check, Copy, Loader2, Printer, QrCode } from 'lucide-react';
-import { printDymoCheckinQr } from '@/lib/dymoPrint';
-import printGiftShopCheckinQr from '@/lib/printGiftShopCheckinQr';
-import { useOrgSettings } from '@/lib/useOrgSettings';
+import { printDymoCheckinQr, findDymoPrinter } from '@/lib/dymoPrint';
 import { PUBLIC_APP_ORIGIN } from '@/lib/giftShopInvites';
 import { qrImageUrl } from '@/lib/giftShopElf';
 import GiftShopNameTag from '@/components/winterwonderland/GiftShopNameTag';
@@ -25,7 +23,6 @@ export default function GiftShopCheckinQrDialog({ open, onOpenChange }) {
   const { session, dymo, arrival, printState, error, setError, openDesk, retryPrint, handlePrinterReady } = useGiftShopCheckinDesk();
   const [copied, setCopied] = useState(false);
   const [qrPrint, setQrPrint] = useState('idle');
-  const { logoUrl } = useOrgSettings();
 
   // Opening or closing the QR window never resets a waiting print or stops
   // this computer's listener; the persistent desk owns both.
@@ -46,15 +43,11 @@ export default function GiftShopCheckinQrDialog({ open, onOpenChange }) {
   const printQr = async () => {
     setError('');
     setQrPrint('printing');
-    // When DYMO Connect cannot be reached from this browser, the label still
-    // prints: the browser's own print window lists the same LabelWriter.
-    const target = dymo;
     try {
-      if (target) {
-        await printDymoCheckinQr(link, target);
-      } else {
-        await printGiftShopCheckinQr({ link, qrSrc: qrImageUrl(link, 600), logoUrl });
-      }
+      const target = dymo || await findDymoPrinter();
+      if (!target) throw new Error('This browser cannot reach DYMO Connect. Connect the printer below; no browser print window will be opened.');
+      handlePrinterReady(target);
+      await printDymoCheckinQr(link, target);
       setQrPrint('printed');
       setTimeout(() => setQrPrint('idle'), 4000);
     } catch (err) {
