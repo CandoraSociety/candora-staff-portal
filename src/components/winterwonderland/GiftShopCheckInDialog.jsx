@@ -3,11 +3,13 @@ import { base44 } from '@/api/base44Client';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/components/ui/use-toast';
-import { Pencil, Printer, CheckCircle2 } from 'lucide-react';
+import { Pencil, Printer, CheckCircle2, Undo2 } from 'lucide-react';
+import { giftShopAfterUndo } from '@/lib/giftShopUndo';
 import { giftShopChildFullName, giftShopGuardianName, giftShopSlotLabel, giftShopTagGifts } from '@/lib/giftShopFamilies';
 import GiftShopRegistrationEditDialog from './GiftShopRegistrationEditDialog';
 import GiftShopNameTagSheet from './GiftShopNameTagSheet';
 import GiftShopSignInNameDialog from './GiftShopSignInNameDialog';
+import GiftShopUndoDialog from './GiftShopUndoDialog';
 
 // Opened by tapping a registration card: sign each child in as they arrive and
 // hand them their name tag, or edit the registration. The family is kept while
@@ -19,6 +21,7 @@ export default function GiftShopCheckInDialog({ family, open, onOpenChange, onCh
   const [tags, setTags] = useState([]);
   const [signInTargets, setSignInTargets] = useState(null);
   const [held, setHeld] = useState(null);
+  const [undoChild, setUndoChild] = useState(null);
 
   useEffect(() => {
     if (!open) setHeld(null);
@@ -78,6 +81,18 @@ export default function GiftShopCheckInDialog({ family, open, onOpenChange, onCh
     }
   };
 
+  // A mis-tapped status is stepped back on screen straight away, then the
+  // board is refreshed so every other tab reads the same state.
+  const handleUndone = (childId, stage) => {
+    setHeld(prev => (prev ? {
+      ...prev,
+      children: prev.children.map(c => (c.id === childId ? giftShopAfterUndo(c, stage) : c)),
+    } : prev));
+    setTags(prev => prev.filter(t => t.id !== childId));
+    setUndoChild(null);
+    onChanged?.();
+  };
+
   const submitSignIn = async (name) => {
     const targets = signInTargets || [];
     setSignInTargets(null);
@@ -120,20 +135,33 @@ export default function GiftShopCheckInDialog({ family, open, onOpenChange, onCh
                       Age {child.child_age_band || '—'} • {giftShopTagGifts(child)}
                     </p>
                   </div>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    className="h-7 px-2 text-xs flex-shrink-0"
-                    onClick={() => setEditing(child)}
-                  >
-                    <Pencil className="h-3.5 w-3.5" /> Edit
-                  </Button>
+                  <div className="flex flex-shrink-0 items-center gap-1">
+                    {(child.checked_in || child.shopping_started_at || child.completed) && (
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className="h-7 px-2 text-xs"
+                        onClick={() => setUndoChild(child)}
+                      >
+                        <Undo2 className="h-3.5 w-3.5" /> Undo
+                      </Button>
+                    )}
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      className="h-7 px-2 text-xs"
+                      onClick={() => setEditing(child)}
+                    >
+                      <Pencil className="h-3.5 w-3.5" /> Edit
+                    </Button>
+                  </div>
                 </div>
                 <div className="mt-2 flex items-center justify-between gap-2">
                   {child.checked_in ? (
                     <>
                       <span className="text-xs text-green-700 flex items-center gap-1">
-                        <CheckCircle2 className="h-3.5 w-3.5" /> Signed in
+                        <CheckCircle2 className="h-3.5 w-3.5" />
+                        {child.completed ? 'Completed' : child.shopping_started_at ? 'Shopping' : 'Signed in'}
                       </span>
                       <Button size="sm" variant="outline" onClick={() => setTags([child])}>
                         <Printer className="h-3.5 w-3.5" /> Reprint tag
@@ -175,6 +203,8 @@ export default function GiftShopCheckInDialog({ family, open, onOpenChange, onCh
         onOpenChange={(o) => { if (!o) setEditing(null); }}
         onSaved={onChanged}
       />
+
+      <GiftShopUndoDialog child={undoChild} onClose={() => setUndoChild(null)} onUndone={handleUndone} />
 
       <GiftShopNameTagSheet tags={tags} family={view} onClose={() => setTags([])} />
     </>
