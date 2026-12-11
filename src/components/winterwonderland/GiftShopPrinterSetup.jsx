@@ -10,7 +10,9 @@ import GiftShopPrinterWindowHelp from '@/components/winterwonderland/GiftShopPri
 // opens the printer page, then the panel waits and switches itself on the
 // moment the printer answers. Browser local-network permission is separate:
 // no webpage can grant that permission on the user's behalf.
-const TRUST_URL = 'https://127.0.0.1:41951/DYMO/DLS/Printing/GetPrinters';
+// Use the host DYMO's own page reports, so the certificate the person accepted
+// in that tab is the same origin the app then talks to.
+const TRUST_URL = 'https://localhost:41951/DYMO/DLS/Printing/GetPrinters';
 
 export default function GiftShopPrinterSetup({ target, onReady, deskToken }) {
   const [waiting, setWaiting] = useState(false);

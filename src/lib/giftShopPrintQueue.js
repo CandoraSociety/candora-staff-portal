@@ -40,7 +40,7 @@ export async function sendGiftShopPrintJob(job, target, onArrival, force = false
   if (!force && ((inFlight && !sent.has(inFlight)) || job.status === 'blocked')) {
     return { state: 'error', error: job.last_error || 'A label was sent, but DYMO did not confirm the result. Check the printer, then retry the remaining labels.' };
   }
-  if (!target) return { state: 'needs_print', error: 'Check-in saved. Connect DYMO on this computer to send the waiting labels automatically.' };
+  if (!target) return { state: 'needs_print', error: 'Check-in saved. Click “Allow printing on this computer”, then the waiting labels print automatically.' };
   let submitting = false;
   let currentLabel = '';
   try {

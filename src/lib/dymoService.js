@@ -51,8 +51,20 @@ async function probe(base) {
   }
 }
 
+// The DYMO trust page records the port its service actually uses, so read that
+// first instead of guessing — the service moves ports when it restarts.
+function storedBase() {
+  try {
+    const port = localStorage.getItem('ServicePort');
+    if (!port) return null;
+    return `https://${localStorage.getItem('ServiceHost') || '127.0.0.1'}:${port}`;
+  } catch {
+    return null;
+  }
+}
+
 async function discover() {
-  const preferred = workingBase || bases[0];
+  const preferred = workingBase || storedBase() || bases[0];
   const first = await probe(preferred);
   if (first.target) return first;
   const others = await Promise.all(bases.filter(base => base !== preferred).map(probe));
@@ -83,4 +95,15 @@ export async function findDymoPrinter() {
 export async function dymoServiceStatus() {
   const { target, answered } = await probeService();
   return target ? 'ok' : answered ? 'no-printers' : 'unreachable';
+}
+
+// The desk must say what to fix. "Cannot reach DYMO" hides two very different
+// causes: the service is off, or this browser is not allowed to talk to it.
+export async function dymoBlockedReason() {
+  const { target, answered } = await probeService();
+  if (target) return `${target.printer} is answering now — try printing again.`;
+  if (answered) {
+    return 'DYMO Connect is running, but no LabelWriter is switched on. Turn the printer on, check its USB cable, then try again.';
+  }
+  return 'This browser is not allowed to reach DYMO Connect on this computer. Click “Allow printing on this computer”, choose Advanced → Proceed on the warning page, then allow Local network access for this site in the address bar.';
 }

@@ -7,7 +7,7 @@ import { dymoLogoImage } from '@/lib/dymoImage';
 import prepareGiftShopTags from '@/lib/prepareGiftShopTags';
 
 import { callService } from '@/lib/dymoService';
-export { findDymoPrinter, dymoServiceStatus } from '@/lib/dymoService';
+export { findDymoPrinter, dymoServiceStatus, dymoBlockedReason } from '@/lib/dymoService';
 
 const send = async (target, labelXml, who) => {
   // All four fields are required. Artwork includes text and QR pixels, so use

@@ -4,7 +4,7 @@ import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Check, Copy, Loader2, Printer, QrCode } from 'lucide-react';
-import { printDymoCheckinQr, findDymoPrinter } from '@/lib/dymoPrint';
+import { printDymoCheckinQr, findDymoPrinter, dymoBlockedReason } from '@/lib/dymoPrint';
 import { PUBLIC_APP_ORIGIN } from '@/lib/giftShopInvites';
 import { qrImageUrl } from '@/lib/giftShopElf';
 import GiftShopNameTag from '@/components/winterwonderland/GiftShopNameTag';
@@ -45,7 +45,7 @@ export default function GiftShopCheckinQrDialog({ open, onOpenChange }) {
     setQrPrint('printing');
     try {
       const target = dymo || await findDymoPrinter();
-      if (!target) throw new Error('This browser cannot reach DYMO Connect. Connect the printer below; no browser print window will be opened.');
+      if (!target) throw new Error(await dymoBlockedReason());
       handlePrinterReady(target);
       await printDymoCheckinQr(link, target);
       setQrPrint('printed');
