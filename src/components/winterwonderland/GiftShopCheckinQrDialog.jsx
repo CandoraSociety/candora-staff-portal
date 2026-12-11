@@ -11,6 +11,7 @@ import { newInviteToken, PUBLIC_APP_ORIGIN } from '@/lib/giftShopInvites';
 import { qrImageUrl } from '@/lib/giftShopElf';
 import GiftShopNameTag from '@/components/winterwonderland/GiftShopNameTag';
 import GiftShopGuardianTag from '@/components/winterwonderland/GiftShopGuardianTag';
+import GiftShopPrinterSetup from '@/components/winterwonderland/GiftShopPrinterSetup';
 import printGiftShopLabels from '@/lib/printGiftShopLabels';
 
 // The check-in QR code for this desk computer. The family scans it on their
@@ -149,19 +150,12 @@ export default function GiftShopCheckinQrDialog({ open, onOpenChange }) {
     setTimeout(() => setCopied(false), 2000);
   };
 
-  // Look for the DYMO printer again — DYMO Connect is often started (or allowed
-  // in the browser) after this dialog was already opened.
-  const refreshDymo = async () => {
-    const target = await findDymoPrinter().catch(() => null);
+  // The printer answered on this computer: from here on every label prints
+  // straight to it, with no print window.
+  const handlePrinterReady = (target) => {
     dymoRef.current = target;
     setDymo(target);
-    return target;
-  };
-
-  const checkAgain = async () => {
     setError('');
-    const target = await refreshDymo();
-    if (!target) setError('DYMO Connect is still not reachable from this browser.');
   };
 
   // Prints this desk's own QR code on a label, so a fresh sticker can be put
@@ -213,26 +207,7 @@ export default function GiftShopCheckinQrDialog({ open, onOpenChange }) {
           guardian — prints here automatically.
         </p>
 
-        {error && (
-          <div className="space-y-1.5">
-            <p role="alert" className="text-sm text-destructive">{error}</p>
-            {!dymo && (
-              <p className="text-xs leading-relaxed text-muted-foreground">
-                Make sure DYMO Connect is open on this computer. Then{' '}
-                <a
-                  href="https://localhost:41951/DYMO/DLS/Printing/GetPrinters"
-                  target="_blank"
-                  rel="noreferrer"
-                  className="font-semibold text-accent underline"
-                >
-                  open the printer page
-                </a>{' '}
-                and accept the security warning so this browser is allowed to talk to the printer — if the browser
-                asks about devices on your local network, choose Allow. Then print again.
-              </p>
-            )}
-          </div>
-        )}
+        {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
 
         {!session ? (
           <p className="flex items-center gap-2 py-6 text-sm text-muted-foreground">
@@ -263,18 +238,7 @@ export default function GiftShopCheckinQrDialog({ open, onOpenChange }) {
               </Button>
             </div>
 
-            <div className="flex items-center justify-between gap-2">
-              <p className="text-xs text-muted-foreground">
-                {dymo
-                  ? `Name tags print straight to ${dymo.printer} on this computer.`
-                  : 'DYMO Connect is not reachable from this browser, so the QR code and name tags print through your print window — choose the DYMO LabelWriter there.'}
-              </p>
-              {!dymo && (
-                <Button size="sm" variant="ghost" onClick={checkAgain} className="flex-shrink-0 text-xs">
-                  Check again
-                </Button>
-              )}
-            </div>
+            <GiftShopPrinterSetup target={dymo} onReady={handlePrinterReady} />
 
             {arrival ? (
               <div className="space-y-3 rounded-xl border p-3">

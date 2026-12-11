@@ -8,6 +8,7 @@ import GiftShopNameTag from '@/components/winterwonderland/GiftShopNameTag';
 import GiftShopGuardianTag from '@/components/winterwonderland/GiftShopGuardianTag';
 import printGiftShopLabels from '@/lib/printGiftShopLabels';
 import printDymoTags, { findDymoPrinter } from '@/lib/dymoPrint';
+import GiftShopPrinterSetup from '@/components/winterwonderland/GiftShopPrinterSetup';
 import { CANDORA_BRAND } from '@/lib/candoraBrand';
 import { elfFormLink, newElfToken, qrImageUrl } from '@/lib/giftShopElf';
 
@@ -168,11 +169,15 @@ export default function GiftShopNameTagSheet({ tags, onClose }) {
           <p className="no-print text-xs text-muted-foreground mb-3">
             Kids Gift Shop — name tag stickers. Elves scan the QR code, enter their name and the desk PIN to see who the child is buying for.
           </p>
-          <p className="no-print text-xs text-muted-foreground mb-3">
-            {dymo
-              ? `Printing straight to ${dymo.printer} at the label's own 2.3 × 4 in size — no print dialog.`
-              : 'DYMO Connect is not running, so a print window opens instead: choose the loaded 2.3 × 4 in label, Margins None and Scale 100%.'}
-          </p>
+          {dymo ? (
+            <p className="no-print text-xs text-muted-foreground mb-3">
+              Printing straight to {dymo.printer} at the label's own 2.3 × 4 in size — no print dialog.
+            </p>
+          ) : (
+            <div className="no-print mb-3">
+              <GiftShopPrinterSetup target={dymo} onReady={setDymo} />
+            </div>
+          )}
           <div ref={gridRef} className="giftshop-tag-grid flex flex-wrap gap-3">
             {ready.map(tag => <GiftShopNameTag key={tag.id} tag={tag} />)}
             {families.map(family => <GiftShopGuardianTag key={family.key} family={family} />)}

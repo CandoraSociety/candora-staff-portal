@@ -1,0 +1,135 @@
+import { useEffect, useRef, useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Check, ExternalLink, Loader2, Printer } from "lucide-react";
+import { findDymoPrinter } from "@/lib/dymoPrint";
+
+// DYMO Connect is a small service running on the computer itself, behind a
+// self-signed certificate, so a browser refuses to talk to it until that
+// computer has been allowed once. This panel is that one step: a single button
+// opens the printer page, then the panel waits and switches itself on the
+// moment the printer answers — after which every label prints straight to the
+// printer with no print window and no paper-size choice, on that computer, for
+// good.
+const TRUST_URL = 'https://localhost:41951/DYMO/DLS/Printing/GetPrinters';
+
+export default function GiftShopPrinterSetup({ target, onReady }) {
+  const [waiting, setWaiting] = useState(false);
+  const [checking, setChecking] = useState(false);
+  const foundRef = useRef(false);
+  const readyRef = useRef(onReady);
+  readyRef.current = onReady;
+
+  // Keeps looking while the person is on the warning page and after they come
+  // back, so nothing has to be clicked a second time.
+  useEffect(() => {
+    if (!waiting || target) return undefined;
+    let alive = true;
+    let tries = 0;
+
+    const tick = async () => {
+      tries += 1;
+      const found = await findDymoPrinter().catch(() => null);
+      if (!alive) return;
+      if (found) {
+        foundRef.current = true;
+        setWaiting(false);
+        readyRef.current?.(found);
+      } else if (tries >= 120) {
+        setWaiting(false);
+      }
+    };
+
+    tick();
+    const timer = setInterval(tick, 2500);
+    return () => {
+      alive = false;
+      clearInterval(timer);
+    };
+  }, [waiting, target]);
+
+  // Coming back to the app is the usual moment the printer starts answering.
+  useEffect(() => {
+    if (target) return undefined;
+    const look = () => {
+      if (foundRef.current) return;
+      findDymoPrinter().then((found) => {
+        if (found) {
+          foundRef.current = true;
+          readyRef.current?.(found);
+        }
+      }).catch(() => {});
+    };
+    window.addEventListener('focus', look);
+    document.addEventListener('visibilitychange', look);
+    return () => {
+      window.removeEventListener('focus', look);
+      document.removeEventListener('visibilitychange', look);
+    };
+  }, [target]);
+
+  if (target) {
+    return (
+      <div className="flex items-start gap-2 rounded-xl border border-success/30 bg-success/5 p-3">
+        <Check className="mt-0.5 h-4 w-4 flex-shrink-0 text-success" />
+        <p className="text-xs leading-relaxed">
+          <span className="font-semibold">This computer is set up.</span> Labels print straight to {target.printer} — no
+          print window and no paper-size choice.
+        </p>
+      </div>
+    );
+  }
+
+  const checkAgain = async () => {
+    setChecking(true);
+    const found = await findDymoPrinter().catch(() => null);
+    setChecking(false);
+    if (found) {
+      foundRef.current = true;
+      readyRef.current?.(found);
+    } else {
+      setWaiting(true);
+    }
+  };
+
+  return (
+    <div className="space-y-2.5 rounded-xl border bg-muted/30 p-3">
+      <div className="flex items-center gap-2">
+        <Printer className="h-4 w-4 text-accent" />
+        <p className="text-xs font-semibold">Set up label printing on this computer</p>
+      </div>
+      <p className="text-xs leading-relaxed text-muted-foreground">
+        One time per computer, so the browser is allowed to talk to the printer on this machine. After that the tags
+        print by themselves.
+      </p>
+      <ol className="ml-4 list-decimal space-y-1 text-xs text-muted-foreground">
+        <li>Open <span className="font-semibold text-foreground">DYMO Connect</span> and leave it running.</li>
+        <li>
+          Click the button below, then choose <span className="font-semibold text-foreground">Advanced → Proceed</span>{' '}
+          on the warning page, and close that tab.
+        </li>
+      </ol>
+      <div className="flex flex-wrap items-center gap-2">
+        <Button
+          size="sm"
+          onClick={() => {
+            setWaiting(true);
+            window.open(TRUST_URL, '_blank', 'noopener');
+          }}
+        >
+          <ExternalLink className="h-3.5 w-3.5" /> Allow printing on this computer
+        </Button>
+        <Button size="sm" variant="ghost" onClick={checkAgain} disabled={checking}>
+          {checking && <Loader2 className="h-3.5 w-3.5 animate-spin" />} Check again
+        </Button>
+      </div>
+      {waiting && (
+        <p className="flex items-center gap-2 text-xs text-muted-foreground">
+          <Loader2 className="h-3.5 w-3.5 animate-spin" /> Waiting for the printer to answer…
+        </p>
+      )}
+      <p className="text-[11px] leading-relaxed text-muted-foreground">
+        Until this is done, the QR code and name tags print through your print window.
+      </p>
+    </div>
+  );
+}
