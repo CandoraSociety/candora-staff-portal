@@ -4,7 +4,9 @@ import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Check, Copy, Loader2, Printer, QrCode } from 'lucide-react';
-import printDymoTags, { dymoServiceStatus, findDymoPrinter, printDymoCheckinQr } from '@/lib/dymoPrint';
+import printDymoTags, { findDymoPrinter, printDymoCheckinQr } from '@/lib/dymoPrint';
+import printGiftShopCheckinQr from '@/lib/printGiftShopCheckinQr';
+import { useOrgSettings } from '@/lib/useOrgSettings';
 import { newInviteToken, PUBLIC_APP_ORIGIN } from '@/lib/giftShopInvites';
 import { qrImageUrl } from '@/lib/giftShopElf';
 import GiftShopNameTag from '@/components/winterwonderland/GiftShopNameTag';
@@ -28,6 +30,7 @@ export default function GiftShopCheckinQrDialog({ open, onOpenChange }) {
   const [copied, setCopied] = useState(false);
   const [qrPrint, setQrPrint] = useState('idle');
 
+  const { logoUrl } = useOrgSettings();
   const dymoRef = useRef(null);
   const handledRef = useRef('');
   const handlerRef = useRef(null);
@@ -166,17 +169,15 @@ export default function GiftShopCheckinQrDialog({ open, onOpenChange }) {
   const printQr = async () => {
     setError('');
     setQrPrint('printing');
-    const target = dymoRef.current || await refreshDymo();
-    if (!target) {
-      setQrPrint('idle');
-      const status = await dymoServiceStatus().catch(() => 'unreachable');
-      setError(status === 'no-printers'
-        ? 'DYMO Connect is running on this computer but reports no LabelWriter printer. Check the printer is switched on and connected, then print again.'
-        : 'DYMO Connect could not be reached from this browser, so the QR code cannot be printed.');
-      return;
-    }
+    // When DYMO Connect cannot be reached from this browser, the label still
+    // prints: the browser's own print window lists the same LabelWriter.
+    const target = dymoRef.current;
     try {
-      await printDymoCheckinQr(link, target);
+      if (target) {
+        await printDymoCheckinQr(link, target);
+      } else {
+        await printGiftShopCheckinQr({ link, qrSrc: qrImageUrl(link, 600), logoUrl });
+      }
       setQrPrint('printed');
       setTimeout(() => setQrPrint('idle'), 4000);
     } catch (err) {
@@ -266,7 +267,7 @@ export default function GiftShopCheckinQrDialog({ open, onOpenChange }) {
               <p className="text-xs text-muted-foreground">
                 {dymo
                   ? `Name tags print straight to ${dymo.printer} on this computer.`
-                  : 'DYMO Connect is not reachable from this browser, so tags will not print by themselves. Start DYMO Connect, or print the tag with the button below.'}
+                  : 'DYMO Connect is not reachable from this browser, so the QR code and name tags print through your print window — choose the DYMO LabelWriter there.'}
               </p>
               {!dymo && (
                 <Button size="sm" variant="ghost" onClick={checkAgain} className="flex-shrink-0 text-xs">
