@@ -4,7 +4,7 @@ import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Check, Copy, Loader2, Printer, QrCode } from 'lucide-react';
-import printDymoTags, { findDymoPrinter, printDymoCheckinQr } from '@/lib/dymoPrint';
+import printDymoTags, { dymoServiceStatus, findDymoPrinter, printDymoCheckinQr } from '@/lib/dymoPrint';
 import { newInviteToken, PUBLIC_APP_ORIGIN } from '@/lib/giftShopInvites';
 import { qrImageUrl } from '@/lib/giftShopElf';
 import GiftShopNameTag from '@/components/winterwonderland/GiftShopNameTag';
@@ -146,17 +146,37 @@ export default function GiftShopCheckinQrDialog({ open, onOpenChange }) {
     setTimeout(() => setCopied(false), 2000);
   };
 
+  // Look for the DYMO printer again — DYMO Connect is often started (or allowed
+  // in the browser) after this dialog was already opened.
+  const refreshDymo = async () => {
+    const target = await findDymoPrinter().catch(() => null);
+    dymoRef.current = target;
+    setDymo(target);
+    return target;
+  };
+
+  const checkAgain = async () => {
+    setError('');
+    const target = await refreshDymo();
+    if (!target) setError('DYMO Connect is still not reachable from this browser.');
+  };
+
   // Prints this desk's own QR code on a label, so a fresh sticker can be put
   // over the old one whenever the code changes.
   const printQr = async () => {
     setError('');
-    if (!dymoRef.current) {
-      setError('DYMO Connect is not running on this computer, so the QR code cannot be printed. Start DYMO Connect, then print again.');
+    setQrPrint('printing');
+    const target = dymoRef.current || await refreshDymo();
+    if (!target) {
+      setQrPrint('idle');
+      const status = await dymoServiceStatus().catch(() => 'unreachable');
+      setError(status === 'no-printers'
+        ? 'DYMO Connect is running on this computer but reports no LabelWriter printer. Check the printer is switched on and connected, then print again.'
+        : 'DYMO Connect could not be reached from this browser, so the QR code cannot be printed.');
       return;
     }
-    setQrPrint('printing');
     try {
-      await printDymoCheckinQr(link, dymoRef.current);
+      await printDymoCheckinQr(link, target);
       setQrPrint('printed');
       setTimeout(() => setQrPrint('idle'), 4000);
     } catch (err) {
@@ -192,7 +212,26 @@ export default function GiftShopCheckinQrDialog({ open, onOpenChange }) {
           guardian — prints here automatically.
         </p>
 
-        {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+        {error && (
+          <div className="space-y-1.5">
+            <p role="alert" className="text-sm text-destructive">{error}</p>
+            {!dymo && (
+              <p className="text-xs leading-relaxed text-muted-foreground">
+                Make sure DYMO Connect is open on this computer. Then{' '}
+                <a
+                  href="https://localhost:41951/DYMO/DLS/Printing/GetPrinters"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="font-semibold text-accent underline"
+                >
+                  open the printer page
+                </a>{' '}
+                and accept the security warning so this browser is allowed to talk to the printer — if the browser
+                asks about devices on your local network, choose Allow. Then print again.
+              </p>
+            )}
+          </div>
+        )}
 
         {!session ? (
           <p className="flex items-center gap-2 py-6 text-sm text-muted-foreground">
@@ -223,11 +262,18 @@ export default function GiftShopCheckinQrDialog({ open, onOpenChange }) {
               </Button>
             </div>
 
-            <p className="text-xs text-muted-foreground">
-              {dymo
-                ? `Name tags print straight to ${dymo.printer} on this computer.`
-                : 'DYMO Connect is not running on this computer, so tags will not print by themselves. Start DYMO Connect, or print the tag with the button below.'}
-            </p>
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-xs text-muted-foreground">
+                {dymo
+                  ? `Name tags print straight to ${dymo.printer} on this computer.`
+                  : 'DYMO Connect is not reachable from this browser, so tags will not print by themselves. Start DYMO Connect, or print the tag with the button below.'}
+              </p>
+              {!dymo && (
+                <Button size="sm" variant="ghost" onClick={checkAgain} className="flex-shrink-0 text-xs">
+                  Check again
+                </Button>
+              )}
+            </div>
 
             {arrival ? (
               <div className="space-y-3 rounded-xl border p-3">

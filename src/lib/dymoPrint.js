@@ -27,23 +27,42 @@ const callService = async (base, path, init = {}, timeout = 5000) => {
   }
 };
 
-// Returns { base, printer } for the DYMO printer, or null when DYMO Connect is
-// not running on this computer (the browser print window is used instead).
-export async function findDymoPrinter() {
+// Ask the DYMO service on this computer for its printers. `answered` tells the
+// caller whether the service replied at all, so a computer with no printer
+// plugged in reads differently from one the browser cannot reach.
+const probeService = async () => {
+  let answered = false;
   for (const base of SERVICES) {
     try {
-      const xml = await callService(base, '/GetPrinters', {}, 3000);
+      const xml = await callService(base, '/GetPrinters', {}, 8000);
+      answered = true;
       const doc = new DOMParser().parseFromString(xml, 'text/xml');
       const names = Array.from(doc.getElementsByTagName('LabelWriterPrinter'))
         .map(printer => printer.getElementsByTagName('Name')[0]?.textContent?.trim())
         .filter(Boolean);
       if (!names.length) continue;
-      return { base, printer: names.find(name => /550/i.test(name)) || names[0] };
+      return { target: { base, printer: names.find(name => /550/i.test(name)) || names[0] }, answered };
     } catch {
-      // Service not installed or not reachable — try the next address.
+      // Service not installed, not running, or the browser has not been allowed
+      // to talk to it yet — try the next address.
     }
   }
-  return null;
+  return { target: null, answered };
+};
+
+// Returns { base, printer } for the DYMO printer, or null when DYMO Connect is
+// not reachable from this browser (the browser print window is used instead).
+// Called again right before printing, so DYMO Connect started after the page
+// was opened is still picked up.
+export async function findDymoPrinter() {
+  return (await probeService()).target;
+}
+
+// Why the printer was not found: 'ok' | 'no-printers' | 'unreachable'.
+export async function dymoServiceStatus() {
+  const { target, answered } = await probeService();
+  if (target) return 'ok';
+  return answered ? 'no-printers' : 'unreachable';
 }
 
 const send = async (target, labelXml, who) => {
