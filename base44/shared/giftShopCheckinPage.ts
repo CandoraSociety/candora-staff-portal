@@ -139,7 +139,7 @@ export function renderCheckinDonePage({ family = {} } = {}) {
       <div class="card center">
         <div class="tick">✓</div>
         <h2>You’re checked in, ${escapeHtml(family.guardian_name || '')}</h2>
-        <p class="lede">Your parent or guardian name tag is printing at the desk. Please wait there and a volunteer will take you to the shop.</p>
+        <p class="lede">Your check-in has been sent to the desk. Please wait there while a volunteer gives you your name tags and takes you to the shop.</p>
         ${names.length ? `<p><strong>Shopping with: ${names.map(escapeHtml).join(', ')}</strong></p>` : ''}
       </div>
     `,

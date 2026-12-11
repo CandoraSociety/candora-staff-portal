@@ -6,6 +6,7 @@ import GiftShopFamilyCard from '@/components/winterwonderland/GiftShopFamilyCard
 import GiftShopMessageDialog from '@/components/winterwonderland/GiftShopMessageDialog';
 import GiftShopCheckInDialog from '@/components/winterwonderland/GiftShopCheckInDialog';
 import GiftShopCheckinQrDialog from '@/components/winterwonderland/GiftShopCheckinQrDialog';
+import GiftShopDeskPrintStatus from '@/components/winterwonderland/GiftShopDeskPrintStatus';
 import GiftShopSlotBoard from '@/components/winterwonderland/GiftShopSlotBoard';
 import { useGiftShopRegistrations } from '@/lib/useGiftShopRegistrations';
 import { useGiftShopTexts } from '@/lib/useGiftShopTexts';
@@ -88,6 +89,8 @@ export default function GiftShopSignIn({ standalone = false }) {
           )}
         </div>
       </div>
+
+      <GiftShopDeskPrintStatus onOpen={() => setQrOpen(true)} />
 
       {isLoading ? (
         <Card><CardContent className="pt-6"><p className="text-sm text-muted-foreground">Loading registrations…</p></CardContent></Card>

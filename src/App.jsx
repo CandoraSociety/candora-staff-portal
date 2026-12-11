@@ -12,6 +12,7 @@ import TrainingPill from '@/components/training/TrainingPill';
 import TrainingMirror from '@/components/training/TrainingMirror';
 import TrainingPresenter from '@/components/training/TrainingPresenter';
 import TrainingTourProvider from '@/components/training/TrainingTourProvider';
+import GiftShopCheckinDeskProvider from '@/components/winterwonderland/GiftShopCheckinDeskProvider';
 import { TabProvider } from '@/lib/tabContext';
 
 // Public portal pages
@@ -627,7 +628,7 @@ const AuthenticatedApp = () => {
       <Route path="/mfa" element={<Mfa />} />
       
       <Route element={<ProtectedRoute unauthenticatedElement={<Navigate to="/login" replace />} />}>
-        <Route element={<TrainingTourProvider><KeepAliveOutlet /><TrainingPill /><TrainingMirror /><TrainingPresenter /></TrainingTourProvider>}>
+        <Route element={<GiftShopCheckinDeskProvider><TrainingTourProvider><KeepAliveOutlet /><TrainingPill /><TrainingMirror /><TrainingPresenter /></TrainingTourProvider></GiftShopCheckinDeskProvider>}>
         <Route element={<AppLayout />}>
           <Route path="/" element={<Dashboard />} />
           <Route path="/portal" element={<Portal />} />

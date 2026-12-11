@@ -1,146 +1,37 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { base44 } from '@/api/base44Client';
+import React, { useEffect, useState } from 'react';
+import useGiftShopCheckinDesk from '@/lib/giftShopCheckinDeskContext';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Check, Copy, Loader2, Printer, QrCode } from 'lucide-react';
-import printDymoTags, { findDymoPrinter, printDymoCheckinQr } from '@/lib/dymoPrint';
+import { printDymoCheckinQr } from '@/lib/dymoPrint';
 import printGiftShopCheckinQr from '@/lib/printGiftShopCheckinQr';
 import { useOrgSettings } from '@/lib/useOrgSettings';
-import { newInviteToken, PUBLIC_APP_ORIGIN } from '@/lib/giftShopInvites';
+import { PUBLIC_APP_ORIGIN } from '@/lib/giftShopInvites';
 import { qrImageUrl } from '@/lib/giftShopElf';
 import GiftShopNameTag from '@/components/winterwonderland/GiftShopNameTag';
 import GiftShopGuardianTag from '@/components/winterwonderland/GiftShopGuardianTag';
 import GiftShopPrinterSetup from '@/components/winterwonderland/GiftShopPrinterSetup';
-import printGiftShopLabels from '@/lib/printGiftShopLabels';
+
 
 // The check-in QR code for this desk computer. The family scans it on their
 // phone, types their six-digit code and their name; the arrival lands on this
 // computer, which prints the parent or guardian name tag to the DYMO attached
 // to it — no computer ever needs to be identified, because DYMO Connect only
 // ever talks to the printer on the machine the page is open on.
-const TOKEN_KEY = 'kgs_checkin_desk_token';
 const checkinLink = (token) => `${PUBLIC_APP_ORIGIN}/functions/giftShopCheckinForm?t=${token}`;
 
 export default function GiftShopCheckinQrDialog({ open, onOpenChange }) {
-  const [session, setSession] = useState(null);
-  const [dymo, setDymo] = useState(null);
-  const [arrival, setArrival] = useState(null);
-  const [printState, setPrintState] = useState('idle');
-  const [error, setError] = useState('');
+  const { session, dymo, arrival, printState, error, setError, openDesk, retryPrint, handlePrinterReady } = useGiftShopCheckinDesk();
   const [copied, setCopied] = useState(false);
   const [qrPrint, setQrPrint] = useState('idle');
-
   const { logoUrl } = useOrgSettings();
-  const dymoRef = useRef(null);
-  const handledRef = useRef('');
-  const handlerRef = useRef(null);
-  const tagRef = useRef(null);
 
-  // Opens (or reuses) this computer's desk session, and finds the DYMO printer.
+  // Opening or closing the QR window never resets a waiting print or stops
+  // this computer's listener; the persistent desk owns both.
   useEffect(() => {
-    if (!open) return undefined;
-    let alive = true;
-    setError('');
-    setArrival(null);
-    setPrintState('idle');
-    setCopied(false);
-    setQrPrint('idle');
-    setSession(null);
-    handledRef.current = '';
-
-    (async () => {
-      const target = await findDymoPrinter().catch(() => null);
-      if (!alive) return;
-      dymoRef.current = target;
-      setDymo(target);
-
-      const saved = localStorage.getItem(TOKEN_KEY);
-      const found = saved
-        ? (await base44.entities.GiftShopDeskSession.filter({ token: saved }).catch(() => []) || [])[0]
-        : null;
-
-      let record = found && found.status === 'active' ? found : null;
-      if (!record) {
-        record = await base44.entities.GiftShopDeskSession.create({
-          token: newInviteToken(),
-          desk_name: 'Kids Gift Shop check-in',
-          printer_name: target?.printer || '',
-          status: 'active',
-          last_seen_at: new Date().toISOString(),
-        });
-        localStorage.setItem(TOKEN_KEY, record.token);
-      }
-      if (alive) setSession(record);
-    })().catch((err) => {
-      if (alive) setError(`Could not open the check-in desk: ${err.message}`);
-    });
-
-    return () => { alive = false; };
+    if (open) openDesk();
   }, [open]);
-
-  // A family has submitted their name at this desk: print their name tag here.
-  const handleArrival = async (record) => {
-    if (!record?.arrival_at || record.printed_at) return;
-    if (record.arrival_at === handledRef.current) return;
-    handledRef.current = record.arrival_at;
-
-    const ids = record.arrival_registration_ids || [];
-    const rows = ids.length
-      ? await base44.entities.ProgramRegistration.filter({ id: { $in: ids } }).catch(() => [])
-      : [];
-    if (!rows?.length) return;
-
-    const family = {
-      guardian_name: record.arrival_guardian_name || '',
-      time_slot: rows[0].time_slot || '',
-      children: rows,
-    };
-    setArrival(family);
-    setError('');
-
-    if (!dymoRef.current) {
-      setPrintState('needs_print');
-      return;
-    }
-
-    setPrintState('printing');
-    try {
-      // One tag per child, then the parent or guardian's own tag — the same
-      // stickers the desk hands out when it signs a family in by hand.
-      await printDymoTags(rows, dymoRef.current, [family]);
-      await base44.entities.GiftShopDeskSession.update(record.id, { printed_at: new Date().toISOString() });
-      setPrintState('printed');
-    } catch (err) {
-      setPrintState('error');
-      setError(`Could not print the name tags: ${err.message}`);
-    }
-  };
-  handlerRef.current = handleArrival;
-
-  // Live updates from the phone, with a slow safety net in case one is missed.
-  useEffect(() => {
-    if (!session?.id) return undefined;
-    let alive = true;
-    handlerRef.current?.(session);
-
-    const unsubscribe = base44.entities.GiftShopDeskSession.subscribe((event) => {
-      const data = event?.data;
-      if (!alive || data?.id !== session.id) return;
-      handlerRef.current?.(data);
-    });
-
-    const poll = setInterval(async () => {
-      const fresh = await base44.entities.GiftShopDeskSession.get(session.id).catch(() => null);
-      if (alive && fresh) handlerRef.current?.(fresh);
-    }, 8000);
-
-    return () => {
-      alive = false;
-      if (typeof unsubscribe === 'function') unsubscribe();
-      clearInterval(poll);
-    };
-  }, [session?.id]);
 
   const link = session ? checkinLink(session.token) : '';
 
@@ -150,14 +41,6 @@ export default function GiftShopCheckinQrDialog({ open, onOpenChange }) {
     setTimeout(() => setCopied(false), 2000);
   };
 
-  // The printer answered on this computer: from here on every label prints
-  // straight to it, with no print window.
-  const handlePrinterReady = (target) => {
-    dymoRef.current = target;
-    setDymo(target);
-    setError('');
-  };
-
   // Prints this desk's own QR code on a label, so a fresh sticker can be put
   // over the old one whenever the code changes.
   const printQr = async () => {
@@ -165,7 +48,7 @@ export default function GiftShopCheckinQrDialog({ open, onOpenChange }) {
     setQrPrint('printing');
     // When DYMO Connect cannot be reached from this browser, the label still
     // prints: the browser's own print window lists the same LabelWriter.
-    const target = dymoRef.current;
+    const target = dymo;
     try {
       if (target) {
         await printDymoCheckinQr(link, target);
@@ -177,20 +60,6 @@ export default function GiftShopCheckinQrDialog({ open, onOpenChange }) {
     } catch (err) {
       setQrPrint('idle');
       setError(`Could not print the QR code: ${err.message}`);
-    }
-  };
-
-  // Without DYMO Connect the tag still prints, through the browser's print window.
-  const printThroughBrowser = async () => {
-    setError('');
-    setPrintState('printing');
-    try {
-      await printGiftShopLabels(tagRef.current);
-      await base44.entities.GiftShopDeskSession.update(session.id, { printed_at: new Date().toISOString() });
-      setPrintState('printed');
-    } catch (err) {
-      setPrintState('error');
-      setError(`Could not print the name tags: ${err.message}`);
     }
   };
 
@@ -257,16 +126,16 @@ export default function GiftShopCheckinQrDialog({ open, onOpenChange }) {
                 )}
                 {printState === 'printed' && (
                   <p className="flex items-center gap-2 text-sm font-semibold text-success">
-                    <Check className="h-4 w-4" /> Name tags printed
+                    <Check className="h-4 w-4" /> Name tags sent to the printer
                   </p>
                 )}
-                {printState === 'needs_print' && (
-                  <Button size="sm" onClick={printThroughBrowser}>
-                    <Printer className="h-3.5 w-3.5" /> Print these name tags
+                {['needs_print', 'error'].includes(printState) && (
+                  <Button size="sm" onClick={retryPrint}>
+                    <Printer className="h-3.5 w-3.5" /> Retry sending name tags
                   </Button>
                 )}
 
-                <div ref={tagRef} className="flex flex-col items-center gap-2 rounded-lg bg-white p-2">
+                <div className="flex flex-col items-center gap-2 rounded-lg bg-card p-2">
                   {(arrival.children || []).map(child => (
                     <GiftShopNameTag key={child.id} tag={child} />
                   ))}

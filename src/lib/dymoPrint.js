@@ -6,64 +6,8 @@ import buildTagLabelXml, { buildGuardianLabelXml, buildCheckinQrLabelXml } from 
 import dymoQrImage, { dymoQrImageFromLink } from '@/lib/dymoQrImage';
 import { dymoLogoImage } from '@/lib/dymoImage';
 
-// DYMO Connect answers on localhost; newer builds use https, older ones http.
-const SERVICES = ['https://localhost:41951', 'http://localhost:41951'];
-const PRINT_PATH = '/DYMO/DLS/Printing';
-
-const callService = async (base, path, init = {}, timeout = 5000) => {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeout);
-  try {
-    const response = await fetch(`${base}${PRINT_PATH}${path}`, { ...init, signal: controller.signal });
-    const answer = await response.text();
-    if (!response.ok) {
-      const detail = new DOMParser().parseFromString(answer, 'text/html').body.textContent
-        ?.replace(/\s+/g, ' ').trim().slice(0, 500);
-      throw new Error(`DYMO service answered ${response.status}${detail ? `: ${detail}` : ''}`);
-    }
-    return answer;
-  } finally {
-    clearTimeout(timer);
-  }
-};
-
-// Ask the DYMO service on this computer for its printers. `answered` tells the
-// caller whether the service replied at all, so a computer with no printer
-// plugged in reads differently from one the browser cannot reach.
-const probeService = async () => {
-  let answered = false;
-  for (const base of SERVICES) {
-    try {
-      const xml = await callService(base, '/GetPrinters', {}, 8000);
-      answered = true;
-      const doc = new DOMParser().parseFromString(xml, 'text/xml');
-      const names = Array.from(doc.getElementsByTagName('LabelWriterPrinter'))
-        .map(printer => printer.getElementsByTagName('Name')[0]?.textContent?.trim())
-        .filter(Boolean);
-      if (!names.length) continue;
-      return { target: { base, printer: names.find(name => /550/i.test(name)) || names[0] }, answered };
-    } catch {
-      // Service not installed, not running, or the browser has not been allowed
-      // to talk to it yet — try the next address.
-    }
-  }
-  return { target: null, answered };
-};
-
-// Returns { base, printer } for the DYMO printer, or null when DYMO Connect is
-// not reachable from this browser (the browser print window is used instead).
-// Called again right before printing, so DYMO Connect started after the page
-// was opened is still picked up.
-export async function findDymoPrinter() {
-  return (await probeService()).target;
-}
-
-// Why the printer was not found: 'ok' | 'no-printers' | 'unreachable'.
-export async function dymoServiceStatus() {
-  const { target, answered } = await probeService();
-  if (target) return 'ok';
-  return answered ? 'no-printers' : 'unreachable';
-}
+import { callService } from '@/lib/dymoService';
+export { findDymoPrinter, dymoServiceStatus } from '@/lib/dymoService';
 
 const send = async (target, labelXml, who) => {
   // All four fields are required, including the blank print settings.

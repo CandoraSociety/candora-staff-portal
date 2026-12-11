@@ -72,8 +72,8 @@ export default function GiftShopPrinterSetup({ target, onReady }) {
       <div className="flex items-start gap-2 rounded-xl border border-success/30 bg-success/5 p-3">
         <Check className="mt-0.5 h-4 w-4 flex-shrink-0 text-success" />
         <p className="text-xs leading-relaxed">
-          <span className="font-semibold">This computer is set up.</span> Labels print straight to {target.printer} — no
-          print window and no paper-size choice.
+          <span className="font-semibold">Printer connected.</span> Labels are sent straight to {target.printer} at
+          their saved size, without a print window. Keep Candora 360 open on this computer for QR check-ins.
         </p>
       </div>
     );
@@ -98,8 +98,8 @@ export default function GiftShopPrinterSetup({ target, onReady }) {
         <p className="text-xs font-semibold">Set up label printing on this computer</p>
       </div>
       <p className="text-xs leading-relaxed text-muted-foreground">
-        One time per computer, so the browser is allowed to talk to the printer on this machine. After that the tags
-        print by themselves.
+        Allow this browser to reach the printer on this computer. If it asks for local network or nearby device
+        access, choose Allow. This permission is separate from accepting the printer's security certificate.
       </p>
       <ol className="ml-4 list-decimal space-y-1 text-xs text-muted-foreground">
         <li>Open <span className="font-semibold text-foreground">DYMO Connect</span> and leave it running.</li>
@@ -128,7 +128,7 @@ export default function GiftShopPrinterSetup({ target, onReady }) {
         </p>
       )}
       <p className="text-[11px] leading-relaxed text-muted-foreground">
-        Until this is done, the QR code and name tags print through your print window.
+        QR check-ins wait here until a DYMO is connected. Connecting it sends the waiting name tags automatically.
       </p>
     </div>
   );
