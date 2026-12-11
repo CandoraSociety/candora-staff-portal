@@ -30,12 +30,12 @@ export function rosterTermLabel(member) {
   return `Year ${Math.min(years, differenceInYears(today, start) + 1)} of ${years} (${range})`;
 }
 
-export function rosterDetails(member) {
+export function rosterDetails(member, { includeBoardSince = true, includeTerm = true } = {}) {
   return [
     ["Occupation", member.occupation || "—"],
     ["Contact", [member.email, formatPhone(member.phone)].filter(Boolean).join("  ·  ") || "—"],
-    ...(member.board_start_date ? [["On board since", monthYear(member.board_start_date)]] : []),
-    ["Term", rosterTermLabel(member)],
+    ...(includeBoardSince && member.board_start_date ? [["On board since", monthYear(member.board_start_date)]] : []),
+    ...(includeTerm ? [["Term", rosterTermLabel(member)]] : []),
     ...(member.committee ? [["Committee", member.committee]] : []),
   ];
 }

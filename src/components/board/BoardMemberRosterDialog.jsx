@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Download, Loader2, X } from "lucide-react";
+import { Checkbox } from "@/components/ui/checkbox";
 import { rosterDetails } from "@/lib/boardMemberRoster";
 import { buildBoardMemberRosterPdf } from "@/lib/boardMemberRosterPdf";
 import { useOrgSettings } from "@/lib/useOrgSettings";
@@ -9,6 +10,8 @@ const ROLE_ORDER = ["Chair", "Vice-Chair", "Treasurer", "Secretary", "Director",
 export default function BoardMemberRosterDialog({ open, onClose, members }) {
   const [downloading, setDownloading] = useState(false);
   const [error, setError] = useState("");
+  const [includeBoardSince, setIncludeBoardSince] = useState(true);
+  const [includeTerm, setIncludeTerm] = useState(true);
   const { logoUrl } = useOrgSettings();
 
   if (!open) return null;
@@ -27,7 +30,7 @@ export default function BoardMemberRosterDialog({ open, onClose, members }) {
     setDownloading(true);
     setError("");
     try {
-      await buildBoardMemberRosterPdf({ members: sorted, logoUrl });
+      await buildBoardMemberRosterPdf({ members: sorted, logoUrl, includeBoardSince, includeTerm });
     } catch (err) {
       setError(err.message || "Could not build the PDF. Please try again.");
     } finally {
@@ -51,6 +54,26 @@ export default function BoardMemberRosterDialog({ open, onClose, members }) {
           </div>
         </div>
 
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-2 border-b border-border bg-muted/30 px-5 py-3">
+          <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Include</p>
+          <label htmlFor="roster-board-since" className="flex cursor-pointer items-center gap-2 text-sm">
+            <Checkbox
+              id="roster-board-since"
+              checked={includeBoardSince}
+              onCheckedChange={(value) => setIncludeBoardSince(value === true)}
+            />
+            On board since
+          </label>
+          <label htmlFor="roster-term" className="flex cursor-pointer items-center gap-2 text-sm">
+            <Checkbox
+              id="roster-term"
+              checked={includeTerm}
+              onCheckedChange={(value) => setIncludeTerm(value === true)}
+            />
+            Term
+          </label>
+        </div>
+
         <div className="max-h-[70vh] overflow-y-auto bg-muted/40 p-4">
           <div className="mx-auto max-w-2xl rounded-md bg-white p-6 text-[13px] text-[#141723] shadow-sm">
             <div className="-mx-6 -mt-6 mb-5 flex items-center gap-3 rounded-t-md bg-[#1e2f4d] px-6 py-4 text-white">
@@ -71,7 +94,7 @@ export default function BoardMemberRosterDialog({ open, onClose, members }) {
                         <p className="text-[10px] font-bold uppercase tracking-wide text-[#a8830a]">{member.role}</p>
                       </div>
                       <dl className="mt-2 space-y-1.5">
-                        {rosterDetails(member).map(([key, value]) => (
+                        {rosterDetails(member, { includeBoardSince, includeTerm }).map(([key, value]) => (
                           <div key={key} className="flex gap-3">
                             <dt className="w-24 shrink-0 text-[9px] font-bold uppercase leading-4 tracking-wide text-[#5f6373]">{key}</dt>
                             <dd className="min-w-0 break-words leading-4">{value}</dd>

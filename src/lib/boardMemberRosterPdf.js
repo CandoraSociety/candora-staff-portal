@@ -13,7 +13,14 @@ const RULE = [226, 229, 236];
  * The board member roster — one letterhead page (or more) listing every board
  * member with their role, occupation, contact details, term and committee.
  */
-export async function buildBoardMemberRosterPdf({ members, orgName = "Candora Society of Edmonton", logoUrl }) {
+export async function buildBoardMemberRosterPdf({
+  members,
+  orgName = "Candora Society of Edmonton",
+  logoUrl,
+  includeBoardSince = true,
+  includeTerm = true,
+}) {
+  const detailsFor = (member) => rosterDetails(member, { includeBoardSince, includeTerm });
   const doc = new jsPDF({ unit: "pt", format: "letter", compress: true });
   const pageW = doc.internal.pageSize.getWidth();
   const pageH = doc.internal.pageSize.getHeight();
@@ -68,7 +75,7 @@ export async function buildBoardMemberRosterPdf({ members, orgName = "Candora So
     Math.max(
       92,
       ...members.flatMap((member) =>
-        rosterDetails(member).map(([key]) => doc.getTextWidth(key.toUpperCase()) + 16)
+        detailsFor(member).map(([key]) => doc.getTextWidth(key.toUpperCase()) + 16)
       )
     )
   );
@@ -102,7 +109,7 @@ export async function buildBoardMemberRosterPdf({ members, orgName = "Candora So
     data.forEach((member) => {
       const name = member.full_name || "Unnamed member";
       const role = (member.role || "").toUpperCase();
-      const rows = rosterDetails(member).map(([key, value]) => [
+      const rows = detailsFor(member).map(([key, value]) => [
         key,
         doc.splitTextToSize(String(value), valueW),
       ]);
