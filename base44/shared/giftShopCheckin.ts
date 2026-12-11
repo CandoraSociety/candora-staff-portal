@@ -219,11 +219,23 @@ export async function deskSubmit(base44, { sessionToken, code, guardianName, gua
   await base44.entities.ProgramRegistration.bulkUpdate(patches);
   const rows = lookup.rows.map(row => ({ ...row, ...patches.find(patch => patch.id === row.id) }));
 
+  // Keep one durable request per family; a later check-in must never overwrite
+  // labels that are still waiting for the printer on the desk computer.
+  await base44.entities.GiftShopPrintJob.create({
+    desk_session_id: lookup.session.id,
+    desk_owner_id: lookup.session.created_by_id,
+    arrival_at: stampedAt,
+    guardian_name: name,
+    registration_ids: lookup.rows.map(row => row.id),
+    status: 'pending',
+    sent_label_keys: [],
+  });
+
   await base44.entities.GiftShopDeskSession.update(lookup.session.id, {
     arrival_guardian_name: name,
     arrival_code: lookup.code,
     arrival_registration_ids: lookup.rows.map(row => row.id),
-    arrival_at: new Date().toISOString(),
+    arrival_at: stampedAt,
     printed_at: null,
     failed_lookups: 0,
     last_failed_at: null,

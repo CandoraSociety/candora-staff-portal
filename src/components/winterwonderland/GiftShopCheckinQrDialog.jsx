@@ -100,7 +100,7 @@ export default function GiftShopCheckinQrDialog({ open, onOpenChange }) {
               </Button>
             </div>
 
-            <GiftShopPrinterSetup target={dymo} onReady={handlePrinterReady} />
+            <GiftShopPrinterSetup target={dymo} onReady={handlePrinterReady} deskToken={session.token} />
 
             {arrival ? (
               <div className="space-y-3 rounded-xl border p-3">

@@ -2,17 +2,17 @@ import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Check, ExternalLink, Loader2, Printer } from "lucide-react";
 import { findDymoPrinter } from "@/lib/dymoPrint";
+import GiftShopPrinterWindowHelp from '@/components/winterwonderland/GiftShopPrinterWindowHelp';
 
 // DYMO Connect is a small service running on the computer itself, behind a
 // self-signed certificate, so a browser refuses to talk to it until that
 // computer has been allowed once. This panel is that one step: a single button
 // opens the printer page, then the panel waits and switches itself on the
-// moment the printer answers — after which every label prints straight to the
-// printer with no print window and no paper-size choice, on that computer, for
-// good.
+// moment the printer answers. Browser local-network permission is separate:
+// no webpage can grant that permission on the user's behalf.
 const TRUST_URL = 'https://127.0.0.1:41951/DYMO/DLS/Printing/GetPrinters';
 
-export default function GiftShopPrinterSetup({ target, onReady }) {
+export default function GiftShopPrinterSetup({ target, onReady, deskToken }) {
   const [waiting, setWaiting] = useState(false);
   const [checking, setChecking] = useState(false);
   const foundRef = useRef(false);
@@ -101,7 +101,9 @@ export default function GiftShopPrinterSetup({ target, onReady }) {
         Allow this browser to reach the printer on this computer. If it asks for local network or nearby device
         access, choose Allow. This permission is separate from accepting the printer's security certificate.
       </p>
+      <GiftShopPrinterWindowHelp deskToken={deskToken} />
       <ol className="ml-4 list-decimal space-y-1 text-xs text-muted-foreground">
+        <li>In Chrome or Edge, open the site controls beside the address bar → Site settings → Local network access → Allow, then return here.</li>
         <li>Open <span className="font-semibold text-foreground">DYMO Connect</span> and leave its Web Service running. A successful Windows test print checks the driver, not this web connection.</li>
         <li>
           Click the button below, then choose <span className="font-semibold text-foreground">Advanced → Proceed</span>{' '}
@@ -118,8 +120,8 @@ export default function GiftShopPrinterSetup({ target, onReady }) {
         >
           <ExternalLink className="h-3.5 w-3.5" /> Allow printing on this computer
         </Button>
-        <Button size="sm" variant="ghost" onClick={checkAgain} disabled={checking}>
-          {checking && <Loader2 className="h-3.5 w-3.5 animate-spin" />} Check again
+        <Button size="sm" variant="outline" onClick={checkAgain} disabled={checking}>
+          {checking && <Loader2 className="h-3.5 w-3.5 animate-spin" />} Connect printer
         </Button>
       </div>
       {waiting && (

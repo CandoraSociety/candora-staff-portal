@@ -51,14 +51,24 @@ export async function printDymoCheckinQr(link, target) {
 // Prepare every QR before sending anything, then submit each tag exactly once.
 // Never retry a successful job or silently remove the volunteer's QR code.
 // Each family also gets one tag for the parent or guardian, listing their children.
-export default async function printDymoTags(records, target, families = []) {
+export default async function printDymoTags(records, target, families = [], progress = {}) {
   const tags = await prepareGiftShopTags(records);
-  const qrImages = await Promise.all(tags.map(dymoQrImage));
+  const sent = progress.sentLabelKeys || new Set();
+  const waiting = tags.filter(tag => !sent.has(`child:${tag.id}`));
+  const qrImages = await Promise.all(waiting.map(dymoQrImage));
   const logoPng = await dymoLogoImage();
-  for (let index = 0; index < tags.length; index++) {
-    await send(target, buildTagLabelXml(tags[index], { qrPng: qrImages[index], logoPng }), tags[index].child_name || 'this child');
+  const submit = async (key, xml, who) => {
+    if (sent.has(key)) return;
+    await progress.beforeLabel?.(key);
+    await send(target, xml, who);
+    await progress.afterLabel?.(key);
+  };
+  for (let index = 0; index < waiting.length; index++) {
+    const tag = waiting[index];
+    await submit(`child:${tag.id}`, buildTagLabelXml(tag, { qrPng: qrImages[index], logoPng }), tag.child_name || 'this child');
   }
-  for (const family of families) {
-    await send(target, buildGuardianLabelXml(family, { logoPng }), family.guardian_name || 'the parent or guardian');
+  for (let index = 0; index < families.length; index++) {
+    const family = families[index];
+    await submit(`guardian:${index}`, buildGuardianLabelXml(family, { logoPng }), family.guardian_name || 'the parent or guardian');
   }
 }

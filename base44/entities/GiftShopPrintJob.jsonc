@@ -1,0 +1,108 @@
+{
+  "name": "GiftShopPrintJob",
+  "type": "object",
+  "description": "One family's saved Kids Gift Shop label print request. Each arrival keeps its own job until the desk computer has submitted every label to DYMO. Access is limited to the desk owner and admins.",
+  "properties": {
+    "desk_session_id": {
+      "type": "string"
+    },
+    "desk_owner_id": {
+      "type": "string"
+    },
+    "arrival_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "guardian_name": {
+      "type": "string"
+    },
+    "registration_ids": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "pending",
+        "sending",
+        "blocked",
+        "printed"
+      ],
+      "enumColors": [
+        "yellow",
+        "blue",
+        "red",
+        "green"
+      ],
+      "default": "pending"
+    },
+    "sent_label_keys": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "default": []
+    },
+    "in_flight_label_key": {
+      "type": "string"
+    },
+    "last_error": {
+      "type": "string"
+    },
+    "printed_at": {
+      "type": "string",
+      "format": "date-time"
+    }
+  },
+  "required": [
+    "desk_session_id",
+    "desk_owner_id",
+    "arrival_at",
+    "registration_ids"
+  ],
+  "rls": {
+    "read": {
+      "$or": [
+        {
+          "data.desk_owner_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "create": {
+      "$or": [
+        {
+          "data.desk_owner_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "data.desk_owner_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}
