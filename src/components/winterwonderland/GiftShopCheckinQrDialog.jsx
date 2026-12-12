@@ -4,7 +4,8 @@ import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Check, Copy, Loader2, Printer, QrCode } from 'lucide-react';
-import { printDymoCheckinQr, findDymoPrinter, dymoBlockedReason } from '@/lib/dymoPrint';
+import { printDymoCheckinQr, dymoBlockedReason } from '@/lib/dymoPrint';
+import { connectDymoPrinter } from '@/lib/dymoService';
 import { PUBLIC_APP_ORIGIN } from '@/lib/giftShopInvites';
 import { qrImageUrl } from '@/lib/giftShopElf';
 import GiftShopNameTag from '@/components/winterwonderland/GiftShopNameTag';
@@ -44,7 +45,7 @@ export default function GiftShopCheckinQrDialog({ open, onOpenChange }) {
     setError('');
     setQrPrint('printing');
     try {
-      const target = dymo || await findDymoPrinter();
+      const target = dymo || await connectDymoPrinter();
       if (!target) throw new Error(await dymoBlockedReason());
       handlePrinterReady(target);
       await printDymoCheckinQr(link, target);

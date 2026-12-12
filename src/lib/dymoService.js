@@ -1,9 +1,7 @@
 import dymoBrowserAccess, { getDymoPermissionState } from '@/lib/dymoBrowserAccess';
 import discoverDymoPrinter from '@/lib/dymoDiscovery';
-export { default as callService } from '@/lib/dymoTransport';
-let workingBase = null;
+import { hasSavedDymoService } from '@/lib/dymoFramework';
 let discovery = null;
-let attemptVersion = 0;
 let lastResult = null;
 let connectionError = '';
 const connectionListeners = new Set();
@@ -25,42 +23,45 @@ export const subscribeDymoPrinter = (listener) => {
 // surface has just established. A real print failure is reported separately.
 export function rememberDymoPrinter(target) {
   if (!target?.base || !target?.printer) return;
-  workingBase = target.base;
   if (currentTarget?.base === target.base && currentTarget?.printer === target.printer) return;
   currentTarget = target;
   printerListeners.forEach(listener => listener());
 }
 
 async function passiveDiscovery() {
-  // Do not consume a first-time permission prompt from a timer or page load.
-  // Previously those probes were aborted after eight seconds and the Connect
-  // button joined the same request instead of making a fresh one.
+  if (currentTarget) return { target: currentTarget, answered: true };
+  // A new computer must be connected by its click handler, not by a queue
+  // timer racing that click. Only restore a previously authorized service.
   const permission = await getDymoPermissionState();
-  if (permission === 'prompt' || permission === 'denied') {
+  if (permission === 'prompt' || permission === 'denied'
+    || (permission !== 'granted' && !hasSavedDymoService())) {
     return { target: null, answered: false, skipped: true };
   }
-  return discoverDymoPrinter(workingBase);
+  return discoverDymoPrinter();
 }
 
 function probeService(interactive = false) {
-  if (discovery && !interactive) return discovery;
-  const version = ++attemptVersion;
+  // Exactly one SDK initialization. All print surfaces await the same result.
+  // If a passive check skipped permission, an explicit click still connects.
+  if (discovery) return interactive
+    ? discovery.then(result => result.skipped ? probeService(true) : result)
+    : discovery;
   if (interactive) {
     connectionError = '';
     connectionListeners.forEach(listener => listener());
   }
-  const request = (interactive ? discoverDymoPrinter(workingBase, true) : passiveDiscovery()).then(async result => {
-    // A timer that did not make a request must not invent a connection failure.
+  const request = (interactive ? discoverDymoPrinter(true) : passiveDiscovery()).then(async result => {
     if (result.skipped) return result;
     result.reason = result.target ? '' : (!result.answered && await dymoBrowserAccess())
-      || result.error || 'DYMO answered, but did not list a LabelWriter printer.';
-    // A slower background failure must not overwrite a newer explicit attempt.
-    if (version === attemptVersion) {
-      if (result.target) rememberDymoPrinter(result.target);
-      lastResult = result;
-      connectionError = result.reason;
-      connectionListeners.forEach(listener => listener());
+      || result.error || 'DYMO connected, but did not list a LabelWriter printer.';
+    if (result.target) rememberDymoPrinter(result.target);
+    else if (interactive && currentTarget) {
+      currentTarget = null;
+      printerListeners.forEach(listener => listener());
     }
+    lastResult = result;
+    connectionError = result.reason;
+    connectionListeners.forEach(listener => listener());
     return result;
   }).finally(() => { if (discovery === request) discovery = null; });
   discovery = request;
@@ -74,7 +75,7 @@ export async function findDymoPrinter() {
 
 export async function connectDymoPrinter() {
   const result = await probeService(true);
-  return result.target || currentTarget;
+  return result.target;
 }
 
 export async function dymoServiceStatus() {

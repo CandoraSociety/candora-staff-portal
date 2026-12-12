@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import printDymoTags, { findDymoPrinter } from '@/lib/dymoPrint';
+import { connectDymoPrinter } from '@/lib/dymoService';
 import prepareGiftShopTags from '@/lib/prepareGiftShopTags';
 import useDymoPrinter from '@/lib/useDymoPrinter';
 import { giftShopGuardianName, groupGiftShopFamilies } from '@/lib/giftShopFamilies';
@@ -50,7 +51,7 @@ export default function useGiftShopTagPrinting(tags = EMPTY, family) {
     setPrinting(true);
     setPrintError('');
     try {
-      const target = dymo || await findDymoPrinter();
+      const target = dymo || await connectDymoPrinter();
       if (!target) throw new Error('This browser cannot reach DYMO Connect. Connect the printer below; the sign-in remains saved.');
       setDymo(target);
       await printDymoTags(ready, target, families);

@@ -6,27 +6,19 @@ import dymoQrImage, { dymoQrImageFromLink } from '@/lib/dymoQrImage';
 import { dymoLogoImage } from '@/lib/dymoImage';
 import prepareGiftShopTags from '@/lib/prepareGiftShopTags';
 
-import { callService } from '@/lib/dymoService';
+import { initializeDymoFramework } from '@/lib/dymoFramework';
 export { findDymoPrinter, dymoServiceStatus, dymoBlockedReason } from '@/lib/dymoService';
 
 const send = async (target, labelXml, who) => {
-  // All four fields are required. Artwork includes text and QR pixels, so use
-  // graphics quality instead of the text-only raster mode.
-  // Match DYMO's own framework encoding (spaces as %20, not +).
-  const fields = {
-    printerName: target.printer,
-    printParamsXml: '<LabelWriterPrintParams><Copies>1</Copies><PrintQuality>BarcodeAndGraphics</PrintQuality></LabelWriterPrintParams>',
+  // Use the same SDK instance that completed the page's connection handshake.
+  // Keep the existing fixed-size artwork and graphics-quality label settings.
+  const sdk = await initializeDymoFramework();
+  const answer = await sdk.printLabelAsync(
+    target.printer,
+    '<LabelWriterPrintParams><Copies>1</Copies><PrintQuality>BarcodeAndGraphics</PrintQuality></LabelWriterPrintParams>',
     labelXml,
-    labelSetXml: '',
-  };
-  const body = Object.entries(fields)
-    .map(([key, value]) => `${encodeURIComponent(key)}=${encodeURIComponent(value)}`)
-    .join('&');
-  const answer = await callService(target.base, '/PrintLabel', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8' },
-    body,
-  }, 30000);
+    '',
+  );
   // PrintLabel is a void operation: an empty/null response is normal success.
   if (answer === false || /^false$/i.test(String(answer ?? '').trim())) {
     throw new Error(`DYMO did not accept the name tag for ${who}.`);
