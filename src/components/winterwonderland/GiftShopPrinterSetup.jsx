@@ -5,7 +5,7 @@ import GiftShopPrinterWindowHelp from '@/components/winterwonderland/GiftShopPri
 import GiftShopPrinterConnectionError from '@/components/winterwonderland/GiftShopPrinterConnectionError';
 
 export default function GiftShopPrinterSetup({ target, onReady, deskToken }) {
-  const { checking, error, connect } = useDymoConnection(onReady);
+  const { checking, error, reportNote, connect } = useDymoConnection(onReady);
   if (target) return (
     <div className="flex items-start gap-2 rounded-xl border border-success/30 bg-success/5 p-3">
       <Check className="mt-0.5 h-4 w-4 flex-shrink-0 text-success" />
@@ -22,7 +22,7 @@ export default function GiftShopPrinterSetup({ target, onReady, deskToken }) {
         <p className="text-xs font-semibold">Connect label printing</p>
       </div>
       <p className="text-xs leading-relaxed text-muted-foreground">
-        Automatic printing uses DYMO’s browser service and permission on each computer. Press Connect printer and choose Allow if asked. To print without that service, use Print with system dialog instead.
+        Press Connect printer to check automatic printing on this computer. A failed connection does not necessarily mean the printer software is missing. Connection details are saved privately to help identify the failing step.
       </p>
       <GiftShopPrinterWindowHelp deskToken={deskToken} />
       <Button size="sm" onClick={connect} disabled={checking}>
@@ -31,6 +31,7 @@ export default function GiftShopPrinterSetup({ target, onReady, deskToken }) {
       </Button>
       {!checking && <GiftShopPrinterConnectionError />}
       {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
+      {reportNote && <p role="status" className="text-xs text-muted-foreground">{reportNote}</p>}
     </div>
   );
 }

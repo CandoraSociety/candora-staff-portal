@@ -1,3 +1,5 @@
+import { noteDymoStep } from '@/lib/dymoConnectionReport';
+
 // DYMO's documented HTTPS service range. Only a real StatusConnected response
 // authorizes the SDK; a desktop driver or saved printer name is not proof.
 const HOSTS = ['localhost', '127.0.0.1'];
@@ -16,18 +18,26 @@ export function clearDymoWebService() { confirmed = null; }
 
 async function checkStatus(endpoint, signal) {
   const base = `https://${endpoint.host}:${endpoint.port}`;
-  const response = await fetch(`${base}/DYMO/DLS/Printing/StatusConnected`, {
-    mode: 'cors', credentials: 'omit', cache: 'no-store', redirect: 'error', signal,
-  });
-  const text = (await response.text()).trim();
-  if (!response.ok || !/^(true|"true")$/i.test(text)) {
-    const error = new Error(response.ok
-      ? `The service at ${base} answered, but did not confirm that DYMO is ready.`
-      : `DYMO's browser service at ${base} returned HTTP ${response.status}.`);
-    error.answered = true;
+  noteDymoStep('local-service', 'requesting', base);
+  try {
+    const response = await fetch(`${base}/DYMO/DLS/Printing/StatusConnected`, {
+      mode: 'cors', credentials: 'omit', cache: 'no-store', redirect: 'error', signal,
+    });
+    const text = (await response.text()).trim();
+    if (!response.ok || !/^(true|"true")$/i.test(text)) {
+      const error = new Error(response.ok
+        ? `DYMO at ${base} returned an unexpected status: ${text.slice(0, 160) || '(empty response)'}.`
+        : `DYMO's browser service at ${base} returned HTTP ${response.status}.`);
+      error.answered = true;
+      throw error;
+    }
+    noteDymoStep('local-service', 'confirmed', base);
+    return endpoint;
+  } catch (error) {
+    noteDymoStep('local-service', error.name === 'AbortError' ? 'cancelled-or-timed-out' : 'failed',
+      `${base}: ${error.name}: ${error.message}`);
     throw error;
   }
-  return endpoint;
 }
 
 export function connectDymoWebService(interactive = false) {
@@ -46,7 +56,10 @@ export function connectDymoWebService(interactive = false) {
     .catch(failure => {
       const detail = failure.errors?.find(error => error.answered);
       if (detail) throw detail;
-      throw new Error('Candora 360 could not reach DYMO’s browser service on this computer. Desktop printing can still work separately. In DYMO Connect Service, choose Diagnose to check its browser connection. No labels were sent.');
+      const causes = [...new Set((failure.errors || [failure])
+        .filter(error => error.name !== 'AbortError')
+        .map(error => `${error.name}: ${error.message}`))].slice(0, 2).join('; ');
+      throw new Error(`The browser could not complete the connection to DYMO on this computer. ${causes || 'The local-service requests timed out.'} This does not prove DYMO is missing or installed incorrectly. No labels were sent.`);
     })
     .finally(() => {
       clearTimeout(timer);

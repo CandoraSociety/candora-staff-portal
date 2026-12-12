@@ -1,0 +1,182 @@
+{
+  "name": "DymoConnectionReport",
+  "type": "object",
+  "description": "Private technical results of one printer connection attempt. Contains browser and connection stages only, never family records, label contents, tokens or credentials.",
+  "properties": {
+    "outcome": {
+      "type": "string",
+      "enum": [
+        "connected",
+        "failed"
+      ],
+      "enumColors": [
+        "green",
+        "red"
+      ]
+    },
+    "started_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "site_origin": {
+      "type": "string"
+    },
+    "browser": {
+      "type": "string"
+    },
+    "embedded": {
+      "type": "boolean"
+    },
+    "elapsed_ms": {
+      "type": "number"
+    },
+    "error": {
+      "type": "string"
+    },
+    "steps": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "stage": {
+            "type": "string"
+          },
+          "result": {
+            "type": "string"
+          },
+          "detail": {
+            "type": "string"
+          },
+          "elapsed_ms": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "stage",
+          "result"
+        ]
+      }
+    }
+  },
+  "required": [
+    "outcome",
+    "started_at"
+  ],
+  "rls": {
+    "create": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "user"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "super_admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "executive_director"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "manager"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "team_lead"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "frontline_staff"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "board"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "extended"
+          }
+        }
+      ]
+    },
+    "read": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "super_admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "executive_director"
+          }
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "super_admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "executive_director"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "super_admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "executive_director"
+          }
+        }
+      ]
+    }
+  }
+}

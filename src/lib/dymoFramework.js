@@ -1,4 +1,5 @@
 import { clearDymoWebService, connectDymoWebService, getSavedDymoService } from '@/lib/dymoWebService';
+import { noteDymoStep } from '@/lib/dymoConnectionReport';
 
 // Official DYMO Connect SDK, pinned to the vendor's published revision.
 // Loading the SDK does not start discovery or ask for device permission.
@@ -12,6 +13,7 @@ export function loadDymoFramework() {
     return Promise.resolve(window.dymo.label.framework);
   }
   if (loading) return loading;
+  noteDymoStep('connection-library', 'loading');
   loading = new Promise((resolve, reject) => {
     const script = document.createElement('script');
     script.src = SDK_URL;
@@ -24,7 +26,7 @@ export function loadDymoFramework() {
     script.onload = () => {
       clearTimeout(timer);
       const sdk = window.dymo?.label?.framework;
-      if (sdk?.init) resolve(sdk);
+      if (sdk?.init) { noteDymoStep('connection-library', 'loaded', sdk.VERSION || 'version not provided'); resolve(sdk); }
       else { script.remove(); loading = null; reject(new Error('The printer connection library did not load correctly. Press Connect printer again.')); }
     };
     script.onerror = () => {
@@ -51,6 +53,7 @@ export function initializeDymoFramework(interactive = false) {
   if (ready) return Promise.resolve(ready);
   const service = connectDymoWebService(interactive);
   const request = Promise.all([service, loadDymoFramework()]).then(([endpoint, sdk]) => {
+    noteDymoStep('library-initialization', 'starting', `https://${endpoint.host}:${endpoint.port}`);
     // Bind the official SDK to the endpoint that JUST returned DYMO's true
     // status. Do not run its separate, timed legacy-plugin discovery again.
     window.setCachedService(endpoint.port, endpoint.host);
@@ -67,6 +70,7 @@ export function initializeDymoFramework(interactive = false) {
       // init creates the vendor's normal DlsWebService implementation, so
       // enumeration and printing still use its supported commands and parser.
       sdk.init();
+      noteDymoStep('library-initialization', 'completed');
       ready = sdk;
       return sdk;
     } finally {

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { connectDymoPrinter, getDymoPrinterTarget } from '@/lib/dymoService';
+import { connectDymoPrinter, getDymoConnectionError, getDymoPrinterTarget } from '@/lib/dymoService';
+import { startDymoReport, saveDymoReport } from '@/lib/dymoConnectionReport';
 import watchDymoPermission from '@/lib/watchDymoPermission';
 import { loadDymoFramework } from '@/lib/dymoFramework';
 
@@ -7,6 +8,7 @@ import { loadDymoFramework } from '@/lib/dymoFramework';
 export default function useDymoConnection(onReady) {
   const [checking, setChecking] = useState(false);
   const [error, setError] = useState('');
+  const [reportNote, setReportNote] = useState('');
   const busy = useRef(false);
   const retryAfterPermission = useRef(false);
   const readyCallback = useRef(onReady);
@@ -16,18 +18,25 @@ export default function useDymoConnection(onReady) {
     busy.current = true;
     setChecking(true);
     setError('');
+    setReportNote('');
+    startDymoReport();
+    let target = null;
+    let failureMessage = '';
     try {
-      let target;
       do {
         retryAfterPermission.current = false;
         target = await connectDymoPrinter();
       } while (!target && retryAfterPermission.current);
       if (target) readyCallback.current?.(target);
     } catch (failure) {
+      failureMessage = failure.message;
       setError(`The connection check failed: ${failure.message}`);
     } finally {
       busy.current = false;
       setChecking(false);
+      saveDymoReport(target ? 'connected' : 'failed', failureMessage || getDymoConnectionError())
+        .then(report => { if (!target && report) setReportNote('Connection details saved privately for troubleshooting.'); })
+        .catch(() => { if (!target) setReportNote('Connection details could not be saved; the error above is still available.'); });
     }
   }, []);
   useEffect(() => {
@@ -40,5 +49,5 @@ export default function useDymoConnection(onReady) {
     });
     return () => { alive = false; stop(); };
   }, [connect]);
-  return { checking, error, connect };
+  return { checking, error, reportNote, connect };
 }
