@@ -1,25 +1,50 @@
-// Report only restrictions the browser actually confirms. A network error
-// alone cannot distinguish a stopped service from TLS, CORS or device access.
-export default async function dymoBrowserAccess() {
+// Report only what the browser actually confirms. A network error alone cannot
+// distinguish a stopped service from TLS, a certificate this browser has not been
+// shown, or a device-access decision.
+// Chrome and Edge (143+) gate every request to software on this computer behind a
+// per-site permission ("Apps on this device"). It is granted separately for each
+// site the printer desk is opened on, so the preview and candora360.ca each ask once.
+const LOOPBACK_FEATURES = ['private-network-access-loopback', 'loopback-network', 'local-network-access'];
+const PERMISSION_NAMES = ['loopback-network', 'local-network-access', 'private-network-access-loopback'];
+
+function isFramed() {
+  try { return window.self !== window.top; } catch { return true; }
+}
+
+function policyBlocks() {
   const policy = document.permissionsPolicy || document.featurePolicy;
-  const supported = policy?.features?.() || [];
-  const feature = ['loopback-network', 'local-network-access'].find(name => supported.includes(name));
-  if (feature && !policy.allowsFeature(feature)) {
-    return window.self !== window.top
-      ? 'This embedded window is not permitted to access apps on this computer. Open the printer desk in its own window below, then connect there.'
-      : 'The browser’s permissions policy blocks access to apps on this computer. Changing the printer or its cable will not remove this restriction.';
+  if (!policy?.features) return false;
+  let supported = [];
+  try { supported = policy.features() || []; } catch { return false; }
+  return LOOPBACK_FEATURES.some(name => {
+    if (!supported.includes(name)) return false;
+    try { return !policy.allowsFeature(name); } catch { return false; }
+  });
+}
+
+export default async function dymoBrowserAccess() {
+  if (policyBlocks()) {
+    return isFramed()
+      ? 'Printing cannot run inside another page. Chrome and Edge only let a page reach apps on this computer when the page is not embedded — open the printer desk in its own tab with the button below, then connect there.'
+      : 'Chrome or Edge is not letting this page reach apps on this computer. Open the icon beside the address bar → Site settings → Apps on this device → Allow, then reload this page.';
   }
   if (!navigator.permissions?.query) return '';
-  for (const name of ['loopback-network', 'local-network-access']) {
+  for (const name of PERMISSION_NAMES) {
+    let state = '';
     try {
-      const permission = await navigator.permissions.query({ name });
-      if (permission.state === 'denied') {
-        return 'Browser permission to access DYMO on this computer is denied. In the controls beside this page’s address, allow “Apps on this device” (called “Local network access” in older browsers), then reload this page.';
-      }
-      return '';
+      ({ state } = await navigator.permissions.query({ name }));
     } catch {
-      // Unsupported permission names throw; try the older browser name.
+      continue; // Unsupported permission names throw; try the next name.
     }
+    if (state === 'denied') {
+      return 'Chrome or Edge has denied this site access to apps on this computer. Open the icon beside the address bar → Site settings → Apps on this device → Allow, then reload this page.';
+    }
+    if (state === 'prompt') {
+      return isFramed()
+        ? 'Chrome and Edge ask for access to apps on this computer in the site’s own tab, never inside another page. Open the printer desk in its own tab with the button below, then click Connect printer there.'
+        : 'Chrome or Edge has not been asked yet whether this site may reach apps on this computer. Click Connect printer and choose Allow in the browser’s prompt — it only has to be done once on this computer.';
+    }
+    return '';
   }
   return '';
 }
