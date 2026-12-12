@@ -8,6 +8,7 @@ import GiftShopNameTag from '@/components/winterwonderland/GiftShopNameTag';
 import GiftShopGuardianTag from '@/components/winterwonderland/GiftShopGuardianTag';
 
 import GiftShopPrinterSetup from '@/components/winterwonderland/GiftShopPrinterSetup';
+import GiftShopSystemPrintButton from '@/components/winterwonderland/GiftShopSystemPrintButton';
 import { CANDORA_BRAND } from '@/lib/candoraBrand';
 import { elfFormLink, qrImageUrl } from '@/lib/giftShopElf';
 
@@ -43,8 +44,8 @@ export default function GiftShopNameTagSheet({ tags, family, onClose }) {
     window.print();
   };
 
-  // Browser printing is only for the explicitly requested letter-size paper forms.
-  // Name tags always use the direct DYMO route above.
+  // Direct DYMO printing remains automatic. The system-dialog option uses the
+  // same label artwork without requiring DYMO's separate browser service.
 
   // For anyone who would rather work from paper than scan the tag: the same
   // codes, one row per child, on a normal letter page.
@@ -75,6 +76,7 @@ export default function GiftShopNameTagSheet({ tags, family, onClose }) {
             <Printer className="h-3.5 w-3.5" />
             {preparing ? 'Preparing name tags…' : printing ? 'Sending to DYMO…' : `${printed ? 'Reprint' : 'Print'} ${total === 1 ? 'name tag' : `${total} name tags`}`}
           </Button>
+          <GiftShopSystemPrintButton records={ready} families={families} disabled={printing || preparing || !ready.length} />
           <Button size="sm" variant="outline" onClick={printSheet}>
             <FileText className="h-3.5 w-3.5" /> Print paper forms
           </Button>

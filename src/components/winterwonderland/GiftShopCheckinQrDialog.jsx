@@ -11,6 +11,8 @@ import { qrImageUrl } from '@/lib/giftShopElf';
 import GiftShopNameTag from '@/components/winterwonderland/GiftShopNameTag';
 import GiftShopGuardianTag from '@/components/winterwonderland/GiftShopGuardianTag';
 import GiftShopPrinterSetup from '@/components/winterwonderland/GiftShopPrinterSetup';
+import GiftShopSystemPrintButton from '@/components/winterwonderland/GiftShopSystemPrintButton';
+import GiftShopQueueSystemPrint from '@/components/winterwonderland/GiftShopQueueSystemPrint';
 
 
 // The check-in QR code for this desk computer. The family scans it on their
@@ -99,9 +101,11 @@ export default function GiftShopCheckinQrDialog({ open, onOpenChange }) {
                     : <Printer className="h-3.5 w-3.5" />}
                 {qrPrint === 'printing' ? 'Printing…' : qrPrint === 'printed' ? 'QR code printed' : 'Print QR Code'}
               </Button>
+              <GiftShopSystemPrintButton qrLink={link} disabled={qrPrint === 'printing'} />
             </div>
 
             <GiftShopPrinterSetup target={dymo} onReady={handlePrinterReady} deskToken={session.token} />
+            {(printState === 'needs_print' || printState === 'error' || !dymo) && <GiftShopQueueSystemPrint />}
 
             {arrival ? (
               <div className="space-y-3 rounded-xl border p-3">

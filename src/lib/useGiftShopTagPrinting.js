@@ -52,7 +52,7 @@ export default function useGiftShopTagPrinting(tags = EMPTY, family) {
     setPrintError('');
     try {
       const target = dymo || await connectDymoPrinter();
-      if (!target) throw new Error('This browser cannot reach DYMO Connect. Connect the printer below; the sign-in remains saved.');
+      if (!target) throw new Error('Automatic printing could not connect to DYMO. Use Print with system dialog to choose the installed printer instead; the sign-in remains saved.');
       setDymo(target);
       await printDymoTags(ready, target, families);
       setSentKey(key);

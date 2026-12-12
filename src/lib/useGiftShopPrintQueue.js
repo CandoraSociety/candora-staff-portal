@@ -122,5 +122,6 @@ export default function useGiftShopPrintQueue(session, target, onPrinterReady) {
   }, [session?.id]);
 
   useEffect(() => { if (target) wakeRef.current?.(); }, [target]);
-  return { arrival, printState, error, setError, retryPrint: () => wakeRef.current?.(true) };
+  return { arrival, printState, error, setError, retryPrint: () => wakeRef.current?.(true),
+    systemPrintCompleted: () => { setPrintState('printed'); setError(''); wakeRef.current?.(); } };
 }

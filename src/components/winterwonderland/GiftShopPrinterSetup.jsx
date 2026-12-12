@@ -22,7 +22,7 @@ export default function GiftShopPrinterSetup({ target, onReady, deskToken }) {
         <p className="text-xs font-semibold">Connect label printing</p>
       </div>
       <p className="text-xs leading-relaxed text-muted-foreground">
-        Press the button. If the browser asks to allow apps on this computer, choose Allow.
+        Automatic printing uses DYMO’s browser service and permission on each computer. Press Connect printer and choose Allow if asked. To print without that service, use Print with system dialog instead.
       </p>
       <GiftShopPrinterWindowHelp deskToken={deskToken} />
       <Button size="sm" onClick={connect} disabled={checking}>
