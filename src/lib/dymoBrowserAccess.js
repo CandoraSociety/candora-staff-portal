@@ -23,16 +23,20 @@ function policyBlocks() {
   try { return !policy.allowsFeature(name); } catch { return false; }
 }
 
-export async function getDymoPermissionState() {
-  if (!navigator.permissions?.query) return '';
+export async function getDymoPermissionStatus() {
+  if (!navigator.permissions?.query) return null;
   for (const name of PERMISSION_NAMES) {
     try {
-      return (await navigator.permissions.query({ name })).state;
+      return await navigator.permissions.query({ name });
     } catch {
       // Older browsers do not recognize every permission name.
     }
   }
-  return '';
+  return null;
+}
+
+export async function getDymoPermissionState() {
+  return (await getDymoPermissionStatus())?.state || '';
 }
 
 export default async function dymoBrowserAccess() {
