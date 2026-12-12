@@ -4,7 +4,7 @@
 // Chrome and Edge (143+) gate every request to software on this computer behind a
 // per-site permission ("Apps on this device"). It is granted separately for each
 // site the printer desk is opened on, so the preview and candora360.ca each ask once.
-const LOOPBACK_FEATURES = ['private-network-access-loopback', 'loopback-network', 'local-network-access'];
+const LOOPBACK_FEATURES = ['loopback-network', 'local-network-access', 'private-network-access-loopback'];
 const PERMISSION_NAMES = ['loopback-network', 'local-network-access', 'private-network-access-loopback'];
 
 function isFramed() {
@@ -16,10 +16,11 @@ function policyBlocks() {
   if (!policy?.features) return false;
   let supported = [];
   try { supported = policy.features() || []; } catch { return false; }
-  return LOOPBACK_FEATURES.some(name => {
-    if (!supported.includes(name)) return false;
-    try { return !policy.allowsFeature(name); } catch { return false; }
-  });
+  // Use the current loopback policy when supported. An older, unrelated
+  // policy being denied must not override the policy governing this request.
+  const name = LOOPBACK_FEATURES.find(feature => supported.includes(feature));
+  if (!name) return false;
+  try { return !policy.allowsFeature(name); } catch { return false; }
 }
 
 export async function getDymoPermissionState() {
@@ -38,7 +39,7 @@ export default async function dymoBrowserAccess() {
   const site = window.location.hostname;
   if (policyBlocks()) {
     return isFramed()
-      ? 'This window’s browser policy blocks access to apps on this computer. Open the printer desk in its own tab using the button below, then connect there.'
+      ? `This desk is embedded on ${site}, and its browser policy blocks access to apps on this computer. Use Open live printer desk below to leave this embedded page and connect on the published site.`
       : `The browser policy for ${site} blocks access to apps on this computer. A site-permission change alone cannot override a browser policy.`;
   }
   const state = await getDymoPermissionState();

@@ -476,6 +476,10 @@ import EmployerDashboard from '@/pages/employer-portal/EmployerDashboard';
 const AuthenticatedApp = () => {
   const { user, isLoadingAuth, isLoadingPublicSettings, authError, navigateToLogin } = useAuth();
   const location = typeof window !== 'undefined' ? window.location.pathname : '/';
+  // A printer desk opened outside preview may need a separate sign-in. Keep
+  // its saved desk token and destination through that sign-in only.
+  const loginPath = location === '/winter-wonderland/kids-gift-shop/sign-in'
+    ? `/login?returnTo=${encodeURIComponent(location + window.location.search)}` : '/login';
   const isPublicRoute = ['/login', '/register', '/forgot-password', '/reset-password', '/mfa', '/board-login', '/volunteer-portal', '/staff-portal', '/pathways-intake', '/self-register'].includes(location)
     || location.startsWith('/reception-portal')
     || location.startsWith('/catering-portal')
@@ -627,7 +631,7 @@ const AuthenticatedApp = () => {
       <Route path="/reset-password" element={<ResetPassword />} />
       <Route path="/mfa" element={<Mfa />} />
       
-      <Route element={<ProtectedRoute unauthenticatedElement={<Navigate to="/login" replace />} />}>
+      <Route element={<ProtectedRoute unauthenticatedElement={<Navigate to={loginPath} replace />} />}>
         <Route element={<GiftShopCheckinDeskProvider><TrainingTourProvider><KeepAliveOutlet /><TrainingPill /><TrainingMirror /><TrainingPresenter /></TrainingTourProvider></GiftShopCheckinDeskProvider>}>
         <Route element={<AppLayout />}>
           <Route path="/" element={<Dashboard />} />
