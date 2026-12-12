@@ -1,6 +1,7 @@
 import dymoBrowserAccess, { getDymoPermissionState } from '@/lib/dymoBrowserAccess';
 import discoverDymoPrinter from '@/lib/dymoDiscovery';
 import { hasSavedDymoService } from '@/lib/dymoFramework';
+import { connectDymoWebService } from '@/lib/dymoWebService';
 let discovery = null;
 let interactiveDiscovery = false;
 let lastResult = null;
@@ -80,6 +81,19 @@ export async function findDymoPrinter() {
 }
 
 export async function connectDymoPrinter() {
+  // Start the native browser handshake NOW, even if an older background SDK
+  // check is still running. Awaiting that check first loses the user's click.
+  connectionError = '';
+  connectionListeners.forEach(listener => listener());
+  try {
+    await connectDymoWebService(true);
+  } catch (error) {
+    const reason = await dymoBrowserAccess() || error.message;
+    lastResult = { target: null, answered: !!error.answered, reason };
+    connectionError = reason;
+    connectionListeners.forEach(listener => listener());
+    return null;
+  }
   const result = await probeService(true);
   return result.target;
 }

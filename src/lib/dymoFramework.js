@@ -1,4 +1,4 @@
-import dymoDeadline from '@/lib/dymoDeadline';
+import { clearDymoWebService, connectDymoWebService, getSavedDymoService } from '@/lib/dymoWebService';
 
 // Official DYMO Connect SDK, pinned to the vendor's published revision.
 // Loading the SDK does not start discovery or ask for device permission.
@@ -38,33 +38,40 @@ export function loadDymoFramework() {
 }
 
 export function hasSavedDymoService() {
-  return !!localStorage.getItem('ServicePort') && !!localStorage.getItem('ServiceHost');
+  return !!getSavedDymoService();
 }
 
 export function invalidateDymoFramework() {
   ready = null;
+  clearDymoWebService();
 }
 
 export function initializeDymoFramework(interactive = false) {
   if (initializing) return initializing;
   if (ready) return Promise.resolve(ready);
-  const request = loadDymoFramework().then(async sdk => {
+  const service = connectDymoWebService(interactive);
+  const request = Promise.all([service, loadDymoFramework()]).then(([endpoint, sdk]) => {
+    // Bind the official SDK to the endpoint that JUST returned DYMO's true
+    // status. Do not run its separate, timed legacy-plugin discovery again.
+    window.setCachedService(endpoint.port, endpoint.host);
     window._createFramework?.resetFramework?.();
-    // The SDK checks the cached address, then two hostnames in sequence.
-    // Thirty seconds per stage made one click wait as long as 90 seconds.
-    // Permission changes are resumed by the connection control instead.
-    window.WS_CHECK_TIMEOUT = interactive ? 6000 : 1500;
     window.WS_COMMAND_TIMEOUT = 30000;
-    const result = await dymoDeadline(
-      new Promise(resolve => sdk.init(resolve)),
-      interactive ? 22000 : 7000,
-      'DYMO did not finish connecting. No labels were sent; Connect printer can try again.',
-    );
-    if (!result?.isWebServicePresent) {
-      throw new Error(result?.errorDetails || 'The page could not complete the DYMO Connect handshake. No labels were sent.');
+    const originalCheck = sdk.checkEnvironment;
+    const environment = { isBrowserSupported: true, isFrameworkInstalled: true,
+      isWebServicePresent: true, errorDetails: '' };
+    sdk.checkEnvironment = callback => {
+      callback?.(environment);
+      return environment;
+    };
+    try {
+      // init creates the vendor's normal DlsWebService implementation, so
+      // enumeration and printing still use its supported commands and parser.
+      sdk.init();
+      ready = sdk;
+      return sdk;
+    } finally {
+      sdk.checkEnvironment = originalCheck;
     }
-    ready = sdk;
-    return sdk;
   }).finally(() => { if (initializing === request) initializing = null; });
   initializing = request;
   return request;
