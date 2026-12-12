@@ -65,7 +65,7 @@ async function probe(base, timeout = 8000) {
     return { target: null, answered: !!error.status, base,
       error: error.name === 'AbortError' ? `DYMO did not respond at ${base} before the connection check timed out.`
         : error.status ? error.message
-          : `The browser could not contact DYMO at ${base}. It did not expose whether the cause is the service, its certificate, or browser access restrictions (${error.message}).` };
+          : `Nothing answered on this computer. Either DYMO Connect is not running here, or this browser has not been allowed to reach apps on this computer yet. (${base}: ${error.message})` };
   }
 }
 

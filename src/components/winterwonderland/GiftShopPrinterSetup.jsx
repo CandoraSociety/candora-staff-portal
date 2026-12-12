@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Check, ExternalLink, Loader2, Printer } from "lucide-react";
 import { findDymoPrinter, connectDymoPrinter } from "@/lib/dymoService";
+import { getDymoPermissionState } from '@/lib/dymoBrowserAccess';
 import GiftShopPrinterWindowHelp from '@/components/winterwonderland/GiftShopPrinterWindowHelp';
 import GiftShopPrinterConnectionError from '@/components/winterwonderland/GiftShopPrinterConnectionError';
 
@@ -18,16 +19,20 @@ const TRUST_URL = 'https://localhost:41951/DYMO/DLS/Printing/GetPrinters';
 export default function GiftShopPrinterSetup({ target, onReady, deskToken }) {
   const [waiting, setWaiting] = useState(false);
   const [checking, setChecking] = useState(false);
+  const [needsPermission, setNeedsPermission] = useState(false);
   const foundRef = useRef(false);
   const readyRef = useRef(onReady);
   readyRef.current = onReady;
 
   // Keeps looking while the person is on the warning page and after they come
-  // back, so nothing has to be clicked a second time.
+  // back, so nothing has to be clicked a second time. A computer that has not
+  // granted access yet cannot be checked in the background — no timer may ask
+  // for that permission — so it says so rather than waiting forever.
   useEffect(() => {
     if (!waiting || target) return undefined;
     let alive = true;
     let tries = 0;
+    let timer = null;
 
     const tick = async () => {
       tries += 1;
@@ -42,8 +47,18 @@ export default function GiftShopPrinterSetup({ target, onReady, deskToken }) {
       }
     };
 
-    tick();
-    const timer = setInterval(tick, 2500);
+    getDymoPermissionState().then((state) => {
+      if (!alive) return;
+      if (state === 'prompt' || state === 'denied') {
+        setWaiting(false);
+        setNeedsPermission(true);
+        return;
+      }
+      setNeedsPermission(false);
+      tick();
+      timer = setInterval(tick, 2500);
+    });
+
     return () => {
       alive = false;
       clearInterval(timer);
@@ -85,6 +100,7 @@ export default function GiftShopPrinterSetup({ target, onReady, deskToken }) {
   const checkAgain = async () => {
     setChecking(true);
     setWaiting(false);
+    setNeedsPermission(false);
     // Start a fresh request from this click, even if a background check exists.
     const found = await connectDymoPrinter().catch(() => null);
     setChecking(false);
@@ -101,19 +117,37 @@ export default function GiftShopPrinterSetup({ target, onReady, deskToken }) {
         <p className="text-xs font-semibold">Printer connection not yet confirmed</p>
       </div>
       <p className="text-xs leading-relaxed text-muted-foreground">
-        This page has not reached DYMO Connect yet; that does not mean the printer itself is disconnected.
-        Try Connect printer first. Use the steps below only if this browser needs permission.
+        Nothing on this computer answered yet. This is a one-time setup that belongs to this computer and this
+        browser only — a computer that already prints does not set it up for this one.
       </p>
       <GiftShopPrinterConnectionError />
       <GiftShopPrinterWindowHelp deskToken={deskToken} />
-      <ol className="ml-4 list-decimal space-y-1 text-xs text-muted-foreground">
-        <li>In Chrome or Edge, open the site controls beside this page’s address → Site settings → Apps on this device (or Local network access) → Allow, then reload this page.</li>
-        <li>Open <span className="font-semibold text-foreground">DYMO Connect</span> and leave its Web Service running. A successful Windows test print checks the driver, not this web connection.</li>
-        <li>
-          Click the button below, then choose <span className="font-semibold text-foreground">Advanced → Proceed</span>{' '}
-          on the warning page, and close that tab.
-        </li>
-      </ol>
+      <div className="rounded-lg border bg-card p-2.5">
+        <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-muted-foreground">
+          First time on this computer
+        </p>
+        <ol className="ml-4 mt-1.5 list-decimal space-y-1.5 text-xs leading-relaxed">
+          <li>
+            Press <span className="font-semibold text-foreground">Allow printing on this computer</span> below. If
+            the page warns that the connection is not private, choose{' '}
+            <span className="font-semibold text-foreground">Advanced → Proceed</span> and close that tab. Do this
+            in the same browser you are printing from.
+          </li>
+          <li>
+            Allow the site: open the controls beside this page’s address →{' '}
+            <span className="font-semibold text-foreground">Site settings</span> →{' '}
+            <span className="font-semibold text-foreground">Apps on this device</span> (Edge calls it{' '}
+            <span className="font-semibold text-foreground">Local network access</span>) →{' '}
+            <span className="font-semibold text-foreground">Allow</span>, then reload this page.
+          </li>
+          <li>
+            Check <span className="font-semibold text-foreground">DYMO Connect</span> is open on this computer with
+            its web service running, then press{' '}
+            <span className="font-semibold text-foreground">Connect printer</span>. A successful Windows test print
+            checks the driver, not this web connection.
+          </li>
+        </ol>
+      </div>
       <div className="flex flex-wrap items-center gap-2">
         <Button
           size="sm"
@@ -131,6 +165,12 @@ export default function GiftShopPrinterSetup({ target, onReady, deskToken }) {
       {checking && (
         <p role="status" className="text-xs leading-relaxed text-muted-foreground">
           Choose Allow if the browser asks to access apps on this computer. Leave this page open while the connection check finishes.
+        </p>
+      )}
+      {needsPermission && (
+        <p role="status" className="text-xs leading-relaxed text-destructive">
+          This browser has not allowed access to apps on this computer yet, so it cannot check on its own. Press
+          Connect printer and choose Allow when it asks.
         </p>
       )}
       {waiting && (
