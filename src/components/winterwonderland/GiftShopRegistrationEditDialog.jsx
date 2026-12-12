@@ -4,6 +4,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, Di
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useToast } from '@/components/ui/use-toast';
 import { cn } from '@/lib/utils';
@@ -33,6 +34,9 @@ export default function GiftShopRegistrationEditDialog({ registration, open, onO
   const { toast } = useToast();
   const [form, setForm] = useState(toForm(registration));
   const [saving, setSaving] = useState(false);
+  // Moving a family into a slot that is already full is sometimes the right call
+  // at the door — staff confirm it here instead of being stopped.
+  const [override, setOverride] = useState(false);
 
   const { data: registrations = [], refresh } = useGiftShopRegistrations();
   const counts = giftShopSlotCounts(registrations);
@@ -41,11 +45,18 @@ export default function GiftShopRegistrationEditDialog({ registration, open, onO
     if (open) {
       setForm(toForm(registration));
       setSaving(false);
+      setOverride(false);
       refresh();
     }
   }, [open, registration?.id]);
 
   const set = (field, value) => setForm(f => ({ ...f, [field]: value }));
+
+  // Moving this child into a different slot needs a place there, unless staff
+  // have confirmed the override.
+  const movingSlot = form.time_slot !== registration?.time_slot;
+  const targetCount = (counts[form.time_slot] || 0) + (movingSlot ? 1 : 0);
+  const overCapacity = movingSlot && targetCount > KIDS_GIFT_SHOP_SLOT_CAPACITY;
 
   const handleSave = async () => {
     if (!form.child_name.trim()) return toast({ title: "The child's name is required", variant: 'destructive' });
@@ -56,12 +67,12 @@ export default function GiftShopRegistrationEditDialog({ registration, open, onO
     if (form.gift_count === '2' && giftShopAsksGiftGender(form.gift_2_rec) && !form.gift_2) return toast({ title: 'Select the gender of the second gift', variant: 'destructive' });
     if (!form.time_slot) return toast({ title: 'Select a time slot', variant: 'destructive' });
 
-    // Moving this child into a different slot needs a place there.
-    if (form.time_slot !== registration?.time_slot) {
-      const taken = counts[form.time_slot] || 0;
-      if (taken + 1 > KIDS_GIFT_SHOP_SLOT_CAPACITY) {
-        return toast({ title: 'That time slot is full', description: 'Choose another slot.', variant: 'destructive' });
-      }
+    if (overCapacity && !override) {
+      return toast({
+        title: 'That time slot is full',
+        description: 'Tick “Override capacity” to move them in anyway, or choose another slot.',
+        variant: 'destructive',
+      });
     }
 
     const childName = form.child_name.trim();
@@ -167,28 +178,44 @@ export default function GiftShopRegistrationEditDialog({ registration, open, onO
               {KIDS_GIFT_SHOP_TIME_SLOTS.map(slot => {
                 const remaining = Math.max(0, KIDS_GIFT_SHOP_SLOT_CAPACITY - (counts[slot.value] || 0));
                 const isCurrent = form.time_slot === slot.value;
-                const unavailable = !isCurrent && remaining < 1;
+                // A full slot stays selectable so staff can choose it and confirm
+                // the override; saving is what asks for that confirmation.
+                const full = !isCurrent && remaining < 1;
                 return (
                   <button
                     key={slot.value}
                     type="button"
-                    disabled={unavailable}
                     onClick={() => set('time_slot', slot.value)}
                     className={cn(
                       'rounded-md border px-2 py-1.5 text-xs font-medium transition-colors',
-                      unavailable
-                        ? 'bg-muted text-muted-foreground/60 cursor-not-allowed line-through'
-                        : isCurrent
-                          ? 'border-primary bg-primary/10'
+                      isCurrent
+                        ? 'border-primary bg-primary/10'
+                        : full
+                          ? 'border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100'
                           : 'hover:bg-muted'
                     )}
                   >
                     <span className="block">{slot.label}</span>
-                    <span className="block text-[10px] text-muted-foreground">{remaining}</span>
+                    <span className="block text-[10px] text-muted-foreground">{full ? 'Full' : remaining}</span>
                   </button>
                 );
               })}
             </div>
+            {overCapacity && (
+              <label className="flex items-start gap-2 rounded-md border border-amber-300 bg-amber-50 p-2 text-xs">
+                <Checkbox
+                  checked={override}
+                  onCheckedChange={(checked) => setOverride(checked === true)}
+                  className="mt-0.5"
+                />
+                <span>
+                  <span className="block font-semibold text-amber-900">Override capacity</span>
+                  <span className="block text-amber-800">
+                    This slot holds {counts[form.time_slot] || 0} of {KIDS_GIFT_SHOP_SLOT_CAPACITY} children; moving this child in makes {targetCount}.
+                  </span>
+                </span>
+              </label>
+            )}
           </div>
         </div>
 

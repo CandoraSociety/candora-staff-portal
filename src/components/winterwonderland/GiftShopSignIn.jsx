@@ -6,6 +6,7 @@ import GiftShopFamilyCard from '@/components/winterwonderland/GiftShopFamilyCard
 import GiftShopMessageDialog from '@/components/winterwonderland/GiftShopMessageDialog';
 import GiftShopCheckInDialog from '@/components/winterwonderland/GiftShopCheckInDialog';
 import GiftShopCheckinQrDialog from '@/components/winterwonderland/GiftShopCheckinQrDialog';
+import GiftShopUndoDialog from '@/components/winterwonderland/GiftShopUndoDialog';
 import GiftShopDeskPrintStatus from '@/components/winterwonderland/GiftShopDeskPrintStatus';
 import GiftShopSlotBoard from '@/components/winterwonderland/GiftShopSlotBoard';
 import { useGiftShopRegistrations } from '@/lib/useGiftShopRegistrations';
@@ -19,6 +20,7 @@ export default function GiftShopSignIn({ standalone = false }) {
   const [selectedKey, setSelectedKey] = useState(null);
   const [qrOpen, setQrOpen] = useState(false);
   const [messageOpen, setMessageOpen] = useState(false);
+  const [undoChild, setUndoChild] = useState(null);
   const { data: registrations = [], isLoading, refresh } = useGiftShopRegistrations();
   const { texts, refresh: refreshTexts } = useGiftShopTexts();
 
@@ -106,6 +108,7 @@ export default function GiftShopSignIn({ standalone = false }) {
               texts={texts}
               onTextsChanged={refreshTexts}
               onClick={() => setSelectedKey(family.key)}
+              onUndo={setUndoChild}
             />
           )}
         />
@@ -116,6 +119,12 @@ export default function GiftShopSignIn({ standalone = false }) {
         open={!!selectedKey}
         onOpenChange={(o) => { if (!o) setSelectedKey(null); }}
         onChanged={refresh}
+      />
+
+      <GiftShopUndoDialog
+        child={undoChild}
+        onClose={() => setUndoChild(null)}
+        onUndone={() => { setUndoChild(null); refresh(); }}
       />
 
       <GiftShopCheckinQrDialog open={qrOpen} onOpenChange={setQrOpen} />

@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { CheckCheck, CheckCircle2, Clock, Gift, Loader2, MessageSquare, Pencil, ShoppingBag, Trash2 } from 'lucide-react';
+import { CheckCheck, CheckCircle2, Clock, Gift, Loader2, MessageSquare, Pencil, ShoppingBag, Trash2, Undo2 } from 'lucide-react';
 import { useToast } from '@/components/ui/use-toast';
 import { base44 } from '@/api/base44Client';
 import moment from 'moment';
@@ -18,7 +18,7 @@ const statusPill = (status) => {
 
 // One registration card per family: the children's names lead, the guardian sits
 // underneath. Clicking it opens sign-in and editing for that family.
-export default function GiftShopFamilyCard({ family, onClick, texts = [], onTextsChanged, onEdit, onDelete, showRegisteredAt = false }) {
+export default function GiftShopFamilyCard({ family, onClick, texts = [], onTextsChanged, onEdit, onDelete, onUndo, showRegisteredAt = false }) {
   const { toast } = useToast();
   // When the family registered — the earliest of its children's rows.
   const registeredAt = showRegisteredAt
@@ -129,6 +129,17 @@ export default function GiftShopFamilyCard({ family, onClick, texts = [], onText
                 <p className="text-xs text-muted-foreground">
                   Age {child.child_age_band || '—'} • {giftShopTagGifts(child)}
                 </p>
+                {/* Stepping a mis-tapped stage back, straight from the check-in list. */}
+                {onUndo && (child.checked_in || child.shopping_started_at || child.completed) && (
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    className="mt-1 h-6 gap-1 px-1.5 text-[11px] text-muted-foreground hover:text-foreground"
+                    onClick={(e) => { e.stopPropagation(); onUndo(child); }}
+                  >
+                    <Undo2 className="h-3 w-3" /> Move back
+                  </Button>
+                )}
               </div>
             ))}
           </div>
