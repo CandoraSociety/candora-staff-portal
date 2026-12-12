@@ -18,10 +18,9 @@ export default function useGiftShopPrintQueue(session, target, onPrinterReady) {
     if (!session?.id) return undefined;
     let alive = true, busy = false, requested = false, forceNext = false;
     let recovered = '', lastSeen = 0, lastProbe = 0, retryAt = 0, failures = 0;
-    // The manual Print name tags button connects to DYMO directly. A waiting
-    // family gets that same connection attempt, once per job, instead of the
-    // quieter background check that can give up without ever reaching DYMO.
-    let connectedFor = '';
+    // A waiting family gets the same direct connection the manual button uses.
+    // A failed attempt is retried, never remembered as this job's only chance.
+    let connectAt = 0;
     let continuation;
     const step = async (force) => {
       const desk = await base44.entities.GiftShopDeskSession.get(session.id);
@@ -36,9 +35,8 @@ export default function useGiftShopPrintQueue(session, target, onPrinterReady) {
       );
       if (!alive) return false;
       const job = items[0];
-      if (!job) connectedFor = '';
-      if (!printerRef.current && job && (force || connectedFor !== job.id)) {
-        connectedFor = job.id;
+      if (!printerRef.current && job && (force || Date.now() >= connectAt)) {
+        connectAt = Date.now() + 30000;
         const found = await connectDymoPrinter();
         if (!alive) return false;
         if (found) {

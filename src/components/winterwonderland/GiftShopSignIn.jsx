@@ -9,6 +9,7 @@ import GiftShopCheckinQrDialog from '@/components/winterwonderland/GiftShopCheck
 import GiftShopUndoDialog from '@/components/winterwonderland/GiftShopUndoDialog';
 import GiftShopDeskPrintStatus from '@/components/winterwonderland/GiftShopDeskPrintStatus';
 import GiftShopSlotBoard from '@/components/winterwonderland/GiftShopSlotBoard';
+import useGiftShopCheckinDesk from '@/lib/giftShopCheckinDeskContext';
 import { useGiftShopRegistrations } from '@/lib/useGiftShopRegistrations';
 import { useGiftShopTexts } from '@/lib/useGiftShopTexts';
 import { groupGiftShopFamilies, giftShopAgeBandCounts, giftShopMessageFamilies } from '@/lib/giftShopFamilies';
@@ -23,6 +24,11 @@ export default function GiftShopSignIn({ standalone = false }) {
   const [undoChild, setUndoChild] = useState(null);
   const { data: registrations = [], isLoading, refresh } = useGiftShopRegistrations();
   const { texts, refresh: refreshTexts } = useGiftShopTexts();
+  const desk = useGiftShopCheckinDesk();
+  // The browser only lets this page reach the printer service from a click, so
+  // opening the check-in desk connects it then, and every arrival after that
+  // prints on its own.
+  const openDesk = () => { setQrOpen(true); desk?.connectPrinter?.(); desk?.openDesk?.(); };
 
   const active = registrations.filter(r => !['declined', 'withdrawn'].includes(r.status));
   const families = groupGiftShopFamilies(active).sort((a, b) => (a.time_slot || '').localeCompare(b.time_slot || ''));
@@ -77,7 +83,7 @@ export default function GiftShopSignIn({ standalone = false }) {
           <Button size="sm" variant="outline" onClick={() => setMessageOpen(true)} disabled={!messageFamilies.length}>
             <MessageSquare className="h-3.5 w-3.5" /> Send message
           </Button>
-          <Button size="sm" onClick={() => setQrOpen(true)}>
+          <Button size="sm" onClick={openDesk}>
             <QrCode className="h-3.5 w-3.5" /> Check-in QR
           </Button>
           {!standalone && (
@@ -92,7 +98,7 @@ export default function GiftShopSignIn({ standalone = false }) {
         </div>
       </div>
 
-      <GiftShopDeskPrintStatus onOpen={() => setQrOpen(true)} />
+      <GiftShopDeskPrintStatus onOpen={openDesk} />
 
       {isLoading ? (
         <Card><CardContent className="pt-6"><p className="text-sm text-muted-foreground">Loading registrations…</p></CardContent></Card>

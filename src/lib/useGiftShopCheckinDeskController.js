@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { base44 } from '@/api/base44Client';
-import { findDymoPrinter } from '@/lib/dymoPrint';
+import { connectDymoPrinter } from '@/lib/dymoService';
 import useGiftShopPrintQueue from '@/lib/useGiftShopPrintQueue';
 import useDymoPrinter from '@/lib/useDymoPrinter';
 import { newInviteToken } from '@/lib/giftShopInvites';
@@ -52,7 +52,10 @@ export default function useGiftShopCheckinDeskController() {
           sessionRef.current = record;
           setSession(record);
         }
-        handlePrinterReady(await findDymoPrinter());
+        // The browser only allows this computer's printer service to be reached
+        // from a real click, so the connection is made here, while the staff
+        // member's click still counts, and every later check-in reuses it.
+        handlePrinterReady(await connectDymoPrinter());
       } catch (err) {
         queue.setError(`Could not open the check-in desk: ${err.message}`);
       }
@@ -60,5 +63,24 @@ export default function useGiftShopCheckinDeskController() {
     return openingRef.current;
   };
 
-  return { session, dymo, ...queue, openDesk, handlePrinterReady };
+  // Called straight from a click, with nothing awaited before it, so the
+  // browser still treats the printer request as coming from that click.
+  const connectPrinter = () => {
+    connectDymoPrinter()
+      .then(target => { if (target) handlePrinterReady(target); })
+      .catch(() => {});
+  };
+
+  // At the event the desk is often opened and left alone. A tap anywhere in
+  // that window is the click the browser needs, so it tries the printer then,
+  // and keeps trying on later taps until it is connected. Duplicate attempts
+  // are merged, so tapping quickly never stacks up requests.
+  useEffect(() => {
+    if (dymo) return undefined;
+    const tap = () => connectPrinter();
+    window.addEventListener('pointerdown', tap, true);
+    return () => window.removeEventListener('pointerdown', tap, true);
+  }, [dymo]);
+
+  return { session, dymo, ...queue, openDesk, connectPrinter, handlePrinterReady };
 }
