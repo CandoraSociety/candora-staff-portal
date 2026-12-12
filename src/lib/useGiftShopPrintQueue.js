@@ -31,12 +31,14 @@ export default function useGiftShopPrintQueue(session, target, onPrinterReady) {
       );
       if (!alive) return false;
       const job = items[0];
-      if (force || (!printerRef.current && (job || Date.now() - lastProbe > 30000))) {
+      if (!printerRef.current && (force || Date.now() - lastProbe > 30000)) {
         lastProbe = Date.now();
         const found = await findDymoPrinter();
         if (!alive) return false;
-        printerRef.current = found;
-        readyRef.current(found);
+        if (found) {
+          printerRef.current = found;
+          readyRef.current(found);
+        }
       }
       if (Date.now() - lastSeen > 60000) {
         await base44.entities.GiftShopDeskSession.update(desk.id, {

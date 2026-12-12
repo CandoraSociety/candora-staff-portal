@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import printDymoTags, { findDymoPrinter } from '@/lib/dymoPrint';
 import prepareGiftShopTags from '@/lib/prepareGiftShopTags';
+import useDymoPrinter from '@/lib/useDymoPrinter';
 import { giftShopGuardianName, groupGiftShopFamilies } from '@/lib/giftShopFamilies';
 
 const EMPTY = [];
@@ -10,7 +11,7 @@ const EMPTY = [];
 export default function useGiftShopTagPrinting(tags = EMPTY, family) {
   const key = tags.map(tag => `${tag.id}:${tag.checked_in_at || ''}:${tag.check_in_sequence || ''}`).join('|');
   const [prepared, setPrepared] = useState({ key: '', tags: EMPTY });
-  const [dymo, setDymo] = useState(null);
+  const [dymo, setDymo] = useDymoPrinter();
   const [printing, setPrinting] = useState(false);
   const [printError, setPrintError] = useState('');
   const [sentKey, setSentKey] = useState('');

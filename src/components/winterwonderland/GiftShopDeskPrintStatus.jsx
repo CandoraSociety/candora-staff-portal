@@ -7,7 +7,8 @@ export default function GiftShopDeskPrintStatus({ onOpen }) {
   if (!desk?.session) return null;
   const waiting = ['needs_print', 'error'].includes(desk.printState) || !desk.dymo;
   const message = desk.error || (desk.printState === 'printing' ? 'Sending name tags to the printer…'
-    : waiting ? 'Automatic printing is waiting for a DYMO connection on this computer.'
+    : !desk.dymo ? 'The printer connection has not been confirmed in this page.'
+    : waiting ? 'Check-in saved; name tags are waiting to be sent.'
     : desk.printState === 'printed' ? 'Name tags sent to the printer.'
     : `Automatic QR printing ready: ${desk.dymo.printer}.`);
   return (

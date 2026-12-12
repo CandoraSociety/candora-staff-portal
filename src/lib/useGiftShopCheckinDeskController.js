@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { base44 } from '@/api/base44Client';
 import { findDymoPrinter } from '@/lib/dymoPrint';
 import useGiftShopPrintQueue from '@/lib/useGiftShopPrintQueue';
+import useDymoPrinter from '@/lib/useDymoPrinter';
 import { newInviteToken } from '@/lib/giftShopInvites';
 
 const TOKEN_KEY = 'kgs_checkin_desk_token';
@@ -10,7 +11,7 @@ const TOKEN_KEY = 'kgs_checkin_desk_token';
 // when this computer opens the staff app, including any unprinted arrival.
 export default function useGiftShopCheckinDeskController() {
   const [session, setSession] = useState(null);
-  const [dymo, setDymo] = useState(null);
+  const [dymo, setDymo] = useDymoPrinter();
   const sessionRef = useRef(null);
   const restoreRef = useRef(null);
   const openingRef = useRef(null);

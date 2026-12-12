@@ -74,7 +74,7 @@ export default function GiftShopPrinterSetup({ target, onReady, deskToken }) {
       <div className="flex items-start gap-2 rounded-xl border border-success/30 bg-success/5 p-3">
         <Check className="mt-0.5 h-4 w-4 flex-shrink-0 text-success" />
         <p className="text-xs leading-relaxed">
-          <span className="font-semibold">Printer connected.</span> Labels are sent straight to {target.printer} at
+          <span className="font-semibold">Printer found.</span> Labels are sent straight to {target.printer} at
           their saved size, without a print window. Keep Candora 360 open on this computer for QR check-ins.
         </p>
       </div>
@@ -97,11 +97,11 @@ export default function GiftShopPrinterSetup({ target, onReady, deskToken }) {
     <div className="space-y-2.5 rounded-xl border bg-muted/30 p-3">
       <div className="flex items-center gap-2">
         <Printer className="h-4 w-4 text-accent" />
-        <p className="text-xs font-semibold">Set up label printing on this computer</p>
+        <p className="text-xs font-semibold">Printer connection not yet confirmed</p>
       </div>
       <p className="text-xs leading-relaxed text-muted-foreground">
-        Allow this browser to reach the printer on this computer. If it asks for local network or nearby device
-        access, choose Allow. This permission is separate from accepting the printer's security certificate.
+        This page has not reached DYMO Connect yet; that does not mean the printer itself is disconnected.
+        Try Connect printer first. Use the steps below only if this browser needs permission.
       </p>
       <GiftShopPrinterWindowHelp deskToken={deskToken} />
       <ol className="ml-4 list-decimal space-y-1 text-xs text-muted-foreground">
