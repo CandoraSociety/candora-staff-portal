@@ -6,6 +6,8 @@ import {
   giftShopRecipientLabel,
   giftShopAsksGiftGender,
   giftShopGenderLabel,
+  giftShopChildFullName,
+  groupGiftShopFamilies,
 } from '@/lib/giftShopFamilies';
 
 // CSV downloads for the Kids Gift Shop lists. One place, so every list exports
@@ -30,32 +32,89 @@ const giftText = (recipient, gender) => {
   return giftShopAsksGiftGender(recipient) ? `${who} (${giftShopGenderLabel(gender)})` : who;
 };
 
-// One row per registered child, so a family with siblings fills several rows.
+const statusLabel = (value) => (value
+  ? String(value).replace(/_/g, ' ').replace(/^\w/, c => c.toUpperCase())
+  : '');
+
+const childCountLabel = (count) => `${count} ${count === 1 ? 'child' : 'children'}`;
+const familyCountLabel = (count) => `${count} ${count === 1 ? 'family' : 'families'}`;
+
+// The registration list, laid out the way it is worked at the door: a banner for
+// each shopping time, then one block per family, then one row per child. Blank
+// rows keep the blocks apart so a slot or a family is never lost in the page.
 export function downloadRegistrations(registrations) {
-  const header = [
-    'Shopping time', 'Guardian', 'Guardian phone', 'Guardian email',
-    'Child', 'Age band', 'Gifts', 'Gift 1', 'Gift 2',
-    'Check-in code', 'Status', 'Registered', 'Checked in',
+  const active = (registrations || []).filter(r => !['declined', 'withdrawn'].includes(r.status));
+  const families = groupGiftShopFamilies(active);
+  const slotValues = [...new Set(families.map(f => f.time_slot || ''))]
+    .sort((a, b) => a.localeCompare(b));
+  const childCount = (family) => (family.children || []).length;
+  const slotChildren = (slot) => families
+    .filter(f => (f.time_slot || '') === slot)
+    .reduce((sum, f) => sum + childCount(f), 0);
+
+  const title = ['Kids Gift Shop — Registered Children'];
+  const generated = [`Downloaded ${moment().format('MMMM D, YYYY h:mm a')}`];
+  const columns = [
+    'Shopping Time', 'Guardian', 'Guardian Phone', 'Guardian Email',
+    'Child', 'Age Group', 'Gifts Requested', 'Gift 1 For', 'Gift 2 For',
+    'Check-In Code', 'Registration Status', 'Checked In', 'Registered On',
   ];
-  const rows = [...(registrations || [])]
-    .sort((a, b) => (a.time_slot || '').localeCompare(b.time_slot || '')
-      || String(a.parent_guardian_name || '').localeCompare(String(b.parent_guardian_name || '')))
-    .map(r => [
-      giftShopSlotLabel(r.time_slot),
-      r.parent_guardian_name || '',
-      r.parent_guardian_phone || '',
-      r.parent_guardian_email || '',
-      r.child_name || '',
-      giftShopAgeBandLabel(r.child_age_band),
-      Number(r.gift_count) === 2 ? 2 : 1,
-      giftText(r.gift_1_recipient, r.gift_1_gender),
-      Number(r.gift_count) === 2 ? giftText(r.gift_2_recipient, r.gift_2_gender) : '',
-      r.checkin_code || '',
-      r.status || '',
-      dateTime(r.created_date),
-      r.checked_in ? 'Yes' : 'No',
+
+  const rows = [generated, [], columns, []];
+
+  slotValues.forEach((slot) => {
+    const slotFamilies = families
+      .filter(f => (f.time_slot || '') === slot)
+      .sort((a, b) => String(a.guardian_name || '').localeCompare(String(b.guardian_name || '')));
+    rows.push([
+      `SHOPPING TIME — ${giftShopSlotLabel(slot)}`,
+      childCountLabel(slotChildren(slot)),
+      familyCountLabel(slotFamilies.length),
     ]);
-  downloadCsv('kids-gift-shop-registrations', header, rows);
+    rows.push([]);
+
+    slotFamilies.forEach((family, familyIndex) => {
+      const children = [...(family.children || [])]
+        .sort((a, b) => giftShopChildFullName(a).localeCompare(giftShopChildFullName(b)));
+      const checkedIn = children.filter(c => c.checked_in).length;
+      const code = children.find(c => c.checkin_code)?.checkin_code || '';
+      rows.push([
+        `FAMILY ${familyIndex + 1} OF ${slotFamilies.length}`,
+        family.guardian_name || '',
+        family.guardian_phone || '',
+        family.guardian_email || '',
+        childCountLabel(children.length),
+        '',
+        '',
+        '',
+        '',
+        code,
+        checkedIn === children.length ? 'All checked in' : `${checkedIn} of ${children.length} checked in`,
+        '',
+        '',
+      ]);
+      children.forEach((r) => {
+        rows.push([
+          giftShopSlotLabel(r.time_slot),
+          r.parent_guardian_name || family.guardian_name || '',
+          r.parent_guardian_phone || family.guardian_phone || '',
+          r.parent_guardian_email || family.guardian_email || '',
+          giftShopChildFullName(r),
+          giftShopAgeBandLabel(r.child_age_band),
+          Number(r.gift_count) === 2 ? 2 : 1,
+          giftText(r.gift_1_recipient, r.gift_1_gender),
+          Number(r.gift_count) === 2 ? giftText(r.gift_2_recipient, r.gift_2_gender) : '',
+          r.checkin_code || '',
+          statusLabel(r.status),
+          r.checked_in ? 'Yes' : 'No',
+          dateTime(r.created_date),
+        ]);
+      });
+      rows.push([]);
+    });
+  });
+
+  downloadCsv('kids-gift-shop-registrations', title, rows);
 }
 
 export function downloadWaitlist(rows) {
