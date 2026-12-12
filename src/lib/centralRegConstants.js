@@ -170,6 +170,10 @@ const slotLabel = (value) => {
 
 export const KIDS_GIFT_SHOP_TIME_SLOTS = KIDS_GIFT_SHOP_SLOT_TIMES.map(value => ({ value, label: slotLabel(value) }));
 
+// A family who turns up without booking a shopping time. Stored in the same
+// time_slot field so it reads as one list, and it holds no places.
+export const KIDS_GIFT_SHOP_WALK_IN = 'walk_in';
+
 export const KIDS_GIFT_SHOP_SLOT_CAPACITY = 25;
 
 // Places held in a slot for invited families and staff registrations. The

@@ -1,7 +1,11 @@
-import { KIDS_GIFT_SHOP_TIME_SLOTS } from '@/lib/centralRegConstants';
+import { KIDS_GIFT_SHOP_TIME_SLOTS, KIDS_GIFT_SHOP_WALK_IN } from '@/lib/centralRegConstants';
 import { familyMessageKey } from '@/lib/giftShopInvites';
 
-export const giftShopSlotLabel = (value) => KIDS_GIFT_SHOP_TIME_SLOTS.find(s => s.value === value)?.label || value || 'No slot';
+export const giftShopSlotLabel = (value) => (
+  value === KIDS_GIFT_SHOP_WALK_IN
+    ? 'Walk-in'
+    : KIDS_GIFT_SHOP_TIME_SLOTS.find(s => s.value === value)?.label || value || 'No slot'
+);
 export const giftShopGenderLabel = (value) => (value === 'female' ? 'F' : value === 'male' ? 'M' : '—');
 
 // The age category a child was registered under, as it reads on a name tag.

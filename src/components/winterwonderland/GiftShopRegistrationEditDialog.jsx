@@ -10,7 +10,7 @@ import { useToast } from '@/components/ui/use-toast';
 import { cn } from '@/lib/utils';
 import { UserPlus } from 'lucide-react';
 import GiftFields from '@/components/centralreg/GiftShopGiftFields';
-import { KIDS_GIFT_SHOP_TIME_SLOTS, KIDS_GIFT_SHOP_SLOT_CAPACITY, KIDS_GIFT_SHOP_AGE_BANDS } from '@/lib/centralRegConstants';
+import { KIDS_GIFT_SHOP_TIME_SLOTS, KIDS_GIFT_SHOP_SLOT_CAPACITY, KIDS_GIFT_SHOP_AGE_BANDS, KIDS_GIFT_SHOP_WALK_IN } from '@/lib/centralRegConstants';
 import { giftShopAsksGiftGender, giftShopGiftGender, giftShopSlotCounts } from '@/lib/giftShopFamilies';
 import { useGiftShopRegistrations } from '@/lib/useGiftShopRegistrations';
 
@@ -56,7 +56,7 @@ export default function GiftShopRegistrationEditDialog({ registration, open, onO
   // have confirmed the override.
   const movingSlot = form.time_slot !== registration?.time_slot;
   const targetCount = (counts[form.time_slot] || 0) + (movingSlot ? 1 : 0);
-  const overCapacity = movingSlot && targetCount > KIDS_GIFT_SHOP_SLOT_CAPACITY;
+  const overCapacity = movingSlot && form.time_slot !== KIDS_GIFT_SHOP_WALK_IN && targetCount > KIDS_GIFT_SHOP_SLOT_CAPACITY;
 
   const handleSave = async () => {
     if (!form.child_name.trim()) return toast({ title: "The child's name is required", variant: 'destructive' });
@@ -201,6 +201,16 @@ export default function GiftShopRegistrationEditDialog({ registration, open, onO
                 );
               })}
             </div>
+            <button
+              type="button"
+              onClick={() => set('time_slot', KIDS_GIFT_SHOP_WALK_IN)}
+              className={cn(
+                'w-full rounded-md border px-2 py-1.5 text-left text-xs font-medium transition-colors',
+                form.time_slot === KIDS_GIFT_SHOP_WALK_IN ? 'border-primary bg-primary/10' : 'hover:bg-muted'
+              )}
+            >
+              Walk-in — no time needed
+            </button>
             {overCapacity && (
               <label className="flex items-start gap-2 rounded-md border border-amber-300 bg-amber-50 p-2 text-xs">
                 <Checkbox

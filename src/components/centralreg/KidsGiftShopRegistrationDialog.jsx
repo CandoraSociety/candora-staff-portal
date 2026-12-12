@@ -13,9 +13,10 @@ import {
   KIDS_GIFT_SHOP_TIME_SLOTS,
   KIDS_GIFT_SHOP_SLOT_CAPACITY,
   KIDS_GIFT_SHOP_AGE_BANDS,
+  KIDS_GIFT_SHOP_WALK_IN,
   today,
 } from '@/lib/centralRegConstants';
-import { giftShopAsksGiftGender, giftShopGiftGender, giftShopSlotCounts } from '@/lib/giftShopFamilies';
+import { giftShopAsksGiftGender, giftShopGiftGender, giftShopSlotCounts, giftShopSlotLabel } from '@/lib/giftShopFamilies';
 import { useGiftShopRegistrations } from '@/lib/useGiftShopRegistrations';
 
 let childKey = 0;
@@ -75,24 +76,27 @@ export default function KidsGiftShopRegistrationDialog({ open, onOpenChange, onS
       if (child.gift_count === '2' && !child.gift_2_rec) return toast({ title: `${label}select who the second gift is for (for example Mother or Uncle)`, variant: 'destructive' });
       if (child.gift_count === '2' && giftShopAsksGiftGender(child.gift_2_rec) && !child.gift_2) return toast({ title: `${label}select the gender of the second gift`, variant: 'destructive' });
     }
-    if (!form.time_slot) return toast({ title: 'Select a time slot', variant: 'destructive' });
+    if (!form.time_slot) return toast({ title: 'Select a shopping time, or choose walk-in', variant: 'destructive' });
 
     setSaving(true);
     try {
-      // Re-check the slot right before saving so a family cannot take more places than are left.
-      const slotRegistrations = await base44.entities.ProgramRegistration
-        .filter({ program_name: 'Kids Gift Shop', time_slot: form.time_slot }, { limit: 100 })
-        .then(res => res.items || []);
-      const taken = giftShopSlotCounts(slotRegistrations)[form.time_slot] || 0;
-      if (taken + placesNeeded > KIDS_GIFT_SHOP_SLOT_CAPACITY) {
-        toast({
-          title: 'That time slot does not have enough places left',
-          description: `${KIDS_GIFT_SHOP_SLOT_CAPACITY - taken} of ${placesNeeded} places available. Choose another slot.`,
-          variant: 'destructive',
-        });
-        refresh();
-        setSaving(false);
-        return;
+      // A walk-in holds no place in a time slot, so there is nothing to check.
+      if (form.time_slot !== KIDS_GIFT_SHOP_WALK_IN) {
+        // Re-check the slot right before saving so a family cannot take more places than are left.
+        const slotRegistrations = await base44.entities.ProgramRegistration
+          .filter({ program_name: 'Kids Gift Shop', time_slot: form.time_slot }, { limit: 100 })
+          .then(res => res.items || []);
+        const taken = giftShopSlotCounts(slotRegistrations)[form.time_slot] || 0;
+        if (taken + placesNeeded > KIDS_GIFT_SHOP_SLOT_CAPACITY) {
+          toast({
+            title: 'That time slot does not have enough places left',
+            description: `${KIDS_GIFT_SHOP_SLOT_CAPACITY - taken} of ${placesNeeded} places available. Choose another slot.`,
+            variant: 'destructive',
+          });
+          refresh();
+          setSaving(false);
+          return;
+        }
       }
 
       const guardianName = form.guardian_name.trim();
@@ -138,7 +142,7 @@ export default function KidsGiftShopRegistrationDialog({ open, onOpenChange, onS
 
       toast({
         title: records.length > 1 ? `${records.length} children registered` : 'Registration saved',
-        description: `${guardianName} — ${KIDS_GIFT_SHOP_TIME_SLOTS.find(s => s.value === form.time_slot)?.label}`,
+        description: `${guardianName} — ${giftShopSlotLabel(form.time_slot)}`,
       });
       refresh();
       onSaved?.();
@@ -232,11 +236,24 @@ export default function KidsGiftShopRegistrationDialog({ open, onOpenChange, onS
 
           <div>
             <div className="flex items-center justify-between mb-2">
-              <p className="text-sm font-semibold">Time slot *</p>
+              <p className="text-sm font-semibold">Shopping time *</p>
               <p className="text-xs text-muted-foreground">
                 Places left{placesNeeded > 1 ? ` • needs ${placesNeeded}` : ''}
               </p>
             </div>
+            <button
+              type="button"
+              onClick={() => set('time_slot', KIDS_GIFT_SHOP_WALK_IN)}
+              className={cn(
+                'mb-2 w-full rounded-md border px-3 py-2 text-left transition-colors',
+                form.time_slot === KIDS_GIFT_SHOP_WALK_IN ? 'border-primary bg-primary/10' : 'hover:bg-muted'
+              )}
+            >
+              <span className="block text-xs font-medium">Walk-in — no time needed</span>
+              <span className="block text-[10px] text-muted-foreground">
+                For a family who arrives without booking a shopping time. Uses no places in a time slot.
+              </span>
+            </button>
             <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
               {KIDS_GIFT_SHOP_TIME_SLOTS.map(slot => {
                 const taken = counts[slot.value] || 0;
