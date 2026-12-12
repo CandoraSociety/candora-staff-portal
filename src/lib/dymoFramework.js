@@ -53,9 +53,10 @@ export function initializeDymoFramework(interactive = false) {
   if (ready) return Promise.resolve(ready);
   const service = connectDymoWebService(interactive);
   const request = Promise.all([service, loadDymoFramework()]).then(([endpoint, sdk]) => {
-    noteDymoStep('library-initialization', 'starting', `https://${endpoint.host}:${endpoint.port}`);
-    // Bind the official SDK to the endpoint that JUST returned DYMO's true
-    // status. Do not run its separate, timed legacy-plugin discovery again.
+    noteDymoStep('library-initialization', 'starting', `${endpoint.protocol}//${endpoint.host}:${endpoint.port}`);
+    // The SDK defaults to HTTPS even when discovery found an HTTP service.
+    // Enumeration AND every PrintLabel must use the verified protocol/host/port.
+    window.WS_PROTOCOL = `${endpoint.protocol}//`;
     window.setCachedService(endpoint.port, endpoint.host);
     window._createFramework?.resetFramework?.();
     window.WS_COMMAND_TIMEOUT = 30000;

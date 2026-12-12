@@ -4,7 +4,7 @@ import { getDymoPermissionState } from '@/lib/dymoBrowserAccess';
 let active = null;
 
 export function noteDymoStep(stage, result, detail = '') {
-  if (!active || active.steps.length >= 60) return;
+  if (!active || active.steps.length >= 100) return;
   active.steps.push({ stage, result, detail: String(detail).slice(0, 600), elapsed_ms: Date.now() - active.started });
 }
 
