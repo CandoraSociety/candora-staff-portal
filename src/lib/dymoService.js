@@ -2,6 +2,7 @@ import dymoBrowserAccess, { getDymoPermissionState } from '@/lib/dymoBrowserAcce
 import discoverDymoPrinter from '@/lib/dymoDiscovery';
 import { hasSavedDymoService } from '@/lib/dymoFramework';
 let discovery = null;
+let interactiveDiscovery = false;
 let lastResult = null;
 let connectionError = '';
 const connectionListeners = new Set();
@@ -41,11 +42,14 @@ async function passiveDiscovery() {
 }
 
 function probeService(interactive = false) {
-  // Exactly one SDK initialization. All print surfaces await the same result.
-  // If a passive check skipped permission, an explicit click still connects.
-  if (discovery) return interactive
-    ? discovery.then(result => result.skipped ? probeService(true) : result)
-    : discovery;
+  // A click must not be consumed by a background check with a shorter timeout.
+  // Share interactive checks, but retry a failed passive check exactly once.
+  if (discovery) {
+    if (!interactive || interactiveDiscovery) return discovery;
+    const pending = discovery;
+    return pending.then(result => result.target ? result : probeService(true));
+  }
+  interactiveDiscovery = interactive;
   if (interactive) {
     connectionError = '';
     connectionListeners.forEach(listener => listener());
@@ -63,7 +67,9 @@ function probeService(interactive = false) {
     connectionError = result.reason;
     connectionListeners.forEach(listener => listener());
     return result;
-  }).finally(() => { if (discovery === request) discovery = null; });
+  }).finally(() => {
+    if (discovery === request) { discovery = null; interactiveDiscovery = false; }
+  });
   discovery = request;
   return request;
 }
