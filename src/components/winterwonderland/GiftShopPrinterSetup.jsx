@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Check, ExternalLink, Loader2, Printer } from "lucide-react";
-import { findDymoPrinter } from "@/lib/dymoPrint";
+import { findDymoPrinter, connectDymoPrinter } from "@/lib/dymoService";
 import GiftShopPrinterWindowHelp from '@/components/winterwonderland/GiftShopPrinterWindowHelp';
 import GiftShopPrinterConnectionError from '@/components/winterwonderland/GiftShopPrinterConnectionError';
 
@@ -84,13 +84,13 @@ export default function GiftShopPrinterSetup({ target, onReady, deskToken }) {
 
   const checkAgain = async () => {
     setChecking(true);
-    const found = await findDymoPrinter().catch(() => null);
+    setWaiting(false);
+    // Start a fresh request from this click, even if a background check exists.
+    const found = await connectDymoPrinter().catch(() => null);
     setChecking(false);
     if (found) {
       foundRef.current = true;
       readyRef.current?.(found);
-    } else {
-      setWaiting(true);
     }
   };
 
@@ -125,9 +125,14 @@ export default function GiftShopPrinterSetup({ target, onReady, deskToken }) {
           <ExternalLink className="h-3.5 w-3.5" /> Allow printing on this computer
         </Button>
         <Button size="sm" variant="outline" onClick={checkAgain} disabled={checking}>
-          {checking && <Loader2 className="h-3.5 w-3.5 animate-spin" />} Connect printer
+          {checking && <Loader2 className="h-3.5 w-3.5 animate-spin" />} {checking ? 'Connecting…' : 'Connect printer'}
         </Button>
       </div>
+      {checking && (
+        <p role="status" className="text-xs leading-relaxed text-muted-foreground">
+          Choose Allow if the browser asks to access apps on this computer. Leave this page open while the connection check finishes.
+        </p>
+      )}
       {waiting && (
         <p className="flex items-center gap-2 text-xs text-muted-foreground">
           <Loader2 className="h-3.5 w-3.5 animate-spin" /> Waiting for the printer to answer…

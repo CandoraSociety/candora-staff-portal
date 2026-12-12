@@ -1,6 +1,7 @@
-import dymoBrowserAccess from '@/lib/dymoBrowserAccess';
+import dymoBrowserAccess, { getDymoPermissionState } from '@/lib/dymoBrowserAccess';
+import callService from '@/lib/dymoTransport';
+export { default as callService } from '@/lib/dymoTransport';
 
-const PRINT_PATH = '/DYMO/DLS/Printing';
 const ports = Array.from({ length: 10 }, (_, index) => 41951 + index);
 // Start with the same localhost URL as the original working print requests
 // and the permission link. Alternative addresses are discovery, not proof of access.
@@ -8,6 +9,7 @@ const bases = ['https', 'http'].flatMap(protocol =>
   ['localhost', '127.0.0.1'].flatMap(host => ports.map(port => `${protocol}://${host}:${port}`)));
 let workingBase = null;
 let discovery = null;
+let attemptVersion = 0;
 let lastResult = null;
 let connectionError = '';
 const connectionListeners = new Set();
@@ -35,33 +37,9 @@ export function rememberDymoPrinter(target) {
   printerListeners.forEach(listener => listener());
 }
 
-export async function callService(base, path, init = {}, timeout = 5000) {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeout);
+async function probe(base, timeout = 8000) {
   try {
-    const response = await fetch(`${base}${PRINT_PATH}${path}`, {
-      ...init, signal: controller.signal,
-    });
-    const answer = await response.text();
-    if (!response.ok) {
-      const detail = new DOMParser().parseFromString(answer, 'text/html').body.textContent
-        ?.replace(/\s+/g, ' ').trim().slice(0, 500);
-      const error = new Error(`DYMO at ${base} answered ${response.status}${detail ? `: ${detail}` : ''}`);
-      error.status = response.status;
-      throw error;
-    }
-    // DYMO Connect returns JSON-encoded strings, including the printer XML.
-    // Decode exactly as DYMO's framework does before parsing XML or results.
-    // Older Label Software versions return unwrapped XML instead.
-    try { return JSON.parse(answer); } catch { return answer; }
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
-async function probe(base) {
-  try {
-    const xml = await callService(base, '/GetPrinters', {}, 8000);
+    const xml = await callService(base, '/GetPrinters', {}, timeout);
     const doc = new DOMParser().parseFromString(xml, 'text/xml');
     if (doc.querySelector('parsererror') || !doc.getElementsByTagName('Printers').length) {
       return { target: null, answered: true, base,
@@ -91,38 +69,61 @@ async function probe(base) {
   }
 }
 
-async function discover() {
+async function discover(interactive = false) {
   const preferred = workingBase || bases[0];
-  const first = await probe(preferred);
+  // Called directly from Connect: start fetch before any await so this site's
+  // permission request belongs to the click, not a reused background probe.
+  const timeout = interactive ? 60000 : 8000;
+  const first = await probe(preferred, timeout);
   if (first.target) return first;
   const attempts = [first];
   // Resolve as soon as a real printer answers. Promise.all previously held a
   // successful connection hostage to every unreachable address timing out.
   return Promise.any(bases.filter(base => base !== preferred).map(async base => {
-    const result = await probe(base);
+    const result = await probe(base, timeout);
     attempts.push(result);
     if (result.target) return result;
     throw result;
   })).catch(() => attempts.find(result => result.answered) || first);
 }
 
-async function probeService() {
-  if (!discovery) {
-    discovery = discover().then(async result => {
+async function passiveDiscovery() {
+  // Do not consume a first-time permission prompt from a timer or page load.
+  // Previously those probes were aborted after eight seconds and the Connect
+  // button joined the same request instead of making a fresh one.
+  const permission = await getDymoPermissionState();
+  if (permission === 'prompt' || permission === 'denied') {
+    return { target: null, answered: false };
+  }
+  return discover();
+}
+
+function probeService(interactive = false) {
+  if (discovery && !interactive) return discovery;
+  const version = ++attemptVersion;
+  const request = (interactive ? discover(true) : passiveDiscovery()).then(async result => {
+    result.reason = result.target ? '' : await dymoBrowserAccess()
+      || result.error || 'DYMO answered, but did not list a LabelWriter printer. Check its printer list in DYMO Connect.';
+    // A slower background failure must not overwrite a newer explicit attempt.
+    if (version === attemptVersion) {
       if (result.target) rememberDymoPrinter(result.target);
-      result.reason = result.target ? '' : await dymoBrowserAccess()
-        || result.error || 'DYMO answered, but did not list a LabelWriter printer. Check its printer list in DYMO Connect.';
       lastResult = result;
       connectionError = result.reason;
       connectionListeners.forEach(listener => listener());
-      return result;
-    }).finally(() => { discovery = null; });
-  }
-  return discovery;
+    }
+    return result;
+  }).finally(() => { if (discovery === request) discovery = null; });
+  discovery = request;
+  return request;
 }
 
 export async function findDymoPrinter() {
   const result = await probeService();
+  return result.target || currentTarget;
+}
+
+export async function connectDymoPrinter() {
+  const result = await probeService(true);
   return result.target || currentTarget;
 }
 

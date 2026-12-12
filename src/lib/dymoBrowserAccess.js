@@ -22,29 +22,31 @@ function policyBlocks() {
   });
 }
 
-export default async function dymoBrowserAccess() {
-  if (policyBlocks()) {
-    return isFramed()
-      ? 'Printing cannot run inside another page. Chrome and Edge only let a page reach apps on this computer when the page is not embedded — open the printer desk in its own tab with the button below, then connect there.'
-      : 'Chrome or Edge is not letting this page reach apps on this computer. Open the icon beside the address bar → Site settings → Apps on this device → Allow, then reload this page.';
-  }
+export async function getDymoPermissionState() {
   if (!navigator.permissions?.query) return '';
   for (const name of PERMISSION_NAMES) {
-    let state = '';
     try {
-      ({ state } = await navigator.permissions.query({ name }));
+      return (await navigator.permissions.query({ name })).state;
     } catch {
-      continue; // Unsupported permission names throw; try the next name.
+      // Older browsers do not recognize every permission name.
     }
-    if (state === 'denied') {
-      return 'Chrome or Edge has denied this site access to apps on this computer. Open the icon beside the address bar → Site settings → Apps on this device → Allow, then reload this page.';
-    }
-    if (state === 'prompt') {
-      return isFramed()
-        ? 'Chrome and Edge ask for access to apps on this computer in the site’s own tab, never inside another page. Open the printer desk in its own tab with the button below, then click Connect printer there.'
-        : 'Chrome or Edge has not been asked yet whether this site may reach apps on this computer. Click Connect printer and choose Allow in the browser’s prompt — it only has to be done once on this computer.';
-    }
-    return '';
+  }
+  return '';
+}
+
+export default async function dymoBrowserAccess() {
+  const site = window.location.hostname;
+  if (policyBlocks()) {
+    return isFramed()
+      ? 'This window’s browser policy blocks access to apps on this computer. Open the printer desk in its own tab using the button below, then connect there.'
+      : `The browser policy for ${site} blocks access to apps on this computer. A site-permission change alone cannot override a browser policy.`;
+  }
+  const state = await getDymoPermissionState();
+  if (state === 'denied') {
+    return `Browser access to apps on this computer is denied for ${site}. Open the controls beside this page’s address → Site settings → Apps on this device (or Local network access) → Allow, then reload. Permission granted to the editor does not grant it to this site.`;
+  }
+  if (state === 'prompt') {
+    return `Click Connect printer to request access for ${site}, then choose Allow in the browser prompt. Permission granted to the editor does not grant it to this site.`;
   }
   return '';
 }
