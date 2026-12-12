@@ -1,5 +1,5 @@
 import { base44 } from '@/api/base44Client';
-import printDymoTags from '@/lib/dymoPrint';
+import printDymoTags, { dymoBlockedReason } from '@/lib/dymoPrint';
 
 // Recover the one waiting arrival created by older versions, without reprinting
 // a completed job or making a new job on every poll. Called under the desk lock.
@@ -40,7 +40,13 @@ export async function sendGiftShopPrintJob(job, target, onArrival, force = false
   if (!force && ((inFlight && !sent.has(inFlight)) || job.status === 'blocked')) {
     return { state: 'error', error: job.last_error || 'A label was sent, but DYMO did not confirm the result. Check the printer, then retry the remaining labels.' };
   }
-  if (!target) return { state: 'needs_print', error: 'Check-in saved. Click “Allow printing on this computer”, then the waiting labels print automatically.' };
+  if (!target) {
+    const error = `Check-in saved. ${await dymoBlockedReason()}`;
+    // Keep the actual connection result with the already-private pending job.
+    // This never marks a label as submitted and writes only when it changes.
+    if (job.last_error !== error) await base44.entities.GiftShopPrintJob.update(job.id, { last_error: error });
+    return { state: 'needs_print', error };
+  }
   let submitting = false;
   let currentLabel = '';
   try {

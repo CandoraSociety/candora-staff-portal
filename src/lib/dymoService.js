@@ -1,12 +1,21 @@
-// DYMO's web service chooses the first available port from 41951–41960.
-// Remember the working address for this browser session, but rediscover it if
-// Connect restarts on a different port. Never retry a submitted print job.
+import dymoBrowserAccess from '@/lib/dymoBrowserAccess';
+
 const PRINT_PATH = '/DYMO/DLS/Printing';
 const ports = Array.from({ length: 10 }, (_, index) => 41951 + index);
-// Current DYMO Connect uses the IPv4 loopback host; localhost is legacy.
-const bases = ['127.0.0.1', 'localhost'].flatMap(host => ports.map(port => `https://${host}:${port}`));
+// Start with the same localhost URL as the original working print requests
+// and the permission link. Alternative addresses are discovery, not proof of access.
+const bases = ['https', 'http'].flatMap(protocol =>
+  ['localhost', '127.0.0.1'].flatMap(host => ports.map(port => `${protocol}://${host}:${port}`)));
 let workingBase = null;
 let discovery = null;
+let lastResult = null;
+let connectionError = '';
+const connectionListeners = new Set();
+export const getDymoConnectionError = () => connectionError;
+export const subscribeDymoConnection = listener => {
+  connectionListeners.add(listener);
+  return () => connectionListeners.delete(listener);
+};
 let currentTarget = null;
 const printerListeners = new Set();
 
@@ -31,13 +40,15 @@ export async function callService(base, path, init = {}, timeout = 5000) {
   const timer = setTimeout(() => controller.abort(), timeout);
   try {
     const response = await fetch(`${base}${PRINT_PATH}${path}`, {
-      ...init, cache: 'no-store', signal: controller.signal,
+      ...init, signal: controller.signal,
     });
     const answer = await response.text();
     if (!response.ok) {
       const detail = new DOMParser().parseFromString(answer, 'text/html').body.textContent
         ?.replace(/\s+/g, ' ').trim().slice(0, 500);
-      throw new Error(`DYMO service answered ${response.status}${detail ? `: ${detail}` : ''}`);
+      const error = new Error(`DYMO at ${base} answered ${response.status}${detail ? `: ${detail}` : ''}`);
+      error.status = response.status;
+      throw error;
     }
     // DYMO Connect returns JSON-encoded strings, including the printer XML.
     // Decode exactly as DYMO's framework does before parsing XML or results.
@@ -50,12 +61,11 @@ export async function callService(base, path, init = {}, timeout = 5000) {
 
 async function probe(base) {
   try {
-    // Restore the original discovery allowance; waking a USB printer can take
-    // longer than the shortened 2.5-second check even when printing works.
     const xml = await callService(base, '/GetPrinters', {}, 8000);
     const doc = new DOMParser().parseFromString(xml, 'text/xml');
     if (doc.querySelector('parsererror') || !doc.getElementsByTagName('Printers').length) {
-      return { target: null, answered: false };
+      return { target: null, answered: true, base,
+        error: `DYMO at ${base} responded, but did not return a valid printer list.` };
     }
     const printers = Array.from(doc.getElementsByTagName('LabelWriterPrinter'))
       .map(printer => ({
@@ -73,32 +83,38 @@ async function probe(base) {
       answered: true,
       base,
     };
-  } catch {
-    return { target: null, answered: false };
+  } catch (error) {
+    return { target: null, answered: !!error.status, base,
+      error: error.name === 'AbortError' ? `DYMO did not respond at ${base} before the connection check timed out.`
+        : error.status ? error.message
+          : `The browser could not contact DYMO at ${base}. It did not expose whether the cause is the service, its certificate, or browser access restrictions (${error.message}).` };
   }
 }
 
 async function discover() {
-  // Only trust addresses this page has actually reached. A DYMO page opened
-  // in another origin cannot populate this site's localStorage.
   const preferred = workingBase || bases[0];
   const first = await probe(preferred);
   if (first.target) return first;
-  const others = await Promise.all(bases.filter(base => base !== preferred).map(probe));
-  const secure = [first, ...others];
-  const found = secure.find(result => result.target);
-  if (found) return found;
-  // Older DYMO installations expose only HTTP on the same documented ports.
-  const legacy = await Promise.all(['127.0.0.1', 'localhost'].flatMap(host => ports.map(port => probe(`http://${host}:${port}`))));
-  return legacy.find(result => result.target)
-    || [...secure, ...legacy].find(result => result.answered)
-    || { target: null, answered: false };
+  const attempts = [first];
+  // Resolve as soon as a real printer answers. Promise.all previously held a
+  // successful connection hostage to every unreachable address timing out.
+  return Promise.any(bases.filter(base => base !== preferred).map(async base => {
+    const result = await probe(base);
+    attempts.push(result);
+    if (result.target) return result;
+    throw result;
+  })).catch(() => attempts.find(result => result.answered) || first);
 }
 
 async function probeService() {
   if (!discovery) {
-    discovery = discover().then(result => {
+    discovery = discover().then(async result => {
       if (result.target) rememberDymoPrinter(result.target);
+      result.reason = result.target ? '' : await dymoBrowserAccess()
+        || result.error || 'DYMO answered, but did not list a LabelWriter printer. Check its printer list in DYMO Connect.';
+      lastResult = result;
+      connectionError = result.reason;
+      connectionListeners.forEach(listener => listener());
       return result;
     }).finally(() => { discovery = null; });
   }
@@ -118,10 +134,6 @@ export async function dymoServiceStatus() {
 // The desk must say what to fix. "Cannot reach DYMO" hides two very different
 // causes: the service is off, or this browser is not allowed to talk to it.
 export async function dymoBlockedReason() {
-  const { target, answered } = await probeService();
-  if (target) return `DYMO lists ${target.printer} now — try printing again.`;
-  if (answered) {
-    return 'DYMO Connect answered, but its printer list contains no LabelWriter. Check the printer list in DYMO Connect, then click “Connect printer” here.';
-  }
-  return 'This page could not confirm its connection to DYMO Connect. That does not mean the printer itself is disconnected. Click “Connect printer” to check again; if browser access is blocked, use the permission steps below.';
+  const result = lastResult || await probeService();
+  return result.target ? `DYMO lists ${result.target.printer} now — try printing again.` : result.reason;
 }

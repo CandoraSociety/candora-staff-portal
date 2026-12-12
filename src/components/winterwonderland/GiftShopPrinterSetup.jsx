@@ -3,6 +3,7 @@ import { Button } from "@/components/ui/button";
 import { Check, ExternalLink, Loader2, Printer } from "lucide-react";
 import { findDymoPrinter } from "@/lib/dymoPrint";
 import GiftShopPrinterWindowHelp from '@/components/winterwonderland/GiftShopPrinterWindowHelp';
+import GiftShopPrinterConnectionError from '@/components/winterwonderland/GiftShopPrinterConnectionError';
 
 // DYMO Connect is a small service running on the computer itself, behind a
 // self-signed certificate, so a browser refuses to talk to it until that
@@ -103,9 +104,10 @@ export default function GiftShopPrinterSetup({ target, onReady, deskToken }) {
         This page has not reached DYMO Connect yet; that does not mean the printer itself is disconnected.
         Try Connect printer first. Use the steps below only if this browser needs permission.
       </p>
+      <GiftShopPrinterConnectionError />
       <GiftShopPrinterWindowHelp deskToken={deskToken} />
       <ol className="ml-4 list-decimal space-y-1 text-xs text-muted-foreground">
-        <li>In Chrome or Edge, open the site controls beside the address bar → Site settings → Local network access → Allow, then return here.</li>
+        <li>In Chrome or Edge, open the site controls beside this page’s address → Site settings → Apps on this device (or Local network access) → Allow, then reload this page.</li>
         <li>Open <span className="font-semibold text-foreground">DYMO Connect</span> and leave its Web Service running. A successful Windows test print checks the driver, not this web connection.</li>
         <li>
           Click the button below, then choose <span className="font-semibold text-foreground">Advanced → Proceed</span>{' '}
