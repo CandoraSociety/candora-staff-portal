@@ -118,7 +118,8 @@ export default function GiftShopPrinterSetup({ target, onReady, deskToken }) {
       </div>
       <p className="text-xs leading-relaxed text-muted-foreground">
         Nothing on this computer answered yet. This is a one-time setup that belongs to this computer and this
-        browser only — a computer that already prints does not set it up for this one.
+        browser only — a computer that already prints does not set it up for this one. The usual cause is DYMO
+        Connect for Desktop not running its Web Service.
       </p>
       <GiftShopPrinterConnectionError />
       <GiftShopPrinterWindowHelp deskToken={deskToken} />
@@ -128,10 +129,16 @@ export default function GiftShopPrinterSetup({ target, onReady, deskToken }) {
         </p>
         <ol className="ml-4 mt-1.5 list-decimal space-y-1.5 text-xs leading-relaxed">
           <li>
-            Press <span className="font-semibold text-foreground">Allow printing on this computer</span> below. If
-            the page warns that the connection is not private, choose{' '}
-            <span className="font-semibold text-foreground">Advanced → Proceed</span> and close that tab. Do this
-            in the same browser you are printing from.
+            <span className="font-semibold text-foreground">DYMO Connect for Desktop</span> must be installed on
+            this computer, open, and running its Web Service. That service is what answers here on port 41951 — the
+            Windows printer driver on its own does not, and a successful Windows test print only checks the driver.
+          </li>
+          <li>
+            Press <span className="font-semibold text-foreground">Open printer service page</span> below. If that
+            tab says it cannot reach the page, the Web Service is not running yet: go back to step 1, because
+            nothing on this computer can answer until it is. If the tab instead warns that the connection is not
+            private, choose <span className="font-semibold text-foreground">Advanced → Proceed</span>, then close
+            that tab.
           </li>
           <li>
             Allow the site: open the controls beside this page’s address →{' '}
@@ -141,10 +148,8 @@ export default function GiftShopPrinterSetup({ target, onReady, deskToken }) {
             <span className="font-semibold text-foreground">Allow</span>, then reload this page.
           </li>
           <li>
-            Check <span className="font-semibold text-foreground">DYMO Connect</span> is open on this computer with
-            its web service running, then press{' '}
-            <span className="font-semibold text-foreground">Connect printer</span>. A successful Windows test print
-            checks the driver, not this web connection.
+            Press <span className="font-semibold text-foreground">Connect printer</span>. Labels then go straight to
+            the DYMO, without a print window.
           </li>
         </ol>
       </div>
@@ -156,7 +161,7 @@ export default function GiftShopPrinterSetup({ target, onReady, deskToken }) {
             window.open(TRUST_URL, '_blank', 'noopener');
           }}
         >
-          <ExternalLink className="h-3.5 w-3.5" /> Allow printing on this computer
+          <ExternalLink className="h-3.5 w-3.5" /> Open printer service page
         </Button>
         <Button size="sm" variant="outline" onClick={checkAgain} disabled={checking}>
           {checking && <Loader2 className="h-3.5 w-3.5 animate-spin" />} {checking ? 'Connecting…' : 'Connect printer'}
@@ -174,9 +179,15 @@ export default function GiftShopPrinterSetup({ target, onReady, deskToken }) {
         </p>
       )}
       {waiting && (
-        <p className="flex items-center gap-2 text-xs text-muted-foreground">
-          <Loader2 className="h-3.5 w-3.5 animate-spin" /> Waiting for the printer to answer…
-        </p>
+        <div className="space-y-1">
+          <p className="flex items-center gap-2 text-xs text-muted-foreground">
+            <Loader2 className="h-3.5 w-3.5 animate-spin" /> Waiting for the printer to answer…
+          </p>
+          <p className="text-[11px] leading-relaxed text-muted-foreground">
+            If the tab that just opened says it cannot reach the page, DYMO’s Web Service is not running on this
+            computer yet. Open DYMO Connect for Desktop and start its Web Service, then press Connect printer.
+          </p>
+        </div>
       )}
       <p className="text-[11px] leading-relaxed text-muted-foreground">
         QR check-ins wait here until a DYMO is connected. Connecting it sends the waiting name tags automatically.
