@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { base44 } from '@/api/base44Client';
 import { findDymoPrinter } from '@/lib/dymoPrint';
+import { connectDymoPrinter } from '@/lib/dymoService';
 import { recoverGiftShopArrival, sendGiftShopPrintJob } from '@/lib/giftShopPrintQueue';
 
 export default function useGiftShopPrintQueue(session, target, onPrinterReady) {
@@ -17,6 +18,10 @@ export default function useGiftShopPrintQueue(session, target, onPrinterReady) {
     if (!session?.id) return undefined;
     let alive = true, busy = false, requested = false, forceNext = false;
     let recovered = '', lastSeen = 0, lastProbe = 0, retryAt = 0, failures = 0;
+    // The manual Print name tags button connects to DYMO directly. A waiting
+    // family gets that same connection attempt, once per job, instead of the
+    // quieter background check that can give up without ever reaching DYMO.
+    let connectedFor = '';
     let continuation;
     const step = async (force) => {
       const desk = await base44.entities.GiftShopDeskSession.get(session.id);
@@ -31,7 +36,16 @@ export default function useGiftShopPrintQueue(session, target, onPrinterReady) {
       );
       if (!alive) return false;
       const job = items[0];
-      if (!printerRef.current && (force || Date.now() - lastProbe > 30000)) {
+      if (!job) connectedFor = '';
+      if (!printerRef.current && job && (force || connectedFor !== job.id)) {
+        connectedFor = job.id;
+        const found = await connectDymoPrinter();
+        if (!alive) return false;
+        if (found) {
+          printerRef.current = found;
+          readyRef.current(found);
+        }
+      } else if (!printerRef.current && (force || Date.now() - lastProbe > 30000)) {
         lastProbe = Date.now();
         const found = await findDymoPrinter();
         if (!alive) return false;
