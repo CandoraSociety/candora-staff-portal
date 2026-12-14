@@ -8,6 +8,7 @@ import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { ArrowLeft, Calendar, DollarSign } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { DEPARTMENTS } from '@/lib/grantDepartments';
 
 const PROJECT_TYPES = [
   { value: 'grant_application', label: 'Grant Application', description: 'Apply for funding from a government or foundation' },
@@ -38,13 +39,12 @@ export default function GrantsNewProject() {
   const [form, setForm] = useState({
     title: '', status: 'draft', project_type: 'grant_application',
     funding_source_id: '', funding_source_name: '',
-    group_id: '', description: '', amount_requested: '', amount_requested_text: '',
+    department: '', department_other: '', description: '', amount_requested: '', amount_requested_text: '',
     submission_deadline: '', submission_deadline_text: '',
     start_date: '', priority: 'medium', tags: '', notes: ''
   });
 
   const { data: funders = [] } = useQuery({ queryKey: ['fundingSources'], queryFn: () => base44.entities.FundingSource.list('name') });
-  const { data: groups = [] } = useQuery({ queryKey: ['projectGroups'], queryFn: () => base44.entities.ProjectGroup.list('name') });
 
   const labels = LABELS[projectType] || LABELS.other;
 
@@ -71,15 +71,9 @@ export default function GrantsNewProject() {
     setSavingFunder(false);
   };
 
-  const handleGroupChange = (id) => {
-    const g = groups.find(x => x.id === id);
-    set('group_id', id);
-    set('group_name', g?.name || '');
-  };
-
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!form.title.trim()) return;
+    if (!form.title.trim() || !form.funding_source_id) return;
     setSaving(true);
     const data = {
       title: form.title,
@@ -87,8 +81,8 @@ export default function GrantsNewProject() {
       project_type: projectType,
       funding_source_id: form.funding_source_id || undefined,
       funding_source_name: form.funding_source_name || undefined,
-      group_id: form.group_id || undefined,
-      group_name: form.group_name || undefined,
+      department: form.department || undefined,
+      department_other: form.department === 'other' ? (form.department_other.trim() || undefined) : undefined,
       description: form.description || undefined,
       priority: form.priority,
       notes: form.notes || undefined,
@@ -159,7 +153,7 @@ export default function GrantsNewProject() {
             </div>
             <div>
               <div className="flex items-center justify-between">
-                <Label>Funder</Label>
+                <Label>Funder *</Label>
                 <button
                   type="button"
                   onClick={() => setAddingFunder(v => !v)}
@@ -168,7 +162,7 @@ export default function GrantsNewProject() {
                   {addingFunder ? 'Cancel' : '+ Add new funder'}
                 </button>
               </div>
-              <select value={form.funding_source_id} onChange={e => handleFunderChange(e.target.value)} className="mt-1 w-full h-9 rounded-md border border-input bg-transparent px-3 text-sm">
+              <select required value={form.funding_source_id} onChange={e => handleFunderChange(e.target.value)} className="mt-1 w-full h-9 rounded-md border border-input bg-transparent px-3 text-sm">
                 <option value="">— Select funder —</option>
                 {funders.map(f => <option key={f.id} value={f.id}>{f.name}</option>)}
               </select>
@@ -188,11 +182,19 @@ export default function GrantsNewProject() {
               )}
             </div>
             <div>
-              <Label>Group</Label>
-              <select value={form.group_id} onChange={e => handleGroupChange(e.target.value)} className="mt-1 w-full h-9 rounded-md border border-input bg-transparent px-3 text-sm">
-                <option value="">— No group —</option>
-                {groups.map(g => <option key={g.id} value={g.id}>{g.name}</option>)}
+              <Label>Department</Label>
+              <select value={form.department} onChange={e => set('department', e.target.value)} className="mt-1 w-full h-9 rounded-md border border-input bg-transparent px-3 text-sm">
+                <option value="">— Select department —</option>
+                {DEPARTMENTS.map(d => <option key={d.value} value={d.value}>{d.label}</option>)}
               </select>
+              {form.department === 'other' && (
+                <Input
+                  value={form.department_other}
+                  onChange={e => set('department_other', e.target.value)}
+                  placeholder="Department name"
+                  className="mt-2"
+                />
+              )}
             </div>
             <div>
               <Label>Tags <span className="text-muted-foreground text-xs">(comma separated)</span></Label>

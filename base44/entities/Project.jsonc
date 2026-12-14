@@ -72,6 +72,30 @@
       ],
       "default": "medium"
     },
+    "department": {
+      "type": "string",
+      "enum": [
+        "family_programs",
+        "employment",
+        "social_enterprise",
+        "community_resources",
+        "events",
+        "other"
+      ],
+      "enumColors": [
+        "blue",
+        "purple",
+        "green",
+        "pink",
+        "yellow",
+        "gray"
+      ],
+      "description": "Candora department the proposal belongs to, so proposals can be read by area. other = the name is typed into department_other."
+    },
+    "department_other": {
+      "type": "string",
+      "description": "Department name typed in when department is other"
+    },
     "owner_id": {
       "type": "string"
     },

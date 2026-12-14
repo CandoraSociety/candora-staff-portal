@@ -15,6 +15,7 @@ import AIAssistant from '@/components/project/AIAssistant';
 import ProjectProgress from '@/components/project/ProjectProgress';
 import VisibilityToggle from '@/components/shared/VisibilityToggle';
 import { useItemVisibility } from '@/lib/useItemVisibility';
+import { departmentLabel } from '@/lib/grantDepartments';
 
 const STATUS_COLORS = {
   draft: 'bg-secondary text-secondary-foreground',
@@ -95,7 +96,7 @@ export default function GrantsProjectDetail() {
           )}
           <div className="flex items-center gap-2 mt-1 flex-wrap">
             <span className="text-sm text-muted-foreground">{project.funding_source_name || 'No funder'}</span>
-            {project.group_name && <span className="text-xs bg-secondary text-secondary-foreground px-2 py-0.5 rounded-full">{project.group_name}</span>}
+            {project.department && <span className="text-xs bg-secondary text-secondary-foreground px-2 py-0.5 rounded-full">{departmentLabel(project)}</span>}
             {(project.tags || []).map(t => <span key={t} className="text-xs bg-muted text-muted-foreground px-1.5 py-0.5 rounded">{t}</span>)}
           </div>
         </div>
