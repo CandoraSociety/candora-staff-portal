@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
 import { Button } from '@/components/ui/button';
@@ -16,27 +16,37 @@ const DOC_TYPES = [
 
 function DocSection({ title, docs, onDelete, onExtract, onUpload, docType }) {
   const [uploading, setUploading] = useState(false);
+  const inputRef = useRef(null);
 
   const handleFile = async (e) => {
-    const file = e.target.files[0];
+    const file = e.target.files?.[0];
     if (!file) return;
     setUploading(true);
-    const { file_url } = await base44.integrations.Core.UploadFile({ file });
-    await onUpload({ name: file.name, file_url, document_type: docType, file_type: file.type });
-    setUploading(false);
-    e.target.value = '';
+    try {
+      const { file_url } = await base44.integrations.Core.UploadPublicFile({ file });
+      await onUpload({ name: file.name, file_url, document_type: docType, file_type: file.type });
+    } finally {
+      setUploading(false);
+      e.target.value = '';
+    }
   };
 
   return (
     <div className="border rounded-xl overflow-hidden">
       <div className="flex items-center justify-between px-4 py-3 bg-muted/30 border-b">
         <span className="font-semibold text-sm">{title}</span>
-        <label className="cursor-pointer">
-          <Button variant="outline" size="sm" className="gap-1.5 text-xs pointer-events-none" disabled={uploading}>
+        <div>
+          <Button
+            variant="outline"
+            size="sm"
+            className="gap-1.5 text-xs"
+            disabled={uploading}
+            onClick={() => inputRef.current?.click()}
+          >
             <Upload className="h-3.5 w-3.5" />{uploading ? 'Uploading…' : 'Upload'}
           </Button>
-          <input type="file" onChange={handleFile} className="hidden" />
-        </label>
+          <input ref={inputRef} type="file" onChange={handleFile} className="hidden" />
+        </div>
       </div>
       {docs.length === 0 ? (
         <div className="text-center py-8 text-muted-foreground text-sm">No documents yet</div>
