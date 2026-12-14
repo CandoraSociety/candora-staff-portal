@@ -48,7 +48,7 @@ export default function GrantsProjectDetail() {
   });
   const orgInfo = orgInfoList[0];
 
-  const refetchProject = () => queryClient.invalidateQueries(['project', id]);
+  const refetchProject = () => queryClient.invalidateQueries({ queryKey: ['project', id] });
 
   const handleStatusChange = async (status) => {
     await base44.entities.Project.update(id, { status });

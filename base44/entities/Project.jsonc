@@ -3,7 +3,12 @@
   "type": "object",
   "properties": {
     "name": {
-      "type": "string"
+      "type": "string",
+      "description": "Project name used by the Events / Projects manager. Grant proposals carry their name in title instead, so this is optional."
+    },
+    "title": {
+      "type": "string",
+      "description": "Proposal title used by the Grant / Proposal manager"
     },
     "description": {
       "type": "string"
@@ -14,7 +19,15 @@
         "program_launch",
         "operational_improvement",
         "fundraising_grant",
+        "grant_application",
         "other"
+      ],
+      "enumColors": [
+        "blue",
+        "purple",
+        "green",
+        "yellow",
+        "gray"
       ]
     },
     "status": {
@@ -24,7 +37,28 @@
         "in_progress",
         "on_hold",
         "completed",
-        "archived"
+        "archived",
+        "draft",
+        "submitted",
+        "awarded",
+        "declined",
+        "reporting",
+        "cancelled",
+        "closed"
+      ],
+      "enumColors": [
+        "gray",
+        "blue",
+        "yellow",
+        "green",
+        "gray",
+        "gray",
+        "yellow",
+        "green",
+        "red",
+        "purple",
+        "gray",
+        "gray"
       ],
       "default": "planning"
     },
@@ -81,8 +115,5 @@
       "default": false,
       "description": "When true, this item is hidden from non-admin users even if they have portal access"
     }
-  },
-  "required": [
-    "name"
-  ]
+  }
 }
