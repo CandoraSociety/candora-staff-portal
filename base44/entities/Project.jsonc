@@ -20,6 +20,9 @@
         "operational_improvement",
         "fundraising_grant",
         "grant_application",
+        "proposal",
+        "contract",
+        "partnership",
         "other"
       ],
       "enumColors": [
@@ -27,6 +30,9 @@
         "purple",
         "green",
         "yellow",
+        "green",
+        "purple",
+        "pink",
         "gray"
       ]
     },
@@ -95,6 +101,54 @@
     "department_other": {
       "type": "string",
       "description": "Department name typed in when department is other"
+    },
+    "group_id": {
+      "type": "string",
+      "description": "Project group the proposal is filed under"
+    },
+    "group_name": {
+      "type": "string",
+      "description": "Group name at the time it was assigned"
+    },
+    "funding_source_id": {
+      "type": "string",
+      "description": "The funder this proposal is going to, from the Funder Database"
+    },
+    "funding_source_name": {
+      "type": "string",
+      "description": "Funder name at the time it was selected, so the proposal reads correctly even if the funder is renamed"
+    },
+    "amount_requested": {
+      "type": "number",
+      "description": "How much is being asked for, when the amount is a number"
+    },
+    "amount_requested_text": {
+      "type": "string",
+      "description": "The amount as typed when it is not a plain number, e.g. Up to $50,000"
+    },
+    "amount_awarded": {
+      "type": "number",
+      "description": "How much the funder actually awarded"
+    },
+    "submission_deadline": {
+      "type": "string",
+      "format": "date",
+      "description": "Day the application or proposal is due, when there is a firm date"
+    },
+    "submission_deadline_text": {
+      "type": "string",
+      "description": "The deadline as typed when it is not a firm date, e.g. Rolling or TBD"
+    },
+    "expected_notification_date": {
+      "type": "string",
+      "description": "When the funder is expected to decide, as typed"
+    },
+    "expected_notification_notes": {
+      "type": "string"
+    },
+    "notes": {
+      "type": "string",
+      "description": "Free notes about the proposal itself"
     },
     "owner_id": {
       "type": "string"
