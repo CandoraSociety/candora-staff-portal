@@ -4,10 +4,16 @@ import { Card, CardContent } from '@/components/ui/card';
 
 export default function GrantsStatsRow({ projects = [], reports = [] }) {
   const active = projects.filter(p => ['draft', 'in_progress', 'submitted'].includes(p.status)).length;
-  const awarded = projects.filter(p => p.status === 'awarded');
-  const totalAwarded = awarded.reduce((sum, p) => sum + (p.amount_awarded || 0), 0);
+  // An awarded proposal counts as awarded money even before its awarded amount is
+  // entered — it falls back to what was requested — and it leaves Total Requested,
+  // so the same proposal is never counted in both totals.
+  const isAwarded = (p) => ['awarded', 'reporting'].includes(p.status);
+  const awardedAmount = (p) => p.amount_awarded ?? p.amount_requested ?? 0;
+  const totalAwarded = projects.filter(isAwarded).reduce((sum, p) => sum + awardedAmount(p), 0);
   const pendingReports = reports.filter(r => ['not_started', 'in_progress', 'draft_complete'].includes(r.status)).length;
-  const totalRequested = projects.reduce((sum, p) => sum + (p.amount_requested || 0), 0);
+  const totalRequested = projects
+    .filter(p => !isAwarded(p))
+    .reduce((sum, p) => sum + (p.amount_requested || 0), 0);
 
   const stats = [
     { label: 'Active Projects', value: active, icon: FolderOpen, color: 'text-accent', bg: 'bg-accent/10' },
