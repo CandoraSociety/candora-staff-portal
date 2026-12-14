@@ -14,6 +14,7 @@ import QuickReferenceTab from '@/components/project/QuickReferenceTab';
 import AIAssistant from '@/components/project/AIAssistant';
 import ProjectProgress from '@/components/project/ProjectProgress';
 import ProposalDetailsDialog from '@/components/project/ProposalDetailsDialog';
+import AwardAmountDialog from '@/components/project/AwardAmountDialog';
 import VisibilityToggle from '@/components/shared/VisibilityToggle';
 import { useItemVisibility } from '@/lib/useItemVisibility';
 import { departmentLabel } from '@/lib/grantDepartments';
@@ -37,6 +38,8 @@ export default function GrantsProjectDetail() {
   const [titleDraft, setTitleDraft] = useState('');
   const [savingTitle, setSavingTitle] = useState(false);
   const [showEdit, setShowEdit] = useState(false);
+  const [showAwardPrompt, setShowAwardPrompt] = useState(false);
+  const [savingAward, setSavingAward] = useState(false);
   const { isAdmin } = useItemVisibility();
 
   const { data: project, isLoading } = useQuery({
@@ -54,8 +57,21 @@ export default function GrantsProjectDetail() {
   const refetchProject = () => queryClient.invalidateQueries({ queryKey: ['project', id] });
 
   const handleStatusChange = async (status) => {
+    // Awarding a proposal must carry the amount the funder actually gave.
+    if (status === 'awarded') {
+      setShowAwardPrompt(true);
+      return;
+    }
     await base44.entities.Project.update(id, { status });
     refetchProject();
+  };
+
+  const handleAwardConfirm = async (amount) => {
+    setSavingAward(true);
+    await base44.entities.Project.update(id, { status: 'awarded', amount_awarded: amount });
+    refetchProject();
+    setSavingAward(false);
+    setShowAwardPrompt(false);
   };
 
   const handleTitleSave = async () => {
@@ -164,6 +180,14 @@ export default function GrantsProjectDetail() {
         open={showEdit}
         onClose={() => setShowEdit(false)}
         onSaved={refetchProject}
+      />
+
+      <AwardAmountDialog
+        project={project}
+        open={showAwardPrompt}
+        saving={savingAward}
+        onClose={() => setShowAwardPrompt(false)}
+        onConfirm={handleAwardConfirm}
       />
     </div>
   );
