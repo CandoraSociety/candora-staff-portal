@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { base44 } from '@/api/base44Client';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -27,7 +27,11 @@ const LABELS = {
 
 export default function GrantsNewProject() {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const [saving, setSaving] = useState(false);
+  const [addingFunder, setAddingFunder] = useState(false);
+  const [newFunderName, setNewFunderName] = useState('');
+  const [savingFunder, setSavingFunder] = useState(false);
   const [projectType, setProjectType] = useState('grant_application');
   const [deadlineIsText, setDeadlineIsText] = useState(false);
   const [amountIsText, setAmountIsText] = useState(false);
@@ -50,6 +54,21 @@ export default function GrantsNewProject() {
     const f = funders.find(x => x.id === id);
     set('funding_source_id', id);
     set('funding_source_name', f?.name || '');
+  };
+
+  // A funder that is not in the list yet is added here and selected straight away,
+  // so a proposal never has to wait for it to be created in the Funder Database.
+  const addFunder = async () => {
+    const name = newFunderName.trim();
+    if (!name) return;
+    setSavingFunder(true);
+    const created = await base44.entities.FundingSource.create({ name });
+    await queryClient.invalidateQueries({ queryKey: ['fundingSources'] });
+    set('funding_source_id', created.id);
+    set('funding_source_name', created.name || name);
+    setNewFunderName('');
+    setAddingFunder(false);
+    setSavingFunder(false);
   };
 
   const handleGroupChange = (id) => {
@@ -139,11 +158,34 @@ export default function GrantsNewProject() {
               </div>
             </div>
             <div>
-              <Label>Funder</Label>
+              <div className="flex items-center justify-between">
+                <Label>Funder</Label>
+                <button
+                  type="button"
+                  onClick={() => setAddingFunder(v => !v)}
+                  className="text-xs text-primary hover:underline"
+                >
+                  {addingFunder ? 'Cancel' : '+ Add new funder'}
+                </button>
+              </div>
               <select value={form.funding_source_id} onChange={e => handleFunderChange(e.target.value)} className="mt-1 w-full h-9 rounded-md border border-input bg-transparent px-3 text-sm">
                 <option value="">— Select funder —</option>
                 {funders.map(f => <option key={f.id} value={f.id}>{f.name}</option>)}
               </select>
+              {addingFunder && (
+                <div className="mt-2 flex gap-2">
+                  <Input
+                    value={newFunderName}
+                    onChange={e => setNewFunderName(e.target.value)}
+                    onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); addFunder(); } }}
+                    placeholder="New funder name, e.g. City of Edmonton"
+                    autoFocus
+                  />
+                  <Button type="button" size="sm" onClick={addFunder} disabled={savingFunder || !newFunderName.trim()}>
+                    {savingFunder ? 'Adding…' : 'Add'}
+                  </Button>
+                </div>
+              )}
             </div>
             <div>
               <Label>Group</Label>
