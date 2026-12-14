@@ -10,7 +10,9 @@ export default function GrantsStatsRow({ projects = [], reports = [] }) {
   const isAwarded = (p) => ['awarded', 'reporting'].includes(p.status);
   const awardedAmount = (p) => p.amount_awarded ?? p.amount_requested ?? 0;
   const totalAwarded = projects.filter(isAwarded).reduce((sum, p) => sum + awardedAmount(p), 0);
-  const pendingReports = reports.filter(r => ['not_started', 'in_progress', 'draft_complete'].includes(r.status)).length;
+  // Only reports filed against a proposal count here — reports that belong to a
+  // funder reporting hub are managed on their own.
+  const pendingReports = reports.filter(r => r.project_id && ['not_started', 'in_progress', 'draft_complete'].includes(r.status)).length;
   const totalRequested = projects
     .filter(p => !isAwarded(p))
     .reduce((sum, p) => sum + (p.amount_requested || 0), 0);
