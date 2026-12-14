@@ -858,6 +858,34 @@ ul.ql-list-sunflower > li {
   }
 }
 
+/* ===== Timesheet copy — print only the timesheet document ===== */
+@media print {
+  body.timesheet-copy-printing #root { display: none !important; }
+  body.timesheet-copy-printing * { visibility: hidden !important; }
+  body.timesheet-copy-printing .timesheet-copy,
+  body.timesheet-copy-printing .timesheet-copy * { visibility: visible !important; }
+  body.timesheet-copy-printing [data-timesheet-copy-dialog] {
+    position: static !important;
+    transform: none !important;
+    left: auto !important;
+    top: auto !important;
+    width: 100% !important;
+    max-width: none !important;
+    max-height: none !important;
+    overflow: visible !important;
+    border: none !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+  }
+  body.timesheet-copy-printing .timesheet-copy {
+    width: 100% !important;
+    padding: 0 !important;
+    border: none !important;
+  }
+  body.timesheet-copy-printing .timesheet-copy table { break-inside: avoid; page-break-inside: avoid; }
+}
+
 /* ===== Community consultation report — print only the report document ===== */
 @media print {
   body.survey-report-printing * { visibility: hidden !important; }

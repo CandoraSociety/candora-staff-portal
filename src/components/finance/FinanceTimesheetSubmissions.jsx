@@ -2,13 +2,15 @@ import React, { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
 import { Card } from '@/components/ui/card';
-import { ChevronDown, ChevronUp, Hourglass, CheckCircle2, XCircle } from 'lucide-react';
+import { ChevronDown, ChevronUp, Hourglass, CheckCircle2, XCircle, FileText } from 'lucide-react';
 import TimesheetDetail from '@/components/timesheets/TimesheetDetail';
+import TimesheetCopyDialog from '@/components/timesheets/TimesheetCopyDialog';
 
 const fmtDate = d => d ? new Date(d + 'T00:00:00').toLocaleDateString('en-CA', { year: 'numeric', month: 'short', day: 'numeric' }) : '—';
 
 function TimesheetTable({ rows, emptyText, renderActions }) {
   const [expandedId, setExpandedId] = useState(null);
+  const [copyTarget, setCopyTarget] = useState(null);
   if (rows.length === 0) {
     return <p className="text-sm text-muted-foreground py-3">{emptyText}</p>;
   }
@@ -23,6 +25,7 @@ function TimesheetTable({ rows, emptyText, renderActions }) {
             <th className="text-left px-3 py-2 font-semibold">Supervisor</th>
             <th className="text-right px-3 py-2 font-semibold">Paid Hours</th>
             <th className="text-center px-3 py-2 font-semibold">Details</th>
+            <th className="text-center px-3 py-2 font-semibold">Copy</th>
           </tr>
         </thead>
         <tbody className="divide-y">
@@ -51,10 +54,18 @@ function TimesheetTable({ rows, emptyText, renderActions }) {
                       {expanded ? 'Hide' : 'View'}
                     </button>
                   </td>
+                  <td className="px-3 py-2 text-center">
+                    <button
+                      className="inline-flex items-center gap-1 text-xs text-blue-600 hover:underline"
+                      onClick={() => setCopyTarget(t)}
+                    >
+                      <FileText className="w-3 h-3" /> Open
+                    </button>
+                  </td>
                 </tr>
                 {expanded && (
                   <tr className="bg-muted/20">
-                    <td colSpan={6} className="px-3 py-2">
+                    <td colSpan={7} className="px-3 py-2">
                       <TimesheetDetail timesheet={t} />
                       {renderActions && renderActions(t)}
                     </td>
@@ -65,6 +76,12 @@ function TimesheetTable({ rows, emptyText, renderActions }) {
           })}
         </tbody>
       </table>
+
+      <TimesheetCopyDialog
+        timesheet={copyTarget}
+        open={!!copyTarget}
+        onOpenChange={(open) => { if (!open) setCopyTarget(null); }}
+      />
     </div>
   );
 }
