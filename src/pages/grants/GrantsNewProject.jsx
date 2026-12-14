@@ -9,22 +9,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { ArrowLeft, Calendar, DollarSign } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { DEPARTMENTS } from '@/lib/grantDepartments';
-
-const PROJECT_TYPES = [
-  { value: 'grant_application', label: 'Grant Application', description: 'Apply for funding from a government or foundation' },
-  { value: 'proposal', label: 'Proposal', description: 'Proposal to a corporate or individual funder' },
-  { value: 'contract', label: 'Contract', description: 'Service contract or project agreement' },
-  { value: 'partnership', label: 'Partnership', description: 'Collaborative project with another organization' },
-  { value: 'other', label: 'Other', description: 'Other project type' },
-];
-
-const LABELS = {
-  grant_application: { deadline: 'Application Deadline', amount: 'Amount Requested', openDate: 'Application Opens' },
-  proposal: { deadline: 'Proposal Due Date', amount: 'Funding Requested', openDate: 'Proposal Start Date' },
-  contract: { deadline: 'Contract End Date', amount: 'Contract Value', openDate: 'Contract Start Date' },
-  partnership: { deadline: 'Partnership End Date', amount: 'Expected Contribution', openDate: 'Partnership Start Date' },
-  other: { deadline: 'Deadline', amount: 'Amount', openDate: 'Start Date' },
-};
+import { PROJECT_TYPES, labelsFor } from '@/lib/grantProjectTypes';
 
 export default function GrantsNewProject() {
   const navigate = useNavigate();
@@ -46,7 +31,7 @@ export default function GrantsNewProject() {
 
   const { data: funders = [] } = useQuery({ queryKey: ['fundingSources'], queryFn: () => base44.entities.FundingSource.list('name') });
 
-  const labels = LABELS[projectType] || LABELS.other;
+  const labels = labelsFor(projectType);
 
   const set = (k, v) => setForm(prev => ({ ...prev, [k]: v }));
 

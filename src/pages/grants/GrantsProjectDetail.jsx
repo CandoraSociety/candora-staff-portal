@@ -13,6 +13,7 @@ import ReportsTab from '@/components/project/ReportsTab';
 import QuickReferenceTab from '@/components/project/QuickReferenceTab';
 import AIAssistant from '@/components/project/AIAssistant';
 import ProjectProgress from '@/components/project/ProjectProgress';
+import ProposalDetailsDialog from '@/components/project/ProposalDetailsDialog';
 import VisibilityToggle from '@/components/shared/VisibilityToggle';
 import { useItemVisibility } from '@/lib/useItemVisibility';
 import { departmentLabel } from '@/lib/grantDepartments';
@@ -35,6 +36,7 @@ export default function GrantsProjectDetail() {
   const [editingTitle, setEditingTitle] = useState(false);
   const [titleDraft, setTitleDraft] = useState('');
   const [savingTitle, setSavingTitle] = useState(false);
+  const [showEdit, setShowEdit] = useState(false);
   const { isAdmin } = useItemVisibility();
 
   const { data: project, isLoading } = useQuery({
@@ -101,6 +103,9 @@ export default function GrantsProjectDetail() {
           </div>
         </div>
         <div className="flex items-center gap-2 flex-shrink-0">
+          <Button variant="outline" size="sm" className="gap-1.5 text-xs" onClick={() => setShowEdit(true)}>
+            <Pencil className="h-3.5 w-3.5" />Edit Details
+          </Button>
           <VisibilityToggle item={project} entityType="Project" onUpdate={refetchProject} isAdmin={isAdmin} />
           <select
             value={project.status}
@@ -153,6 +158,13 @@ export default function GrantsProjectDetail() {
           <AIAssistant project={project} orgInfo={orgInfo} />
         </TabsContent>
       </Tabs>
+
+      <ProposalDetailsDialog
+        project={project}
+        open={showEdit}
+        onClose={() => setShowEdit(false)}
+        onSaved={refetchProject}
+      />
     </div>
   );
 }
