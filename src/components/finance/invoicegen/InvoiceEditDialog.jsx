@@ -62,6 +62,22 @@ export default function InvoiceEditDialog({ open, onOpenChange, invoice = null, 
     enabled: open,
   });
 
+  // Payable invoices have no customer record — Candora is always the one billed,
+  // so the number is a simple sequential VND-#### of its own.
+  const { data: payableInvoices = [] } = useQuery({
+    queryKey: ['finance-invoices-payable-numbers'],
+    queryFn: () => base44.entities.FinanceInvoice.filter({ invoice_type: 'payable' }),
+    enabled: open && !invoice && defaultType === 'payable',
+  });
+
+  const suggestedPayableNumber = useMemo(() => {
+    const max = payableInvoices.reduce((m, i) => {
+      const match = /^VND-(\d+)$/.exec(String(i.invoice_number || ''));
+      return match ? Math.max(m, Number(match[1])) : m;
+    }, 0);
+    return `VND-${String(max + 1).padStart(4, '0')}`;
+  }, [payableInvoices]);
+
   const customer = customers.find(c => c.id === customerId);
   const customerNumber = customer
     ? `${customer.invoice_prefix}-${String(customer.next_invoice_seq || 1).padStart(4, '0')}`
@@ -88,7 +104,7 @@ export default function InvoiceEditDialog({ open, onOpenChange, invoice = null, 
       setChargeGst(!!invoice.charge_gst);
       setNotes(invoice.notes || '');
     } else {
-      setCreateMode('existing');
+      setCreateMode(defaultType === 'payable' ? 'adhoc' : 'existing');
       setType(defaultType);
       setCustomerId('');
       setNumber('');
@@ -110,7 +126,6 @@ export default function InvoiceEditDialog({ open, onOpenChange, invoice = null, 
     setPhone(c.phone || '');
     setAddress(c.address || '');
     setPaymentTerms(c.payment_terms || DEFAULT_TERMS);
-    setType('receivable');
   };
 
   const updateItem = (idx, field, value) => {
@@ -134,7 +149,7 @@ export default function InvoiceEditDialog({ open, onOpenChange, invoice = null, 
     if (lineItems.length === 0) { toast.error('Add at least one line item with a description.'); return; }
     if (!invoiceDate) { toast.error('Select the invoice date.'); return; }
 
-    const isCustomerMode = !invoice && createMode !== 'adhoc';
+    const isCustomerMode = !invoice && type === 'receivable' && createMode !== 'adhoc';
     if (isCustomerMode && !customer) {
       toast.error('Choose a customer — or use the Ad Hoc Invoice option for a standalone invoice.');
       return;
@@ -142,7 +157,7 @@ export default function InvoiceEditDialog({ open, onOpenChange, invoice = null, 
 
     const finalNumber = invoice
       ? String(number || '').trim()
-      : isCustomerMode ? customerNumber : String(number || '').trim();
+      : isCustomerMode ? customerNumber : (String(number || '').trim() || suggestedPayableNumber);
     if (!finalNumber) { toast.error('Enter the invoice number.'); return; }
 
     const totals = computeInvoiceTotals({ line_items: lineItems, charge_gst: chargeGst });
@@ -178,6 +193,7 @@ export default function InvoiceEditDialog({ open, onOpenChange, invoice = null, 
         toast.success(`Invoice ${finalNumber} created.`);
       }
       qc.invalidateQueries({ queryKey: ['invoice-customers'] });
+      qc.invalidateQueries({ queryKey: ['finance-invoices-payable-numbers'] });
       onSaved?.();
       onOpenChange(false);
     } catch {
@@ -187,17 +203,24 @@ export default function InvoiceEditDialog({ open, onOpenChange, invoice = null, 
     }
   };
 
-  const isCustomerMode = !invoice && createMode !== 'adhoc';
-  const showNumberField = invoice || createMode === 'adhoc';
+  const isCustomerMode = !invoice && type === 'receivable' && createMode !== 'adhoc';
+  // A new payable invoice is created straight from the vendor side: no customer
+  // record, no direction switch — Candora is always the party being billed.
+  const isPayableCreate = !invoice && type === 'payable';
+  const showNumberField = invoice || !isCustomerMode;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>{invoice ? `Edit Invoice ${invoice.invoice_number || ''}` : 'New Invoice'}</DialogTitle>
+          <DialogTitle>
+            {invoice
+              ? `Edit Invoice ${invoice.invoice_number || ''}`
+              : defaultType === 'payable' ? 'New On-Behalf Vendor Invoice' : 'New Customer Invoice'}
+          </DialogTitle>
         </DialogHeader>
         <div className="space-y-4">
-          {!invoice && (
+          {!invoice && !isPayableCreate && (
             <>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                 {CREATE_MODES.map(m => (
@@ -253,20 +276,29 @@ export default function InvoiceEditDialog({ open, onOpenChange, invoice = null, 
             </>
           )}
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-            {TYPES.map(t => (
-              <button
-                key={t.value}
-                type="button"
-                onClick={() => setType(t.value)}
-                className={cn('text-left rounded-lg border p-3 transition-colors',
-                  type === t.value ? 'border-primary bg-primary/5' : 'border-border hover:bg-muted/50')}
-              >
-                <div className="text-sm font-semibold">{t.label}</div>
-                <div className="text-xs text-muted-foreground mt-0.5">{t.desc}</div>
-              </button>
-            ))}
-          </div>
+          {isPayableCreate && (
+            <div className="rounded-lg border border-primary/20 bg-primary/5 p-3 text-xs text-muted-foreground">
+              <span className="font-semibold text-foreground">On-behalf vendor invoice.</span> Enter the service provider
+              below — Candora Society of Edmonton is billed automatically, so no customer record is needed.
+            </div>
+          )}
+
+          {invoice && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              {TYPES.map(t => (
+                <button
+                  key={t.value}
+                  type="button"
+                  onClick={() => setType(t.value)}
+                  className={cn('text-left rounded-lg border p-3 transition-colors',
+                    type === t.value ? 'border-primary bg-primary/5' : 'border-border hover:bg-muted/50')}
+                >
+                  <div className="text-sm font-semibold">{t.label}</div>
+                  <div className="text-xs text-muted-foreground mt-0.5">{t.desc}</div>
+                </button>
+              ))}
+            </div>
+          )}
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="sm:col-span-2">
@@ -304,7 +336,16 @@ export default function InvoiceEditDialog({ open, onOpenChange, invoice = null, 
             {showNumberField && (
               <div className="sm:col-span-2">
                 <Label className="text-xs">Invoice Number</Label>
-                <Input value={number} onChange={e => setNumber(e.target.value)} placeholder="e.g. CCL-0001" />
+                <Input
+                  value={number}
+                  onChange={e => setNumber(e.target.value)}
+                  placeholder={isPayableCreate ? suggestedPayableNumber : 'e.g. CCL-0001'}
+                />
+                {isPayableCreate && (
+                  <p className="text-[11px] text-muted-foreground mt-1">
+                    Leave blank to use <span className="font-mono">{suggestedPayableNumber}</span>.
+                  </p>
+                )}
               </div>
             )}
             <div className="sm:col-span-2">
