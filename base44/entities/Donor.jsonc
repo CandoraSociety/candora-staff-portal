@@ -88,6 +88,15 @@
       "default": false,
       "description": "The donor or business has asked not to be publicly recognized for its gifts"
     },
+    "needs_review": {
+      "type": "boolean",
+      "default": false,
+      "description": "True when this donor was added automatically from an imported list and staff still need to review whether to include them in future campaigns. Highlighted in the donor list."
+    },
+    "review_note": {
+      "type": "string",
+      "description": "Why this donor is flagged for review, shown on the donor profile and list"
+    },
     "receipt_preference": {
       "type": "string",
       "enum": [

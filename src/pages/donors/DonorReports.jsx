@@ -6,13 +6,14 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { DONOR_TYPES, formatMoney, formatMoneyExact, labelFor } from '@/lib/donorConstants';
+import { fetchAllDonations } from '@/lib/donorDonations';
 
 export default function DonorReports() {
   const [year, setYear] = useState(String(moment().year()));
 
   const { data: donations = [] } = useQuery({
     queryKey: ['donations'],
-    queryFn: () => base44.entities.Donation.list('-donation_date', 500),
+    queryFn: fetchAllDonations,
   });
   const { data: donors = [] } = useQuery({ queryKey: ['donors'], queryFn: () => base44.entities.Donor.list('-created_date', 500) });
   const { data: campaigns = [] } = useQuery({

@@ -14,6 +14,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Plus, Pencil, Trash2, Settings2, ExternalLink, Mail, MessageSquare } from 'lucide-react';
 import DonorMessageDialog from '@/components/donors/DonorMessageDialog';
 import { CAMPAIGN_TYPES, activeTiers, formatMoney, labelFor, slugify } from '@/lib/donorConstants';
+import { fetchAllDonations } from '@/lib/donorDonations';
 
 const EMPTY = {
   name: '', description: '', campaign_type: 'appeal', goal_amount: '',
@@ -34,7 +35,7 @@ export default function Campaigns() {
   });
   const { data: donations = [] } = useQuery({
     queryKey: ['donations'],
-    queryFn: () => base44.entities.Donation.list('-donation_date', 500),
+    queryFn: fetchAllDonations,
   });
   const { data: donors = [] } = useQuery({
     queryKey: ['donors'],

@@ -12,6 +12,7 @@ import { Plus, Search, CheckCircle2, Pencil, Trash2 } from 'lucide-react';
 import DonationDialog from '@/components/donors/DonationDialog';
 import { formatMoneyExact, labelFor, DONATION_TYPES, PAYMENT_METHODS } from '@/lib/donorConstants';
 import { recalcDonorTotals } from '@/lib/donorTotals';
+import { fetchAllDonations } from '@/lib/donorDonations';
 
 export default function Donations() {
   const qc = useQueryClient();
@@ -23,7 +24,7 @@ export default function Donations() {
 
   const { data: donations = [], isLoading } = useQuery({
     queryKey: ['donations'],
-    queryFn: () => base44.entities.Donation.list('-donation_date', 500),
+    queryFn: fetchAllDonations,
   });
   const { data: donors = [] } = useQuery({ queryKey: ['donors'], queryFn: () => base44.entities.Donor.list('-created_date', 500) });
   const { data: campaigns = [] } = useQuery({

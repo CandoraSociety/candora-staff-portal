@@ -59,14 +59,16 @@
       "type": "string",
       "enum": [
         "manual",
-        "online_campaign"
+        "online_campaign",
+        "canadahelps"
       ],
       "default": "manual",
       "enumColors": [
         "gray",
-        "blue"
+        "blue",
+        "purple"
       ],
-      "description": "manual = recorded by staff; online_campaign = paid by a supporter on a campaign's public page"
+      "description": "manual = recorded by staff; online_campaign = paid by a supporter on a campaign's public page; canadahelps = imported from a CanadaHelps donation download"
     },
     "payment_reference": {
       "type": "string",

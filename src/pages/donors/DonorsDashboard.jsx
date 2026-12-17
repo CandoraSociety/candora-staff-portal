@@ -9,6 +9,7 @@ import { Badge } from '@/components/ui/badge';
 import { Users, HandCoins, Target, TrendingUp, ArrowRight } from 'lucide-react';
 import { GIVING_LEVELS, formatMoney, formatMoneyExact } from '@/lib/donorConstants';
 import { buildGivingStats, donorIsActive } from '@/lib/donorGivingStats';
+import { fetchAllDonations } from '@/lib/donorDonations';
 
 const Stat = ({ label, value, icon: Icon, hint }) => (
   <Card>
@@ -25,7 +26,7 @@ const Stat = ({ label, value, icon: Icon, hint }) => (
 
 export default function DonorsDashboard() {
   const { data: donors = [] } = useQuery({ queryKey: ['donors'], queryFn: () => base44.entities.Donor.list('-created_date', 500) });
-  const { data: donations = [] } = useQuery({ queryKey: ['donations'], queryFn: () => base44.entities.Donation.list('-donation_date', 500) });
+  const { data: donations = [] } = useQuery({ queryKey: ['donations'], queryFn: fetchAllDonations });
   const { data: campaigns = [] } = useQuery({ queryKey: ['donation-campaigns'], queryFn: () => base44.entities.DonationCampaign.list('-created_date') });
 
   const year = moment().year();

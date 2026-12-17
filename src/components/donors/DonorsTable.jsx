@@ -11,7 +11,7 @@ const COLUMNS = [
   { key: 'type', label: 'Type', align: 'left' },
   { key: 'level', label: 'Level', align: 'left' },
   { key: 'count', label: 'Gifts', align: 'right' },
-  { key: 'total', label: 'Lifetime (since November 2026)', align: 'right' },
+  { key: 'total', label: 'Lifetime (all time)', align: 'right' },
   { key: 'thisYear', label: 'This year', align: 'right' },
   { key: 'lastDate', label: 'Last gift', align: 'left' },
 ];
@@ -52,8 +52,12 @@ export default function DonorsTable({ donors, stats, sort, onSort, onEdit, onDel
           const lifetime = s.total || 0;
           const lastDate = s.lastDate;
           return (
-            <TableRow key={donor.id} className="cursor-pointer" onClick={() => navigate(`/donors/${donor.id}`)}>
-              <TableCell>
+            <TableRow
+              key={donor.id}
+              className={`cursor-pointer ${donor.needs_review ? 'bg-amber-50 hover:bg-amber-100' : ''}`}
+              onClick={() => navigate(`/donors/${donor.id}`)}
+            >
+              <TableCell className={donor.needs_review ? 'border-l-4 border-l-amber-400' : ''}>
                 <Link
                   to={`/donors/${donor.id}`}
                   onClick={(e) => e.stopPropagation()}
@@ -61,6 +65,14 @@ export default function DonorsTable({ donors, stats, sort, onSort, onEdit, onDel
                 >
                   {[donor.first_name, donor.last_name].filter(Boolean).join(' ') || donor.organization}
                 </Link>
+                {donor.needs_review && (
+                  <span
+                    className="ml-1.5 inline-block rounded bg-amber-200 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-amber-900"
+                    title={donor.review_note || 'New donor — review whether to include in future campaigns'}
+                  >
+                    Review
+                  </span>
+                )}
                 <div className="text-xs text-muted-foreground">
                   {donor.organization && donor.first_name ? `${donor.organization} · ` : ''}{donor.email || donor.phone || '—'}
                   {!donor.email && (

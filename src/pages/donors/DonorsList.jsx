@@ -13,6 +13,7 @@ import DonorDeleteDialog from '@/components/donors/DonorDeleteDialog';
 import DonorsTable from '@/components/donors/DonorsTable';
 import { GIVING_LEVELS, DONOR_TYPES, formatMoney, donorName } from '@/lib/donorConstants';
 import { buildGivingStats, donorIsActive } from '@/lib/donorGivingStats';
+import { fetchAllDonations } from '@/lib/donorDonations';
 
 const Stat = ({ label, value, icon: Icon }) => (
   <Card>
@@ -44,7 +45,7 @@ export default function DonorsList() {
   });
   const { data: donations = [] } = useQuery({
     queryKey: ['donations'],
-    queryFn: () => base44.entities.Donation.list('-donation_date', 500),
+    queryFn: fetchAllDonations,
   });
 
   const stats = useMemo(() => buildGivingStats(donations), [donations]);
@@ -61,6 +62,7 @@ export default function DonorsList() {
       if (activity === 'active' && !donorIsActive(d, s)) return false;
       if (activity === 'lapsed' && donorIsActive(d, s)) return false;
       if (activity === 'never' && (s?.count || 0) > 0) return false;
+      if (activity === 'needs_review' && !d.needs_review) return false;
       return true;
     });
   }, [donors, stats, search, level, type, activity]);
@@ -127,7 +129,7 @@ export default function DonorsList() {
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <Stat label="Donors shown" value={filtered.length} icon={Users} />
-        <Stat label="Giving since November 2026" value={formatMoney(totals.lifetime)} icon={HandCoins} />
+        <Stat label="All-time giving" value={formatMoney(totals.lifetime)} icon={HandCoins} />
         <Stat label="Active (12 mo)" value={totals.active} icon={TrendingUp} />
         <Stat label="Recurring" value={totals.recurring} icon={Repeat} />
       </div>
@@ -160,6 +162,7 @@ export default function DonorsList() {
             <SelectItem value="active">Gave in last 12 months</SelectItem>
             <SelectItem value="lapsed">No gift in 12 months</SelectItem>
             <SelectItem value="never">Never gave</SelectItem>
+            <SelectItem value="needs_review">Needs review</SelectItem>
           </SelectContent>
         </Select>
       </div>

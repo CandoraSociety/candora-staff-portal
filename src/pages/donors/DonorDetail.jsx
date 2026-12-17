@@ -48,6 +48,14 @@ export default function DonorDetail() {
     },
   });
 
+  const markReviewed = useMutation({
+    mutationFn: () => base44.entities.Donor.update(id, { needs_review: false }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['donor', id] });
+      qc.invalidateQueries({ queryKey: ['donors'] });
+    },
+  });
+
   if (isLoading) {
     return (
       <div className="flex justify-center py-20">
@@ -82,7 +90,7 @@ export default function DonorDetail() {
   const recordedTotal = gifts.reduce((sum, g) => sum + (Number(g.amount) || 0), 0);
   const listTotal = gifts.length === 0 ? Number(donor.total_donated) || 0 : 0;
   const detailStats = [
-    { label: 'Lifetime giving (since November 2026)', value: formatMoney(recordedTotal) },
+    { label: 'Lifetime giving (all time)', value: formatMoney(recordedTotal) },
     ...(listTotal > 0 ? [{ label: 'Total on uploaded list (gifts up to 2024)', value: formatMoney(listTotal) }] : []),
     { label: 'Gifts recorded', value: gifts.length },
     ...(gifts.length > 0
@@ -121,6 +129,20 @@ export default function DonorDetail() {
           <Button onClick={() => { setEditingGift(null); setGiftOpen(true); }}><Plus className="w-4 h-4 mr-2" /> Record gift</Button>
         </div>
       </div>
+
+      {donor.needs_review && (
+        <div className="flex flex-wrap items-start justify-between gap-3 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3">
+          <div>
+            <div className="text-sm font-semibold text-amber-900">New donor — needs review</div>
+            <p className="text-sm text-amber-800">
+              {donor.review_note || 'Added from an imported list — decide whether to include in future campaigns.'}
+            </p>
+          </div>
+          <Button variant="outline" size="sm" onClick={() => markReviewed.mutate()} disabled={markReviewed.isPending}>
+            Mark as reviewed
+          </Button>
+        </div>
+      )}
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         {detailStats.map((stat) => (
@@ -185,7 +207,14 @@ export default function DonorDetail() {
                   {gifts.map((gift) => (
                     <TableRow key={gift.id}>
                       <TableCell className="text-sm">{gift.donation_date ? moment(gift.donation_date).format('MMM D, YYYY') : '—'}</TableCell>
-                      <TableCell className="text-sm">{gift.campaign_name || 'General'}</TableCell>
+                      <TableCell className="text-sm">
+                        {gift.campaign_name || 'General'}
+                        {gift.source === 'canadahelps' && (
+                          <span className="ml-1.5 inline-block rounded bg-violet-100 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-violet-700">
+                            CanadaHelps
+                          </span>
+                        )}
+                      </TableCell>
                       <TableCell className="text-sm capitalize">{(gift.donation_type || '').replace(/_/g, ' ')}</TableCell>
                       <TableCell className="text-right font-medium">{formatMoneyExact(gift.amount)}</TableCell>
                       <TableCell>

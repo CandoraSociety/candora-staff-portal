@@ -7,6 +7,7 @@ import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, Legend } from 'recharts';
 import { FileText, Users, Heart, Briefcase, Download, RefreshCw } from 'lucide-react';
+import { fetchAllDonations } from '@/lib/donorDonations';
 
 const COLORS = ['#6366f1', '#0ea5e9', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6'];
 
@@ -19,7 +20,7 @@ export default function MarketingAnnualReport() {
   const { data: clients = [], isLoading: loadingClients } = useQuery({ queryKey: ['clients-report'], queryFn: () => base44.entities.Client.list() });
   const { data: volunteers = [], isLoading: loadingVols } = useQuery({ queryKey: ['volunteers-report'], queryFn: () => base44.entities.Volunteer.list() });
   const { data: volunteerLogs = [] } = useQuery({ queryKey: ['volLogs-report'], queryFn: () => base44.entities.VolunteerTimeLog.list() });
-  const { data: donations = [] } = useQuery({ queryKey: ['donations-report'], queryFn: () => base44.entities.Donation.list() });
+  const { data: donations = [] } = useQuery({ queryKey: ['donations-report'], queryFn: fetchAllDonations });
   const { data: donors = [] } = useQuery({ queryKey: ['donors-report'], queryFn: () => base44.entities.Donor.list() });
 
   const isLoading = loadingClients || loadingVols;

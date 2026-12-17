@@ -10,6 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Plus, Search, Users, DollarSign, TrendingUp, Heart } from 'lucide-react';
+import { fetchAllDonations } from '@/lib/donorDonations';
 
 const GIVING_LEVELS = {
   prospect: { label: 'Prospect', color: 'bg-gray-100 text-gray-700' },
@@ -156,7 +157,7 @@ export default function MarketingDonors() {
   const [selectedDonor, setSelectedDonor] = useState(null);
 
   const { data: donors = [] } = useQuery({ queryKey: ['donors'], queryFn: () => base44.entities.Donor.list('-created_date') });
-  const { data: donations = [] } = useQuery({ queryKey: ['donations'], queryFn: () => base44.entities.Donation.list('-donation_date') });
+  const { data: donations = [] } = useQuery({ queryKey: ['donations'], queryFn: fetchAllDonations });
 
   const saveDonor = useMutation({
     mutationFn: d => d.id ? base44.entities.Donor.update(d.id, d) : base44.entities.Donor.create(d),

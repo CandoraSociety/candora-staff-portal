@@ -18,6 +18,7 @@ import CampaignShareLinks from '@/components/donors/campaign/CampaignShareLinks'
 import CampaignPillarReport from '@/components/donors/campaign/CampaignPillarReport';
 import CampaignImagesPanel from '@/components/donors/campaign/CampaignImagesPanel';
 import { activeTiers, campaignPagePath, formatMoney } from '@/lib/donorConstants';
+import { fetchAllDonations } from '@/lib/donorDonations';
 
 // A campaign's own workspace: the full profile, the giving options offered on
 // its public page, the page itself, and every gift it has brought in.
@@ -34,7 +35,7 @@ export default function CampaignDetail() {
 
   const { data: donations = [] } = useQuery({
     queryKey: ['donations'],
-    queryFn: () => base44.entities.Donation.list('-donation_date', 500),
+    queryFn: fetchAllDonations,
   });
 
   const gifts = useMemo(() => donations.filter((d) => d.campaign_id === id), [donations, id]);

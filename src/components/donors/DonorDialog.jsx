@@ -14,7 +14,7 @@ const EMPTY = {
   email: '', phone: '', address: '', city: '', province: '', postal_code: '',
   giving_level: 'prospect', preferred_communication: 'email',
   receipt_preference: 'email', do_not_contact: false, notes: '',
-  is_business: false, opt_out_public_recognition: false,
+  is_business: false, opt_out_public_recognition: false, needs_review: false,
 };
 
 export default function DonorDialog({ open, onOpenChange, donor }) {
@@ -117,6 +117,14 @@ export default function DonorDialog({ open, onOpenChange, donor }) {
             <Label>Notes</Label>
             <Textarea rows={3} value={form.notes || ''} onChange={(e) => setForm({ ...form, notes: e.target.value })} />
           </div>
+          <label className="flex items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              checked={!!form.needs_review}
+              onChange={(e) => setForm({ ...form, needs_review: e.target.checked })}
+            />
+            Needs review (new donor — decide before future campaigns)
+          </label>
           <label className="flex items-center gap-2 text-sm">
             <input
               type="checkbox"
