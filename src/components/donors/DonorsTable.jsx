@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import moment from 'moment';
 import { Badge } from '@/components/ui/badge';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { ArrowUp, ArrowDown, ArrowUpDown, Pencil, Eye, Trash2, UserX, UserCheck } from 'lucide-react';
+import { ArrowUp, ArrowDown, ArrowUpDown, Pencil, Eye, UserX, UserCheck } from 'lucide-react';
 import { GIVING_LEVELS, DONOR_TYPES, formatMoney, labelFor } from '@/lib/donorConstants';
 
 const COLUMNS = [
@@ -33,7 +33,7 @@ function SortHeader({ column, sort, onSort }) {
   );
 }
 
-export default function DonorsTable({ donors, stats, sort, onSort, onEdit, onDelete, onToggleContact }) {
+export default function DonorsTable({ donors, stats, sort, onSort, onEdit, onToggleContact }) {
   const navigate = useNavigate();
   return (
     <Table>
@@ -120,14 +120,6 @@ export default function DonorsTable({ donors, stats, sort, onSort, onEdit, onDel
                     onClick={(e) => { e.stopPropagation(); onEdit(donor); }}
                   >
                     <Pencil className="w-3.5 h-3.5" />
-                  </button>
-                  <button
-                    type="button"
-                    className="p-1 rounded hover:bg-muted text-destructive"
-                    title="Delete donor"
-                    onClick={(e) => { e.stopPropagation(); onDelete(donor); }}
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
                   </button>
                 </div>
               </TableCell>

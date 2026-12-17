@@ -9,7 +9,6 @@ import { Plus, Search, Users, HandCoins, TrendingUp, Repeat, Download, Mail, Mes
 import DonorDialog from '@/components/donors/DonorDialog';
 import DonorMessageDialog from '@/components/donors/DonorMessageDialog';
 import DonorExportDialog from '@/components/donors/DonorExportDialog';
-import DonorDeleteDialog from '@/components/donors/DonorDeleteDialog';
 import DonorsTable from '@/components/donors/DonorsTable';
 import { GIVING_LEVELS, DONOR_TYPES, formatMoney, donorName } from '@/lib/donorConstants';
 import { buildGivingStats, donorIsActive } from '@/lib/donorGivingStats';
@@ -36,7 +35,6 @@ export default function DonorsList() {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
   const [editing, setEditing] = useState(null);
-  const [deleteTarget, setDeleteTarget] = useState(null);
   const [messageChannel, setMessageChannel] = useState(null);
 
   const { data: donors = [], isLoading } = useQuery({
@@ -188,7 +186,6 @@ export default function DonorsList() {
               sort={sort}
               onSort={onSort}
               onEdit={(donor) => { setEditing(donor); setDialogOpen(true); }}
-              onDelete={(donor) => setDeleteTarget(donor)}
               onToggleContact={(donor) => toggleContact.mutate(donor)}
             />
           )}
@@ -209,12 +206,6 @@ export default function DonorsList() {
           phone: d.phone,
           do_not_contact: d.do_not_contact,
         }))}
-      />
-      <DonorDeleteDialog
-        open={!!deleteTarget}
-        onOpenChange={(open) => { if (!open) setDeleteTarget(null); }}
-        donor={deleteTarget}
-        giftCount={deleteTarget ? (stats[deleteTarget.id]?.count || 0) : 0}
       />
     </div>
   );
