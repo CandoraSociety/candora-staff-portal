@@ -5,8 +5,9 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent } from '@/components/ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Plus, Search, Users, HandCoins, TrendingUp, Repeat } from 'lucide-react';
+import { Plus, Search, Users, HandCoins, TrendingUp, Repeat, Download } from 'lucide-react';
 import DonorDialog from '@/components/donors/DonorDialog';
+import DonorExportDialog from '@/components/donors/DonorExportDialog';
 import DonorsTable from '@/components/donors/DonorsTable';
 import { GIVING_LEVELS, DONOR_TYPES, formatMoney, donorName } from '@/lib/donorConstants';
 import { buildGivingStats, donorIsActive } from '@/lib/donorGivingStats';
@@ -30,6 +31,7 @@ export default function DonorsList() {
   const [activity, setActivity] = useState('all');
   const [sort, setSort] = useState({ key: 'total', dir: 'desc' });
   const [dialogOpen, setDialogOpen] = useState(false);
+  const [exportOpen, setExportOpen] = useState(false);
   const [editing, setEditing] = useState(null);
 
   const { data: donors = [], isLoading } = useQuery({
@@ -103,14 +105,19 @@ export default function DonorsList() {
             Every donor on file with their giving history — click a donor to open their full profile and gifts.
           </p>
         </div>
-        <Button onClick={() => { setEditing(null); setDialogOpen(true); }}>
-          <Plus className="w-4 h-4 mr-2" /> Add donor
-        </Button>
+        <div className="flex gap-2">
+          <Button variant="outline" onClick={() => setExportOpen(true)} disabled={sorted.length === 0}>
+            <Download className="w-4 h-4 mr-2" /> Download list
+          </Button>
+          <Button onClick={() => { setEditing(null); setDialogOpen(true); }}>
+            <Plus className="w-4 h-4 mr-2" /> Add donor
+          </Button>
+        </div>
       </div>
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <Stat label="Donors shown" value={filtered.length} icon={Users} />
-        <Stat label="Lifetime giving" value={formatMoney(totals.lifetime)} icon={HandCoins} />
+        <Stat label="Giving since November 2026" value={formatMoney(totals.lifetime)} icon={HandCoins} />
         <Stat label="Active (12 mo)" value={totals.active} icon={TrendingUp} />
         <Stat label="Recurring" value={totals.recurring} icon={Repeat} />
       </div>
@@ -168,6 +175,7 @@ export default function DonorsList() {
       </Card>
 
       <DonorDialog open={dialogOpen} onOpenChange={setDialogOpen} donor={editing} />
+      <DonorExportDialog open={exportOpen} onOpenChange={setExportOpen} donors={sorted} stats={stats} />
     </div>
   );
 }
