@@ -10,8 +10,9 @@ export const DONOR_EXPORT_FIELDS = [
   { key: 'organization', label: 'Organization', value: (d) => d.organization || '' },
   { key: 'type', label: 'Donor type', value: (d) => labelFor(DONOR_TYPES, d.donor_type) },
   { key: 'level', label: 'Giving level', value: (d) => (GIVING_LEVELS[d.giving_level] || GIVING_LEVELS.prospect).label },
-  { key: 'email', label: 'Email', value: (d) => d.email || '' },
-  { key: 'phone', label: 'Phone', value: (d) => d.phone || '' },
+  // Contact details of a do-not-contact donor are never included in an export.
+  { key: 'email', label: 'Email', value: (d) => (d.do_not_contact ? '' : (d.email || '')) },
+  { key: 'phone', label: 'Phone', value: (d) => (d.do_not_contact ? '' : (d.phone || '')) },
   { key: 'address', label: 'Address', value: (d) => d.address || '' },
   { key: 'city', label: 'City', value: (d) => d.city || '' },
   { key: 'province', label: 'Province', value: (d) => d.province || '' },

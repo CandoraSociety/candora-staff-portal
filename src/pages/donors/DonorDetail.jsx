@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { ArrowLeft, Plus, Pencil, Trash2 } from 'lucide-react';
+import { ArrowLeft, Plus, Pencil, Trash2, UserX, UserCheck } from 'lucide-react';
 import DonorDialog from '@/components/donors/DonorDialog';
 import DonationDialog from '@/components/donors/DonationDialog';
 import { GIVING_LEVELS, DONOR_TYPES, formatMoney, formatMoneyExact, labelFor, donorName } from '@/lib/donorConstants';
@@ -50,6 +50,14 @@ export default function DonorDetail() {
 
   const markReviewed = useMutation({
     mutationFn: () => base44.entities.Donor.update(id, { needs_review: false }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['donor', id] });
+      qc.invalidateQueries({ queryKey: ['donors'] });
+    },
+  });
+
+  const toggleContact = useMutation({
+    mutationFn: () => base44.entities.Donor.update(id, { do_not_contact: !donor?.do_not_contact }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['donor', id] });
       qc.invalidateQueries({ queryKey: ['donors'] });
@@ -124,7 +132,12 @@ export default function DonorDetail() {
             {donor.do_not_contact && <Badge className="bg-rose-100 text-rose-700">Do not contact</Badge>}
           </div>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
+          <Button variant="outline" onClick={() => toggleContact.mutate()} disabled={toggleContact.isPending}>
+            {donor.do_not_contact
+              ? <><UserCheck className="w-4 h-4 mr-2" /> Allow contact</>
+              : <><UserX className="w-4 h-4 mr-2" /> Do not contact</>}
+          </Button>
           <Button variant="outline" onClick={() => setDonorOpen(true)}><Pencil className="w-4 h-4 mr-2" /> Edit</Button>
           <Button onClick={() => { setEditingGift(null); setGiftOpen(true); }}><Plus className="w-4 h-4 mr-2" /> Record gift</Button>
         </div>

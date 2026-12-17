@@ -59,7 +59,7 @@ export default function Campaigns() {
         const key = donor?.id || g.donor_id || email.toLowerCase() || g.id;
         if (seen.has(key)) return;
         seen.add(key);
-        list.push({ id: key, name, email, phone });
+        list.push({ id: key, name, email, phone, do_not_contact: !!donor?.do_not_contact });
       });
     return list;
   };

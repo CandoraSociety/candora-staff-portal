@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import moment from 'moment';
 import { Badge } from '@/components/ui/badge';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { ArrowUp, ArrowDown, ArrowUpDown, Pencil, Eye, Trash2 } from 'lucide-react';
+import { ArrowUp, ArrowDown, ArrowUpDown, Pencil, Eye, Trash2, UserX, UserCheck } from 'lucide-react';
 import { GIVING_LEVELS, DONOR_TYPES, formatMoney, labelFor } from '@/lib/donorConstants';
 
 const COLUMNS = [
@@ -33,7 +33,7 @@ function SortHeader({ column, sort, onSort }) {
   );
 }
 
-export default function DonorsTable({ donors, stats, sort, onSort, onEdit, onDelete }) {
+export default function DonorsTable({ donors, stats, sort, onSort, onEdit, onDelete, onToggleContact }) {
   const navigate = useNavigate();
   return (
     <Table>
@@ -104,6 +104,14 @@ export default function DonorsTable({ donors, stats, sort, onSort, onEdit, onDel
                     onClick={(e) => { e.stopPropagation(); navigate(`/donors/${donor.id}`); }}
                   >
                     <Eye className="w-3.5 h-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    className={`p-1 rounded hover:bg-muted ${donor.do_not_contact ? 'text-rose-600' : ''}`}
+                    title={donor.do_not_contact ? 'Allow contact' : 'Mark do not contact'}
+                    onClick={(e) => { e.stopPropagation(); onToggleContact(donor); }}
+                  >
+                    {donor.do_not_contact ? <UserCheck className="w-3.5 h-3.5" /> : <UserX className="w-3.5 h-3.5" />}
                   </button>
                   <button
                     type="button"

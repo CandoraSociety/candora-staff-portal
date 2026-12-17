@@ -17,7 +17,7 @@ const hasPhone = (d) => digitsOf(d.phone).length >= 10;
 export default function DonorMessageDialog({ open, onOpenChange, channel = 'email', donors = [], context = '' }) {
   const isEmail = channel === 'email';
   const eligible = useMemo(
-    () => (donors || []).filter(isEmail ? hasEmail : hasPhone),
+    () => (donors || []).filter((d) => !d.do_not_contact && (isEmail ? hasEmail(d) : hasPhone(d))),
     [donors, isEmail]
   );
   const eligibleKey = eligible.map((d) => d.id).join('|');

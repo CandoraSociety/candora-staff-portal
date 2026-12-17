@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient, useMutation } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -50,6 +50,12 @@ export default function DonorsList() {
 
   const stats = useMemo(() => buildGivingStats(donations), [donations]);
 
+  const qc = useQueryClient();
+  const toggleContact = useMutation({
+    mutationFn: (donor) => base44.entities.Donor.update(donor.id, { do_not_contact: !donor.do_not_contact }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['donors'] }),
+  });
+
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     return donors.filter((d) => {
@@ -95,27 +101,6 @@ export default function DonorsList() {
       : { key, dir: key === 'name' || key === 'type' || key === 'level' ? 'asc' : 'desc' }
   ));
 
-  // Donors added from the imported list who still need a decision, with a usable email
-  const reviewDonors = useMemo(
-    () => donors.filter((d) => d.needs_review && d.email && !d.do_not_contact),
-    [donors]
-  );
-
-  const exportReviewEmails = () => {
-    const esc = (v) => `"${String(v || '').replace(/"/g, '""')}"`;
-    const rows = [
-      'Email,First name,Last name',
-      ...reviewDonors.map((d) => [esc(d.email), esc(d.first_name), esc(d.last_name)].join(',')),
-    ];
-    const blob = new Blob([rows.join('\n')], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'review-donor-emails.csv';
-    a.click();
-    URL.revokeObjectURL(url);
-  };
-
   const totals = useMemo(() => {
     const lifetime = filtered.reduce((sum, d) => sum + (Number(stats[d.id]?.total) || 0), 0);
     const active = filtered.filter((d) => donorIsActive(d, stats[d.id])).length;
@@ -139,11 +124,6 @@ export default function DonorsList() {
           <Button variant="outline" onClick={() => setMessageChannel('text')} disabled={sorted.length === 0}>
             <MessageSquare className="w-4 h-4 mr-2" /> Send text
           </Button>
-          {reviewDonors.length > 0 && (
-            <Button variant="outline" onClick={exportReviewEmails} title="Emails of donors highlighted for review, excluding do-not-contact">
-              <Download className="w-4 h-4 mr-2" /> Export review emails ({reviewDonors.length})
-            </Button>
-          )}
           <Button variant="outline" onClick={() => setExportOpen(true)} disabled={sorted.length === 0}>
             <Download className="w-4 h-4 mr-2" /> Download list
           </Button>
@@ -209,6 +189,7 @@ export default function DonorsList() {
               onSort={onSort}
               onEdit={(donor) => { setEditing(donor); setDialogOpen(true); }}
               onDelete={(donor) => setDeleteTarget(donor)}
+              onToggleContact={(donor) => toggleContact.mutate(donor)}
             />
           )}
         </CardContent>
@@ -226,6 +207,7 @@ export default function DonorsList() {
           name: donorName(d) || d.organization || '',
           email: d.email,
           phone: d.phone,
+          do_not_contact: d.do_not_contact,
         }))}
       />
       <DonorDeleteDialog
