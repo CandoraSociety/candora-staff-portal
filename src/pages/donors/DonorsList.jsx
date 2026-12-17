@@ -8,6 +8,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Plus, Search, Users, HandCoins, TrendingUp, Repeat, Download } from 'lucide-react';
 import DonorDialog from '@/components/donors/DonorDialog';
 import DonorExportDialog from '@/components/donors/DonorExportDialog';
+import DonorDeleteDialog from '@/components/donors/DonorDeleteDialog';
 import DonorsTable from '@/components/donors/DonorsTable';
 import { GIVING_LEVELS, DONOR_TYPES, formatMoney, donorName } from '@/lib/donorConstants';
 import { buildGivingStats, donorIsActive } from '@/lib/donorGivingStats';
@@ -33,6 +34,7 @@ export default function DonorsList() {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
   const [editing, setEditing] = useState(null);
+  const [deleteTarget, setDeleteTarget] = useState(null);
 
   const { data: donors = [], isLoading } = useQuery({
     queryKey: ['donors'],
@@ -169,6 +171,7 @@ export default function DonorsList() {
               sort={sort}
               onSort={onSort}
               onEdit={(donor) => { setEditing(donor); setDialogOpen(true); }}
+              onDelete={(donor) => setDeleteTarget(donor)}
             />
           )}
         </CardContent>
@@ -176,6 +179,12 @@ export default function DonorsList() {
 
       <DonorDialog open={dialogOpen} onOpenChange={setDialogOpen} donor={editing} />
       <DonorExportDialog open={exportOpen} onOpenChange={setExportOpen} donors={sorted} stats={stats} />
+      <DonorDeleteDialog
+        open={!!deleteTarget}
+        onOpenChange={(open) => { if (!open) setDeleteTarget(null); }}
+        donor={deleteTarget}
+        giftCount={deleteTarget ? (stats[deleteTarget.id]?.count || 0) : 0}
+      />
     </div>
   );
 }
