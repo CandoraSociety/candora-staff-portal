@@ -33,8 +33,10 @@ export function buildGivingStats(donations = []) {
   return map;
 }
 
+// Activity is based on recorded gifts only — dates carried over from an uploaded
+// donor list are not individual gift records and are not treated as a last gift.
 export const donorIsActive = (donor, stats) => {
-  const last = donor?.last_donation_date || stats?.lastDate;
+  const last = stats?.lastDate;
   if (!last) return false;
   const cutoff = new Date();
   cutoff.setFullYear(cutoff.getFullYear() - 1);

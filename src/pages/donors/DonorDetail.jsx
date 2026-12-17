@@ -69,6 +69,33 @@ export default function DonorDetail() {
 
   const level = GIVING_LEVELS[donor.giving_level] || GIVING_LEVELS.prospect;
 
+  // Recorded gifts drive "First gift" / "Last gift". Dates that came over from an
+  // uploaded donor list are shown separately, without calling them last gifts.
+  const giftDates = gifts.map((g) => g.donation_date).filter(Boolean).sort();
+  const firstGiftDate = giftDates[0] || '';
+  const lastGiftDate = giftDates[giftDates.length - 1] || '';
+  const listFirstDate = donor.first_donation_date || '';
+  const listLastDate = donor.last_donation_date || '';
+  const showListDates = gifts.length === 0 && Boolean(listFirstDate || listLastDate);
+  const detailStats = [
+    { label: 'Lifetime giving (since November 2026)', value: formatMoney(donor.total_donated) },
+    { label: 'Gifts recorded', value: gifts.length },
+    ...(gifts.length > 0
+      ? [
+          { label: 'First gift', value: firstGiftDate ? moment(firstGiftDate).format('MMM D, YYYY') : '—' },
+          { label: 'Last gift', value: lastGiftDate ? moment(lastGiftDate).format('MMM D, YYYY') : '—' },
+        ]
+      : showListDates
+        ? [
+            { label: 'Earliest gift on uploaded list', value: listFirstDate ? moment(listFirstDate).format('MMM D, YYYY') : '—' },
+            { label: 'Most recent gift on uploaded list', value: listLastDate ? moment(listLastDate).format('MMM D, YYYY') : '—' },
+          ]
+        : [
+            { label: 'First gift', value: '—' },
+            { label: 'Last gift', value: '—' },
+          ]),
+  ];
+
   return (
     <div className="p-6 space-y-5">
       <Link to="/donors/list" className="text-sm text-muted-foreground hover:text-foreground flex items-center gap-1">
@@ -91,12 +118,7 @@ export default function DonorDetail() {
       </div>
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        {[
-          { label: 'Lifetime giving', value: formatMoney(donor.total_donated) },
-          { label: 'Gifts recorded', value: gifts.length },
-          { label: 'First gift', value: donor.first_donation_date ? moment(donor.first_donation_date).format('MMM D, YYYY') : '—' },
-          { label: 'Last gift', value: donor.last_donation_date ? moment(donor.last_donation_date).format('MMM D, YYYY') : '—' },
-        ].map((stat) => (
+        {detailStats.map((stat) => (
           <Card key={stat.label}>
             <CardContent className="p-4">
               <div className="text-xs uppercase tracking-wide text-muted-foreground">{stat.label}</div>
@@ -105,6 +127,11 @@ export default function DonorDetail() {
           </Card>
         ))}
       </div>
+      {showListDates && (
+        <p className="text-xs text-muted-foreground -mt-2">
+          The earliest and most recent gift dates come from the uploaded donor list. The individual gifts behind them were not imported, so no gift records are listed below.
+        </p>
+      )}
 
       <div className="grid lg:grid-cols-3 gap-4">
         <Card>

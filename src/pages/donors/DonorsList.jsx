@@ -71,7 +71,7 @@ export default function DonorsList() {
         case 'count': return s.count || 0;
         case 'total': return Number(d.total_donated ?? s.total) || 0;
         case 'thisYear': return s.thisYear || 0;
-        case 'lastDate': return d.last_donation_date || s.lastDate || '';
+        case 'lastDate': return s.lastDate || '';
         default: return 0;
       }
     };

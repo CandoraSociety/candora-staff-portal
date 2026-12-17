@@ -11,7 +11,7 @@ const COLUMNS = [
   { key: 'type', label: 'Type', align: 'left' },
   { key: 'level', label: 'Level', align: 'left' },
   { key: 'count', label: 'Gifts', align: 'right' },
-  { key: 'total', label: 'Lifetime', align: 'right' },
+  { key: 'total', label: 'Lifetime (since November 2026)', align: 'right' },
   { key: 'thisYear', label: 'This year', align: 'right' },
   { key: 'lastDate', label: 'Last gift', align: 'left' },
 ];
@@ -50,7 +50,7 @@ export default function DonorsTable({ donors, stats, sort, onSort, onEdit }) {
           const s = stats[donor.id] || { count: 0, total: 0, thisYear: 0, lastDate: '' };
           const level = GIVING_LEVELS[donor.giving_level] || GIVING_LEVELS.prospect;
           const lifetime = donor.total_donated ?? s.total;
-          const lastDate = donor.last_donation_date || s.lastDate;
+          const lastDate = s.lastDate;
           return (
             <TableRow key={donor.id} className="cursor-pointer" onClick={() => navigate(`/donors/${donor.id}`)}>
               <TableCell>
@@ -76,7 +76,7 @@ export default function DonorsTable({ donors, stats, sort, onSort, onEdit }) {
               <TableCell className="text-right font-medium">{formatMoney(lifetime)}</TableCell>
               <TableCell className="text-right text-sm text-muted-foreground">{s.thisYear ? formatMoney(s.thisYear) : '—'}</TableCell>
               <TableCell className="text-sm text-muted-foreground whitespace-nowrap">
-                {lastDate ? moment(lastDate).format('MMM D, YYYY') : 'Never'}
+                {lastDate ? moment(lastDate).format('MMM D, YYYY') : (lifetime > 0 ? '—' : 'Never')}
               </TableCell>
               <TableCell>
                 <div className="flex justify-end gap-1">

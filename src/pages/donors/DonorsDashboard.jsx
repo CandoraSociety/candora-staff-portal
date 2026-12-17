@@ -8,6 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Users, HandCoins, Target, TrendingUp, ArrowRight } from 'lucide-react';
 import { GIVING_LEVELS, formatMoney, formatMoneyExact } from '@/lib/donorConstants';
+import { buildGivingStats, donorIsActive } from '@/lib/donorGivingStats';
 
 const Stat = ({ label, value, icon: Icon, hint }) => (
   <Card>
@@ -35,7 +36,8 @@ export default function DonorsDashboard() {
   const thisMonth = donations
     .filter((d) => d.donation_date && moment(d.donation_date).isSame(moment(), 'month'))
     .reduce((sum, d) => sum + (Number(d.amount) || 0), 0);
-  const activeDonors = donors.filter((d) => d.last_donation_date && moment(d.last_donation_date).isAfter(moment().subtract(12, 'months'))).length;
+  const stats = buildGivingStats(donations);
+  const activeDonors = donors.filter((d) => donorIsActive(d, stats[d.id])).length;
 
   const monthly = Array.from({ length: 12 }).map((_, i) => {
     const month = moment().subtract(11 - i, 'months');
