@@ -8,8 +8,9 @@ import { Badge } from '@/components/ui/badge';
 import { Card, CardContent } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Plus, Search, CheckCircle2, Pencil, Trash2 } from 'lucide-react';
+import { Plus, Search, CheckCircle2, Pencil, Trash2, Upload } from 'lucide-react';
 import DonationDialog from '@/components/donors/DonationDialog';
+import CanadaHelpsImportDialog from '@/components/donors/CanadaHelpsImportDialog';
 import { formatMoneyExact, labelFor, DONATION_TYPES, PAYMENT_METHODS } from '@/lib/donorConstants';
 import { recalcDonorTotals } from '@/lib/donorTotals';
 import { fetchAllDonations } from '@/lib/donorDonations';
@@ -21,6 +22,7 @@ export default function Donations() {
   const [campaign, setCampaign] = useState('all');
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editing, setEditing] = useState(null);
+  const [importOpen, setImportOpen] = useState(false);
 
   const { data: donations = [], isLoading } = useQuery({
     queryKey: ['donations'],
@@ -67,9 +69,14 @@ export default function Donations() {
             {filtered.length} gift{filtered.length === 1 ? '' : 's'} · {formatMoneyExact(total)}
           </p>
         </div>
-        <Button onClick={() => { setEditing(null); setDialogOpen(true); }}>
-          <Plus className="w-4 h-4 mr-2" /> Record gift
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="outline" onClick={() => setImportOpen(true)}>
+            <Upload className="w-4 h-4 mr-2" /> Import CanadaHelps report
+          </Button>
+          <Button onClick={() => { setEditing(null); setDialogOpen(true); }}>
+            <Plus className="w-4 h-4 mr-2" /> Record gift
+          </Button>
+        </div>
       </div>
 
       <div className="flex flex-wrap gap-3">
@@ -160,6 +167,7 @@ export default function Donations() {
         donors={donors}
         campaigns={campaigns}
       />
+      <CanadaHelpsImportDialog open={importOpen} onOpenChange={setImportOpen} />
     </div>
   );
 }
