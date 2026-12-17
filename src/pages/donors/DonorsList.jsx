@@ -71,7 +71,7 @@ export default function DonorsList() {
         case 'type': return d.donor_type || '';
         case 'level': return d.giving_level || '';
         case 'count': return s.count || 0;
-        case 'total': return Number(d.total_donated ?? s.total) || 0;
+        case 'total': return Number(s.total) || 0;
         case 'thisYear': return s.thisYear || 0;
         case 'lastDate': return s.lastDate || '';
         default: return 0;
@@ -92,7 +92,7 @@ export default function DonorsList() {
   ));
 
   const totals = useMemo(() => {
-    const lifetime = filtered.reduce((sum, d) => sum + (Number(d.total_donated ?? stats[d.id]?.total) || 0), 0);
+    const lifetime = filtered.reduce((sum, d) => sum + (Number(stats[d.id]?.total) || 0), 0);
     const active = filtered.filter((d) => donorIsActive(d, stats[d.id])).length;
     const recurring = filtered.filter((d) => d.giving_level === 'recurring').length;
     return { lifetime, active, recurring };

@@ -77,8 +77,13 @@ export default function DonorDetail() {
   const listFirstDate = donor.first_donation_date || '';
   const listLastDate = donor.last_donation_date || '';
   const showListDates = gifts.length === 0 && Boolean(listFirstDate || listLastDate);
+  // Lifetime giving counts recorded gifts only. An amount carried over from the
+  // uploaded donor list is shown separately, since those gifts date to 2024 or earlier.
+  const recordedTotal = gifts.reduce((sum, g) => sum + (Number(g.amount) || 0), 0);
+  const listTotal = gifts.length === 0 ? Number(donor.total_donated) || 0 : 0;
   const detailStats = [
-    { label: 'Lifetime giving (since November 2026)', value: formatMoney(donor.total_donated) },
+    { label: 'Lifetime giving (since November 2026)', value: formatMoney(recordedTotal) },
+    ...(listTotal > 0 ? [{ label: 'Total on uploaded list (gifts up to 2024)', value: formatMoney(listTotal) }] : []),
     { label: 'Gifts recorded', value: gifts.length },
     ...(gifts.length > 0
       ? [
