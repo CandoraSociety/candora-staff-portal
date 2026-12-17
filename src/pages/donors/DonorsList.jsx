@@ -5,8 +5,9 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent } from '@/components/ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Plus, Search, Users, HandCoins, TrendingUp, Repeat, Download } from 'lucide-react';
+import { Plus, Search, Users, HandCoins, TrendingUp, Repeat, Download, Mail, MessageSquare } from 'lucide-react';
 import DonorDialog from '@/components/donors/DonorDialog';
+import DonorMessageDialog from '@/components/donors/DonorMessageDialog';
 import DonorExportDialog from '@/components/donors/DonorExportDialog';
 import DonorDeleteDialog from '@/components/donors/DonorDeleteDialog';
 import DonorsTable from '@/components/donors/DonorsTable';
@@ -35,6 +36,7 @@ export default function DonorsList() {
   const [exportOpen, setExportOpen] = useState(false);
   const [editing, setEditing] = useState(null);
   const [deleteTarget, setDeleteTarget] = useState(null);
+  const [messageChannel, setMessageChannel] = useState(null);
 
   const { data: donors = [], isLoading } = useQuery({
     queryKey: ['donors'],
@@ -107,7 +109,13 @@ export default function DonorsList() {
             Every donor on file with their giving history — click a donor to open their full profile and gifts.
           </p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
+          <Button variant="outline" onClick={() => setMessageChannel('email')} disabled={sorted.length === 0}>
+            <Mail className="w-4 h-4 mr-2" /> Send email
+          </Button>
+          <Button variant="outline" onClick={() => setMessageChannel('text')} disabled={sorted.length === 0}>
+            <MessageSquare className="w-4 h-4 mr-2" /> Send text
+          </Button>
           <Button variant="outline" onClick={() => setExportOpen(true)} disabled={sorted.length === 0}>
             <Download className="w-4 h-4 mr-2" /> Download list
           </Button>
@@ -179,6 +187,18 @@ export default function DonorsList() {
 
       <DonorDialog open={dialogOpen} onOpenChange={setDialogOpen} donor={editing} />
       <DonorExportDialog open={exportOpen} onOpenChange={setExportOpen} donors={sorted} stats={stats} />
+      <DonorMessageDialog
+        open={!!messageChannel}
+        onOpenChange={(open) => { if (!open) setMessageChannel(null); }}
+        channel={messageChannel || 'email'}
+        context="donors shown"
+        donors={sorted.map((d) => ({
+          id: d.id,
+          name: donorName(d) || d.organization || '',
+          email: d.email,
+          phone: d.phone,
+        }))}
+      />
       <DonorDeleteDialog
         open={!!deleteTarget}
         onOpenChange={(open) => { if (!open) setDeleteTarget(null); }}

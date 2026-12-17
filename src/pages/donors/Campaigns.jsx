@@ -11,7 +11,8 @@ import { Textarea } from '@/components/ui/textarea';
 import { Card, CardContent } from '@/components/ui/card';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Plus, Pencil, Trash2, Settings2, ExternalLink } from 'lucide-react';
+import { Plus, Pencil, Trash2, Settings2, ExternalLink, Mail, MessageSquare } from 'lucide-react';
+import DonorMessageDialog from '@/components/donors/DonorMessageDialog';
 import { CAMPAIGN_TYPES, activeTiers, formatMoney, labelFor, slugify } from '@/lib/donorConstants';
 
 const EMPTY = {
@@ -25,6 +26,7 @@ export default function Campaigns() {
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState(null);
   const [form, setForm] = useState(EMPTY);
+  const [messageTarget, setMessageTarget] = useState(null);
 
   const { data: campaigns = [], isLoading } = useQuery({
     queryKey: ['donation-campaigns'],
@@ -34,6 +36,32 @@ export default function Campaigns() {
     queryKey: ['donations'],
     queryFn: () => base44.entities.Donation.list('-donation_date', 500),
   });
+  const { data: donors = [] } = useQuery({
+    queryKey: ['donors'],
+    queryFn: () => base44.entities.Donor.list('-created_date', 500),
+  });
+
+  // The donors who gave to one campaign, each once, with their contact details.
+  const donorsForCampaign = (campaignId) => {
+    const byId = new Map(donors.map((d) => [d.id, d]));
+    const seen = new Set();
+    const list = [];
+    donations
+      .filter((g) => g.campaign_id === campaignId)
+      .forEach((g) => {
+        const donor = g.donor_id ? byId.get(g.donor_id) : null;
+        const email = (donor?.email || g.donor_email || '').trim();
+        const phone = (donor?.phone || '').trim();
+        const name = donor
+          ? ([donor.first_name, donor.last_name].filter(Boolean).join(' ') || donor.organization || '')
+          : (g.donor_name || '');
+        const key = donor?.id || g.donor_id || email.toLowerCase() || g.id;
+        if (seen.has(key)) return;
+        seen.add(key);
+        list.push({ id: key, name, email, phone });
+      });
+    return list;
+  };
 
   const save = useMutation({
     mutationFn: (data) => editing
@@ -148,6 +176,12 @@ export default function Campaigns() {
                   </div>
 
                   <div className="flex flex-wrap justify-end gap-1 pt-1">
+                    <Button variant="ghost" size="sm" onClick={() => setMessageTarget({ campaign, channel: 'email' })}>
+                      <Mail className="w-3.5 h-3.5 mr-1" /> Send email
+                    </Button>
+                    <Button variant="ghost" size="sm" onClick={() => setMessageTarget({ campaign, channel: 'text' })}>
+                      <MessageSquare className="w-3.5 h-3.5 mr-1" /> Send text
+                    </Button>
                     <Button variant="ghost" size="sm" onClick={() => navigate(`/donors/campaigns/${campaign.id}`)}>
                       <Settings2 className="w-3.5 h-3.5 mr-1" /> Manage
                     </Button>
@@ -236,6 +270,14 @@ export default function Campaigns() {
           </div>
         </DialogContent>
       </Dialog>
+
+      <DonorMessageDialog
+        open={!!messageTarget}
+        onOpenChange={(open) => { if (!open) setMessageTarget(null); }}
+        channel={messageTarget?.channel || 'email'}
+        context={messageTarget?.campaign?.name || ''}
+        donors={messageTarget ? donorsForCampaign(messageTarget.campaign.id) : []}
+      />
     </div>
   );
 }
