@@ -1,23 +1,34 @@
-import React, { useState } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link } from 'react-router-dom';
-import moment from 'moment';
+import React, { useMemo, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Badge } from '@/components/ui/badge';
 import { Card, CardContent } from '@/components/ui/card';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Plus, Search } from 'lucide-react';
+import { Plus, Search, Users, HandCoins, TrendingUp, Repeat } from 'lucide-react';
 import DonorDialog from '@/components/donors/DonorDialog';
-import { GIVING_LEVELS, DONOR_TYPES, formatMoney, labelFor } from '@/lib/donorConstants';
+import DonorsTable from '@/components/donors/DonorsTable';
+import { GIVING_LEVELS, DONOR_TYPES, formatMoney, donorName } from '@/lib/donorConstants';
+import { buildGivingStats, donorIsActive } from '@/lib/donorGivingStats';
+
+const Stat = ({ label, value, icon: Icon }) => (
+  <Card>
+    <CardContent className="p-4">
+      <div className="flex items-center justify-between">
+        <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{label}</span>
+        <Icon className="w-4 h-4 text-muted-foreground" />
+      </div>
+      <div className="mt-1.5 text-xl font-bold font-display">{value}</div>
+    </CardContent>
+  </Card>
+);
 
 export default function DonorsList() {
-  const qc = useQueryClient();
   const [search, setSearch] = useState('');
   const [level, setLevel] = useState('all');
   const [type, setType] = useState('all');
+  const [activity, setActivity] = useState('all');
+  const [sort, setSort] = useState({ key: 'total', dir: 'desc' });
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editing, setEditing] = useState(null);
 
@@ -25,24 +36,71 @@ export default function DonorsList() {
     queryKey: ['donors'],
     queryFn: () => base44.entities.Donor.list('-created_date', 500),
   });
-
-  const filtered = donors.filter((d) => {
-    const haystack = [d.first_name, d.last_name, d.organization, d.email].filter(Boolean).join(' ').toLowerCase();
-    const matchesSearch = !search || haystack.includes(search.toLowerCase());
-    const matchesLevel = level === 'all' || d.giving_level === level;
-    const matchesType = type === 'all' || d.donor_type === type;
-    return matchesSearch && matchesLevel && matchesType;
+  const { data: donations = [] } = useQuery({
+    queryKey: ['donations'],
+    queryFn: () => base44.entities.Donation.list('-donation_date', 500),
   });
 
-  const total = filtered.reduce((sum, d) => sum + (Number(d.total_donated) || 0), 0);
+  const stats = useMemo(() => buildGivingStats(donations), [donations]);
+
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return donors.filter((d) => {
+      const s = stats[d.id];
+      const haystack = [d.first_name, d.last_name, d.organization, d.email, d.phone, d.city, ...(d.tags || [])]
+        .filter(Boolean).join(' ').toLowerCase();
+      if (q && !haystack.includes(q)) return false;
+      if (level !== 'all' && d.giving_level !== level) return false;
+      if (type !== 'all' && d.donor_type !== type) return false;
+      if (activity === 'active' && !donorIsActive(d, s)) return false;
+      if (activity === 'lapsed' && donorIsActive(d, s)) return false;
+      if (activity === 'never' && (s?.count || 0) > 0) return false;
+      return true;
+    });
+  }, [donors, stats, search, level, type, activity]);
+
+  const sorted = useMemo(() => {
+    const value = (d) => {
+      const s = stats[d.id] || {};
+      switch (sort.key) {
+        case 'name': return ([d.first_name, d.last_name].filter(Boolean).join(' ') || d.organization || '').toLowerCase();
+        case 'type': return d.donor_type || '';
+        case 'level': return d.giving_level || '';
+        case 'count': return s.count || 0;
+        case 'total': return Number(d.total_donated ?? s.total) || 0;
+        case 'thisYear': return s.thisYear || 0;
+        case 'lastDate': return d.last_donation_date || s.lastDate || '';
+        default: return 0;
+      }
+    };
+    return [...filtered].sort((a, b) => {
+      const av = value(a); const bv = value(b);
+      if (av === bv) return 0;
+      const cmp = av > bv ? 1 : -1;
+      return sort.dir === 'asc' ? cmp : -cmp;
+    });
+  }, [filtered, stats, sort]);
+
+  const onSort = (key) => setSort((prev) => (
+    prev.key === key
+      ? { key, dir: prev.dir === 'asc' ? 'desc' : 'asc' }
+      : { key, dir: key === 'name' || key === 'type' || key === 'level' ? 'asc' : 'desc' }
+  ));
+
+  const totals = useMemo(() => {
+    const lifetime = filtered.reduce((sum, d) => sum + (Number(d.total_donated ?? stats[d.id]?.total) || 0), 0);
+    const active = filtered.filter((d) => donorIsActive(d, stats[d.id])).length;
+    const recurring = filtered.filter((d) => d.giving_level === 'recurring').length;
+    return { lifetime, active, recurring };
+  }, [filtered, stats]);
 
   return (
     <div className="p-6 space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold font-display">Donors</h1>
+          <h1 className="text-2xl font-bold font-display">Donor database</h1>
           <p className="text-sm text-muted-foreground">
-            {filtered.length} donor{filtered.length === 1 ? '' : 's'} · {formatMoney(total)} lifetime giving
+            Every donor on file with their giving history — click a donor to open their full profile and gifts.
           </p>
         </div>
         <Button onClick={() => { setEditing(null); setDialogOpen(true); }}>
@@ -50,10 +108,17 @@ export default function DonorsList() {
         </Button>
       </div>
 
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <Stat label="Donors shown" value={filtered.length} icon={Users} />
+        <Stat label="Lifetime giving" value={formatMoney(totals.lifetime)} icon={HandCoins} />
+        <Stat label="Active (12 mo)" value={totals.active} icon={TrendingUp} />
+        <Stat label="Recurring" value={totals.recurring} icon={Repeat} />
+      </div>
+
       <div className="flex flex-wrap gap-3">
         <div className="relative flex-1 min-w-[220px] max-w-sm">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-          <Input className="pl-9" placeholder="Search name, organization or email" value={search} onChange={(e) => setSearch(e.target.value)} />
+          <Input className="pl-9" placeholder="Search name, organization, email, phone or tag" value={search} onChange={(e) => setSearch(e.target.value)} />
         </div>
         <Select value={level} onValueChange={setLevel}>
           <SelectTrigger className="w-40"><SelectValue /></SelectTrigger>
@@ -71,6 +136,15 @@ export default function DonorsList() {
             {DONOR_TYPES.map((t) => <SelectItem key={t.value} value={t.value}>{t.label}</SelectItem>)}
           </SelectContent>
         </Select>
+        <Select value={activity} onValueChange={setActivity}>
+          <SelectTrigger className="w-44"><SelectValue /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">Any activity</SelectItem>
+            <SelectItem value="active">Gave in last 12 months</SelectItem>
+            <SelectItem value="lapsed">No gift in 12 months</SelectItem>
+            <SelectItem value="never">Never gave</SelectItem>
+          </SelectContent>
+        </Select>
       </div>
 
       <Card>
@@ -79,44 +153,16 @@ export default function DonorsList() {
             <div className="flex justify-center py-16">
               <div className="w-8 h-8 border-4 border-border border-t-primary rounded-full animate-spin" />
             </div>
-          ) : filtered.length === 0 ? (
+          ) : sorted.length === 0 ? (
             <div className="text-center py-16 text-muted-foreground text-sm">No donors match this view.</div>
           ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Donor</TableHead>
-                  <TableHead>Type</TableHead>
-                  <TableHead>Level</TableHead>
-                  <TableHead className="text-right">Lifetime</TableHead>
-                  <TableHead>Last gift</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {filtered.map((donor) => (
-                  <TableRow key={donor.id} className="cursor-pointer" onClick={() => { setEditing(donor); setDialogOpen(true); }}>
-                    <TableCell>
-                      <Link to={`/donors/${donor.id}`} onClick={(e) => e.stopPropagation()} className="font-medium hover:underline">
-                        {[donor.first_name, donor.last_name].filter(Boolean).join(' ') || donor.organization}
-                      </Link>
-                      <div className="text-xs text-muted-foreground">
-                        {donor.organization && donor.first_name ? `${donor.organization} · ` : ''}{donor.email || '—'}
-                      </div>
-                    </TableCell>
-                    <TableCell className="text-sm capitalize">{labelFor(DONOR_TYPES, donor.donor_type)}</TableCell>
-                    <TableCell>
-                      <Badge className={(GIVING_LEVELS[donor.giving_level] || GIVING_LEVELS.prospect).className}>
-                        {(GIVING_LEVELS[donor.giving_level] || GIVING_LEVELS.prospect).label}
-                      </Badge>
-                    </TableCell>
-                    <TableCell className="text-right font-medium">{formatMoney(donor.total_donated)}</TableCell>
-                    <TableCell className="text-sm text-muted-foreground">
-                      {donor.last_donation_date ? moment(donor.last_donation_date).format('MMM D, YYYY') : '—'}
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
+            <DonorsTable
+              donors={sorted}
+              stats={stats}
+              sort={sort}
+              onSort={onSort}
+              onEdit={(donor) => { setEditing(donor); setDialogOpen(true); }}
+            />
           )}
         </CardContent>
       </Card>

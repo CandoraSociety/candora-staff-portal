@@ -1,0 +1,107 @@
+import React from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import moment from 'moment';
+import { Badge } from '@/components/ui/badge';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { ArrowUp, ArrowDown, ArrowUpDown, Pencil, Eye } from 'lucide-react';
+import { GIVING_LEVELS, DONOR_TYPES, formatMoney, labelFor } from '@/lib/donorConstants';
+
+const COLUMNS = [
+  { key: 'name', label: 'Donor', align: 'left' },
+  { key: 'type', label: 'Type', align: 'left' },
+  { key: 'level', label: 'Level', align: 'left' },
+  { key: 'count', label: 'Gifts', align: 'right' },
+  { key: 'total', label: 'Lifetime', align: 'right' },
+  { key: 'thisYear', label: 'This year', align: 'right' },
+  { key: 'lastDate', label: 'Last gift', align: 'left' },
+];
+
+function SortHeader({ column, sort, onSort }) {
+  const active = sort.key === column.key;
+  const Icon = !active ? ArrowUpDown : sort.dir === 'asc' ? ArrowUp : ArrowDown;
+  return (
+    <TableHead className={column.align === 'right' ? 'text-right' : ''}>
+      <button
+        type="button"
+        onClick={() => onSort(column.key)}
+        className={`inline-flex items-center gap-1 hover:text-foreground ${active ? 'text-foreground' : ''} ${column.align === 'right' ? 'flex-row-reverse' : ''}`}
+      >
+        {column.label}
+        <Icon className="w-3 h-3" />
+      </button>
+    </TableHead>
+  );
+}
+
+export default function DonorsTable({ donors, stats, sort, onSort, onEdit }) {
+  const navigate = useNavigate();
+  return (
+    <Table>
+      <TableHeader>
+        <TableRow>
+          {COLUMNS.map((column) => (
+            <SortHeader key={column.key} column={column} sort={sort} onSort={onSort} />
+          ))}
+          <TableHead className="w-24" />
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {donors.map((donor) => {
+          const s = stats[donor.id] || { count: 0, total: 0, thisYear: 0, lastDate: '' };
+          const level = GIVING_LEVELS[donor.giving_level] || GIVING_LEVELS.prospect;
+          const lifetime = donor.total_donated ?? s.total;
+          const lastDate = donor.last_donation_date || s.lastDate;
+          return (
+            <TableRow key={donor.id} className="cursor-pointer" onClick={() => navigate(`/donors/${donor.id}`)}>
+              <TableCell>
+                <Link
+                  to={`/donors/${donor.id}`}
+                  onClick={(e) => e.stopPropagation()}
+                  className="font-medium hover:underline"
+                >
+                  {[donor.first_name, donor.last_name].filter(Boolean).join(' ') || donor.organization}
+                </Link>
+                <div className="text-xs text-muted-foreground">
+                  {donor.organization && donor.first_name ? `${donor.organization} · ` : ''}{donor.email || donor.phone || '—'}
+                </div>
+                {donor.do_not_contact && (
+                  <span className="text-[10px] uppercase tracking-wide text-rose-600">Do not contact</span>
+                )}
+              </TableCell>
+              <TableCell className="text-sm">{labelFor(DONOR_TYPES, donor.donor_type)}</TableCell>
+              <TableCell>
+                <Badge className={level.className}>{level.label}</Badge>
+              </TableCell>
+              <TableCell className="text-right text-sm">{s.count || '—'}</TableCell>
+              <TableCell className="text-right font-medium">{formatMoney(lifetime)}</TableCell>
+              <TableCell className="text-right text-sm text-muted-foreground">{s.thisYear ? formatMoney(s.thisYear) : '—'}</TableCell>
+              <TableCell className="text-sm text-muted-foreground whitespace-nowrap">
+                {lastDate ? moment(lastDate).format('MMM D, YYYY') : 'Never'}
+              </TableCell>
+              <TableCell>
+                <div className="flex justify-end gap-1">
+                  <button
+                    type="button"
+                    className="p-1 rounded hover:bg-muted"
+                    title="Open donor profile"
+                    onClick={(e) => { e.stopPropagation(); navigate(`/donors/${donor.id}`); }}
+                  >
+                    <Eye className="w-3.5 h-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    className="p-1 rounded hover:bg-muted"
+                    title="Edit donor"
+                    onClick={(e) => { e.stopPropagation(); onEdit(donor); }}
+                  >
+                    <Pencil className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              </TableCell>
+            </TableRow>
+          );
+        })}
+      </TableBody>
+    </Table>
+  );
+}
