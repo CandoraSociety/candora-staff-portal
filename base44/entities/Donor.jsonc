@@ -78,6 +78,16 @@
       "type": "boolean",
       "default": false
     },
+    "is_business": {
+      "type": "boolean",
+      "default": false,
+      "description": "True when this donor is a business giving under its company name"
+    },
+    "opt_out_public_recognition": {
+      "type": "boolean",
+      "default": false,
+      "description": "The donor or business has asked not to be publicly recognized for its gifts"
+    },
     "receipt_preference": {
       "type": "string",
       "enum": [

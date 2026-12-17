@@ -14,6 +14,7 @@ const EMPTY = {
   email: '', phone: '', address: '', city: '', province: '', postal_code: '',
   giving_level: 'prospect', preferred_communication: 'email',
   receipt_preference: 'email', do_not_contact: false, notes: '',
+  is_business: false, opt_out_public_recognition: false,
 };
 
 export default function DonorDialog({ open, onOpenChange, donor }) {
@@ -123,6 +124,22 @@ export default function DonorDialog({ open, onOpenChange, donor }) {
               onChange={(e) => setForm({ ...form, do_not_contact: e.target.checked })}
             />
             Do not contact this donor
+          </label>
+          <label className="flex items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              checked={!!form.is_business}
+              onChange={(e) => setForm({ ...form, is_business: e.target.checked })}
+            />
+            This donor is a business
+          </label>
+          <label className="flex items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              checked={!!form.opt_out_public_recognition}
+              onChange={(e) => setForm({ ...form, opt_out_public_recognition: e.target.checked })}
+            />
+            Opt out of public recognition
           </label>
 
           {error && <p className="text-sm text-destructive">{error}</p>}
