@@ -95,6 +95,27 @@ export default function DonorsList() {
       : { key, dir: key === 'name' || key === 'type' || key === 'level' ? 'asc' : 'desc' }
   ));
 
+  // Donors added from the imported list who still need a decision, with a usable email
+  const reviewDonors = useMemo(
+    () => donors.filter((d) => d.needs_review && d.email && !d.do_not_contact),
+    [donors]
+  );
+
+  const exportReviewEmails = () => {
+    const esc = (v) => `"${String(v || '').replace(/"/g, '""')}"`;
+    const rows = [
+      'Email,First name,Last name',
+      ...reviewDonors.map((d) => [esc(d.email), esc(d.first_name), esc(d.last_name)].join(',')),
+    ];
+    const blob = new Blob([rows.join('\n')], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'review-donor-emails.csv';
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
   const totals = useMemo(() => {
     const lifetime = filtered.reduce((sum, d) => sum + (Number(stats[d.id]?.total) || 0), 0);
     const active = filtered.filter((d) => donorIsActive(d, stats[d.id])).length;
@@ -118,6 +139,11 @@ export default function DonorsList() {
           <Button variant="outline" onClick={() => setMessageChannel('text')} disabled={sorted.length === 0}>
             <MessageSquare className="w-4 h-4 mr-2" /> Send text
           </Button>
+          {reviewDonors.length > 0 && (
+            <Button variant="outline" onClick={exportReviewEmails} title="Emails of donors highlighted for review, excluding do-not-contact">
+              <Download className="w-4 h-4 mr-2" /> Export review emails ({reviewDonors.length})
+            </Button>
+          )}
           <Button variant="outline" onClick={() => setExportOpen(true)} disabled={sorted.length === 0}>
             <Download className="w-4 h-4 mr-2" /> Download list
           </Button>
