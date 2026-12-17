@@ -46,6 +46,7 @@ export default function DonationDialog({ open, onOpenChange, donation, donors = 
   }, [open, donation, defaultDonorId]);
 
   const addingDonor = form.donor_id === '__new__';
+  const isOnlineGift = donation?.source === 'online_campaign';
 
   const save = useMutation({
     mutationFn: async ({ donationPayload, donorPatch, newDonor }) => {
@@ -76,7 +77,7 @@ export default function DonationDialog({ open, onOpenChange, donation, donors = 
 
   const submit = () => {
     if (!form.donor_id) { setError('Choose the donor this gift belongs to, or add a new donor.'); return; }
-    if (!form.amount || Number(form.amount) <= 0) { setError('Enter a gift amount greater than zero.'); return; }
+    if (!isOnlineGift && (!form.amount || Number(form.amount) <= 0)) { setError('Enter a gift amount greater than zero.'); return; }
 
     let newDonor = null;
     if (addingDonor) {
@@ -107,7 +108,7 @@ export default function DonationDialog({ open, onOpenChange, donation, donors = 
       donationPayload: {
         donor_id: addingDonor ? '' : form.donor_id,
         donor_name: donor ? donorName(donor) : form.donor_name || '',
-        amount: Number(form.amount),
+        ...(isOnlineGift ? {} : { amount: Number(form.amount) }),
         donation_date: form.donation_date,
         donation_type: form.donation_type,
         payment_method: form.payment_method,
@@ -118,6 +119,11 @@ export default function DonationDialog({ open, onOpenChange, donation, donors = 
         receipt_date: form.receipt_issued ? form.receipt_date || form.donation_date : '',
         in_kind_description: form.in_kind_description || '',
         in_kind_value: form.in_kind_value ? Number(form.in_kind_value) : undefined,
+        ...(isOnlineGift ? {
+          donor_email: form.donor_email || '',
+          gift_message: form.gift_message || '',
+          is_anonymous: !!form.is_anonymous,
+        } : {}),
         notes: form.notes || '',
       },
     });
@@ -207,7 +213,13 @@ export default function DonationDialog({ open, onOpenChange, donation, donors = 
             <div>
               <Label>Amount (CAD)</Label>
               <Input type="number" min="0" step="0.01" value={form.amount}
+                disabled={isOnlineGift}
                 onChange={(e) => setForm({ ...form, amount: e.target.value })} />
+              {isOnlineGift && (
+                <p className="text-xs text-muted-foreground mt-1">
+                  Paid through the donation page — the amount can’t be changed.
+                </p>
+              )}
             </div>
             <div>
               <Label>Date</Label>
@@ -264,6 +276,26 @@ export default function DonationDialog({ open, onOpenChange, donation, donors = 
                 <Input type="date" value={form.receipt_date || ''} onChange={(e) => setForm({ ...form, receipt_date: e.target.value })} />
               </div>
             </div>
+          )}
+
+          {isOnlineGift && (
+            <>
+              <div>
+                <Label>Donor email (from checkout)</Label>
+                <Input type="email" value={form.donor_email || ''}
+                  onChange={(e) => setForm({ ...form, donor_email: e.target.value })} />
+              </div>
+              <div>
+                <Label>Gift message</Label>
+                <Textarea rows={2} value={form.gift_message || ''}
+                  onChange={(e) => setForm({ ...form, gift_message: e.target.value })} />
+              </div>
+              <label className="flex items-center gap-2 text-sm">
+                <input type="checkbox" checked={!!form.is_anonymous}
+                  onChange={(e) => setForm({ ...form, is_anonymous: e.target.checked })} />
+                Supporter asked to give anonymously
+              </label>
+            </>
           )}
 
           <div>
