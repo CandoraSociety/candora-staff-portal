@@ -142,7 +142,14 @@ export default function DonorDetail() {
         <Card>
           <CardHeader><CardTitle className="text-base">Contact</CardTitle></CardHeader>
           <CardContent className="space-y-2 text-sm">
-            <div><span className="text-muted-foreground">Email: </span>{donor.email || '—'}</div>
+            <div>
+              <span className="text-muted-foreground">Email: </span>{donor.email || '—'}
+              {!donor.email && (
+                <span className="ml-1.5 inline-block rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-amber-700">
+                  No email
+                </span>
+              )}
+            </div>
             <div><span className="text-muted-foreground">Phone: </span>{donor.phone || '—'}</div>
             <div>
               <span className="text-muted-foreground">Address: </span>

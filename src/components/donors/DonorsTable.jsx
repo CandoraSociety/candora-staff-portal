@@ -63,6 +63,11 @@ export default function DonorsTable({ donors, stats, sort, onSort, onEdit, onDel
                 </Link>
                 <div className="text-xs text-muted-foreground">
                   {donor.organization && donor.first_name ? `${donor.organization} · ` : ''}{donor.email || donor.phone || '—'}
+                  {!donor.email && (
+                    <span className="ml-1.5 inline-block rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-amber-700">
+                      No email
+                    </span>
+                  )}
                 </div>
                 {donor.do_not_contact && (
                   <span className="text-[10px] uppercase tracking-wide text-rose-600">Do not contact</span>
