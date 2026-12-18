@@ -48,6 +48,8 @@ async function overview(svc: any, config: any) {
   const quarterAgo = addDays(today, -90);
   const [
     total,
+    typeCounts,
+    recentNotes,
     lifecycle,
     characteristics,
     trends,
@@ -65,6 +67,8 @@ async function overview(svc: any, config: any) {
     totalGivingAgg,
   ] = await Promise.all([
     svc.entities.Donor.count({}),
+    Promise.all(['individual', 'corporate', 'foundation', 'government', 'other'].map(async (key) => ({ key, count: await svc.entities.Donor.count({ donor_type: key }) }))),
+    svc.entities.DonorNote.filter({}, { sort: '-created_date', limit: 5 }),
     Promise.all(['prospect', 'new', 'active', 'lapsed', 'inactive'].map(async (key) => ({ key, count: await svc.entities.Donor.count({ lifecycle_status: key }) }))),
     Promise.all(['first_time', 'returning', 'recurring', 'major', 'historical', 'needs_review'].map(async (key) => ({ key, count: await svc.entities.Donor.count({ giving_characteristics: key }) }))),
     Promise.all(['increasing', 'declining', 'stable', 'insufficient_data'].map(async (key) => ({ key, count: await svc.entities.Donor.count({ giving_trend: key }) }))),
@@ -73,8 +77,8 @@ async function overview(svc: any, config: any) {
     svc.entities.DonorRecommendation.count({ status: 'open' }),
     svc.entities.DonorRecommendation.count({ status: 'open', priority: 'high' }),
     svc.entities.DonorTask.count({ status: 'open' }),
-    svc.entities.DonorTask.count({ status: 'open', due_date: { $lt: today } }),
-    svc.entities.DonorTask.count({ status: 'open', due_date: { $gte: today, $lte: soon } }),
+    svc.entities.DonorTask.count({ status: 'open', due_date: { $exists: true, $ne: '', $lt: today } }),
+    svc.entities.DonorTask.count({ status: 'open', due_date: { $exists: true, $ne: '', $gte: today, $lte: soon } }),
     svc.entities.Donation.filter({
       status: 'received',
       donation_type: { $nin: ['in_kind', 'pledge'] },
@@ -85,6 +89,7 @@ async function overview(svc: any, config: any) {
     svc.entities.Donor.aggregate({ query: {}, sum: ['recorded_total'] }),
   ]);
 
+  const typeMap = typeCounts.reduce((acc: any, row: any) => { acc[row.key] = row.count; return acc; }, {});
   const lifecycleMap = lifecycle.reduce((acc: any, row: any) => { acc[row.key] = row.count; return acc; }, {});
   const characteristicMap = characteristics.reduce((acc: any, row: any) => { acc[row.key] = row.count; return acc; }, {});
   const trendMap = trends.reduce((acc: any, row: any) => { acc[row.key] = row.count; return acc; }, {});
@@ -130,6 +135,7 @@ async function overview(svc: any, config: any) {
     config_version: config.version,
     total,
     total_recorded_giving: Number(totalGivingRow.sum_recorded_total) || 0,
+    donor_types: typeMap,
     lifecycle: lifecycleMap,
     characteristics: characteristicMap,
     trends: trendMap,
@@ -145,6 +151,10 @@ async function overview(svc: any, config: any) {
       donation_date: g.donation_date, campaign_name: g.campaign_name || 'General giving', donation_type: g.donation_type,
     })),
     recent_group_changes: recentGroupChanges.slice(0, 10),
+    recent_notes: pageItems(recentNotes).map((n: any) => ({
+      id: n.id, donor_id: n.donor_id, subject: n.subject || '', note_type: n.note_type || 'general',
+      body: n.body || '', author_name: n.author_name || 'Staff', created_date: n.created_date || '',
+    })),
     metrics: {
       retention_rate: retentionRate,
       retention_definition: 'Active giving donors divided by all donors with recorded or historical giving (active + lapsed + inactive).',
@@ -229,13 +239,23 @@ export default async function (req: Request): Promise<Response> {
         return Response.json(result);
       }
       if (body?.all === true) {
+        const isInitial = body?.initial === true || !cfg.initial_backfill_completed_at;
+        let recalculated = null;
+        if (isInitial) {
+          try {
+            recalculated = await recalcAll(svc, cfg);
+          } catch (e) {
+            console.log('donorIntelligence: initial recalc failed', e?.message || e);
+            return Response.json({ error: 'Existing donor records could not be recalculated, so the initial backfill was not started. The nightly check will retry.' }, { status: 500 });
+          }
+        }
         const result = await generateRecommendationsForAllDonors(svc, {
           config: cfg,
-          source: clean(body?.source, 40) || 'scheduled',
+          source: clean(body?.source, 40) || (isInitial ? 'initial' : 'scheduled'),
           userName,
-          initial: body?.initial === true,
+          initial: isInitial,
         });
-        return Response.json(result);
+        return Response.json({ ...result, recalculated });
       }
       return Response.json({ error: 'Choose a donor or request all donors.' }, { status: 400 });
     }

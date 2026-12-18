@@ -71,10 +71,16 @@ export function buildRecommendationCandidates(donor: any, cfgInput: any, today: 
     const c = makeCandidate(donor, cfg, today, ruleKey, data);
     if (c) out.push(c);
   };
+  const timelyDays = Math.max(1, Number(cfg.firstGiftFollowUpDays) || 30);
+  const withinRecentWindow = (dateStr: string, days: number) => {
+    if (!dateStr) return false;
+    const age = daysBetween(dateStr, today);
+    return age !== null && age >= 0 && age <= days;
+  };
 
   if (donor.lifecycle_status === 'new' && donor.recorded_first_date) {
     const age = daysBetween(donor.recorded_first_date, today);
-    if (age !== null && age <= 14 && Number(donor.recorded_gift_count) > 1) {
+    if (age !== null && age >= 0 && age <= 14 && Number(donor.recorded_gift_count) > 1) {
       push('welcome_new_donor', {
         title: 'Welcome this new donor',
         reason: `The donor has ${donor.recorded_gift_count} recorded gifts since ${donor.recorded_first_date}.`,
@@ -85,7 +91,7 @@ export function buildRecommendationCandidates(donor: any, cfgInput: any, today: 
     }
   }
 
-  if (chars.includes('first_time') && donor.recorded_first_date) {
+  if (chars.includes('first_time') && withinRecentWindow(donor.recorded_first_date, timelyDays)) {
     if (donor.first_significant_gift) {
       push('acknowledge_significant_gift', {
         title: 'Acknowledge this first significant gift',
@@ -105,7 +111,7 @@ export function buildRecommendationCandidates(donor: any, cfgInput: any, today: 
     }
   }
 
-  if (donor.unusual_gift && donor.recorded_last_date) {
+  if (donor.unusual_gift && withinRecentWindow(donor.recorded_last_date, timelyDays)) {
     push('acknowledge_significant_gift', {
       title: 'Acknowledge a significant donation',
       reason: donor.unusual_gift_note || 'The most recent recorded gift is unusually large relative to the donor\'s previous giving.',
@@ -133,14 +139,14 @@ export function buildRecommendationCandidates(donor: any, cfgInput: any, today: 
   if (donor.lifecycle_status === 'prospect') {
     const created = String(donor.created_date || '').slice(0, 10);
     const age = created ? daysBetween(created, today) : null;
-    if (donor.assigned_to || donor.needs_review || (age !== null && age <= cfg.prospectFollowUpDays)) {
+    const imported = !!(donor.imported_at || donor.imported_source || Number(donor.imported_total) > 0);
+    const newlyAdded = !imported && age !== null && age >= 0 && age <= cfg.prospectFollowUpDays;
+    if (donor.assigned_to || newlyAdded) {
       push('follow_up_prospect', {
         title: 'Follow up with this prospective donor',
         reason: donor.assigned_to
           ? 'The prospect has an assigned staff relationship and no recorded or historical giving yet.'
-          : donor.needs_review
-            ? 'The prospect is flagged for review and has no recorded or historical giving yet.'
-            : `The prospect was added recently (${created}) and has no recorded or historical giving yet.`,
+          : `The prospect was added recently (${created}) and has no recorded or historical giving yet.`,
         supporting_info: donor.assigned_to_name ? `Assigned to ${donor.assigned_to_name}.` : 'No assigned staff member.',
         evidence: { assigned_to: donor.assigned_to || '', needs_review: !!donor.needs_review, created_date: created },
         dedupe_key: `${donor.id}:follow_up_prospect:${created || donor.id}`,
@@ -188,7 +194,7 @@ export function buildRecommendationCandidates(donor: any, cfgInput: any, today: 
     });
   }
 
-  if (donor.giving_trend === 'declining' || donor.giving_trend === 'increasing' || donor.giving_frequency_trend === 'decreased' || donor.giving_frequency_trend === 'increased') {
+  if (['active', 'new'].includes(donor.lifecycle_status) && (donor.giving_trend === 'declining' || donor.giving_trend === 'increasing' || donor.giving_frequency_trend === 'decreased' || donor.giving_frequency_trend === 'increased')) {
     const bits: string[] = [];
     if (donor.giving_trend === 'declining' || donor.giving_trend === 'increasing') bits.push(donor.giving_trend_note);
     if (donor.giving_frequency_trend === 'decreased' || donor.giving_frequency_trend === 'increased') bits.push(donor.giving_frequency_note);
@@ -203,7 +209,7 @@ export function buildRecommendationCandidates(donor: any, cfgInput: any, today: 
     });
   }
 
-  if (chars.includes('major')) {
+  if (chars.includes('major') && ['active', 'new'].includes(donor.lifecycle_status)) {
     push('develop_major_donor', {
       title: 'Develop this major donor relationship',
       reason: `The donor meets the major-donor threshold (largest gift $${Number(donor.recorded_largest || 0).toFixed(2)}, lifetime $${Number(donor.recorded_total || 0).toFixed(2)}).`,
@@ -214,7 +220,7 @@ export function buildRecommendationCandidates(donor: any, cfgInput: any, today: 
   }
 
   const interests = Array.isArray(context.interests) ? context.interests.slice(0, 2) : [];
-  if (interests.length && (donor.lifecycle_status === 'active' || chars.includes('major'))) {
+  if (interests.length && ['active', 'new'].includes(donor.lifecycle_status)) {
     for (const interest of interests) {
       push('share_interest_information', {
         title: `Share information about ${interest.name}`,
@@ -298,7 +304,7 @@ export async function generateRecommendationsForDonors(svc: any, donorIds: strin
   if (!ids.length) return { generated: 0, tasks_created: 0, initial: false, candidates_considered: 0 };
   const cfg = await loadConfig(svc, opts.config);
   const today = opts.today || orgTodayString();
-  const initial = opts.initial === true || !cfg.initial_backfill_completed_at;
+  const initial = opts.initial === true;
   const source = opts.source || (initial ? 'initial' : 'scheduled');
   const userName = opts.userName || 'Donor intelligence automation';
   const donors = await loadDonors(svc, ids);
@@ -339,8 +345,10 @@ export async function generateRecommendationsForDonors(svc: any, donorIds: strin
     }
   }
 
-  if (initial) {
-    const limit = Number.isFinite(Number(opts.initialLimit)) ? Number(opts.initialLimit) : cfg.initialGenerationLimit;
+  const limit = initial
+    ? (Number.isFinite(Number(opts.initialLimit)) ? Number(opts.initialLimit) : cfg.initialGenerationLimit)
+    : (Number.isFinite(Number(opts.maxNew)) ? Number(opts.maxNew) : null);
+  if (limit !== null) {
     allCandidates = allCandidates
       .sort((a, b) => scoreCandidate(b, a.donor, today) - scoreCandidate(a, b.donor, today))
       .slice(0, Math.max(0, limit));
@@ -348,9 +356,20 @@ export async function generateRecommendationsForDonors(svc: any, donorIds: strin
 
   let generated = 0;
   let tasksCreated = 0;
+  const autoTaskWaitDays = Math.max(0, Number(cfg.autoTaskWaitDays) || 0);
+  const autoTaskRunLimit = Math.max(0, Number(cfg.initialGenerationLimit) || 25);
   for (const candidate of allCandidates) {
     const rule = ruleSetting(cfg, candidate.rule_key);
-    const autoTask = !initial && rule.auto_task_enabled === true && rule.enabled !== false;
+    const donorTasks = tasksByDonor.get(candidate.donor_id) || [];
+    const recentAutoTask = autoTaskWaitDays > 0 && donorTasks.some((t) => {
+      if (t.source !== 'automation') return false;
+      if (t.status === 'open') return true;
+      const created = String(t.created_date || t.completed_at || '').slice(0, 10);
+      const age = created ? daysBetween(created, today) : null;
+      return age !== null && age < autoTaskWaitDays;
+    });
+    const autoTask = !initial && rule.auto_task_enabled === true && rule.enabled !== false
+      && !recentAutoTask && tasksCreated < autoTaskRunLimit;
     const payload = {
       donor_id: candidate.donor_id,
       donor_name: candidate.donor_name,
@@ -381,7 +400,7 @@ export async function generateRecommendationsForDonors(svc: any, donorIds: strin
     }
   }
 
-  if (initial && !cfg.initial_backfill_completed_at && opts.markInitialComplete !== false) {
+  if (initial && opts.markInitialComplete === true && !cfg.initial_backfill_completed_at) {
     await saveConfig(svc, { ...cfg, activated_at: cfg.activated_at || new Date().toISOString(), initial_backfill_completed_at: new Date().toISOString() }, userName);
   }
 
@@ -417,15 +436,18 @@ export async function generateRecommendationsForAllDonors(svc: any, opts: any = 
   const cfg = await loadConfig(svc, opts.config);
   const initial = opts.initial === true || !cfg.initial_backfill_completed_at;
   if (initial) {
-    const result = await generateRecommendationsForDonors(svc, ids, { ...opts, initial: true, config: cfg });
+    const result = await generateRecommendationsForDonors(svc, ids, { ...opts, initial: true, markInitialComplete: true, config: cfg });
     return { donors: ids.length, ...result };
   }
   let generated = 0;
   let tasksCreated = 0;
+  let remaining = Math.max(0, Number(cfg.initialGenerationLimit) || 25);
   for (const part of chunkArray(ids, 100)) {
-    const result = await generateRecommendationsForDonors(svc, part, { ...opts, initial: false, config: cfg });
+    if (remaining <= 0) break;
+    const result = await generateRecommendationsForDonors(svc, part, { ...opts, initial: false, config: cfg, maxNew: remaining });
     generated += result.generated;
     tasksCreated += result.tasks_created;
+    remaining -= result.generated;
   }
   return { donors: ids.length, generated, tasks_created: tasksCreated, initial: false };
 }

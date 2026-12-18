@@ -22,7 +22,7 @@ function andQuery(base: any, condition: any) {
 }
 
 function impossibleQuery() {
-  return { id: { $in: ['__no_donor_matches__'] } };
+  return { id: '000000000000000000000000' };
 }
 
 function searchCondition(search: string) {
@@ -123,7 +123,7 @@ async function listGroups(svc: any) {
   const systemResults = await Promise.all(SYSTEM_GROUPS.map(async (g: any) => {
     const query = await groupQuery(svc, { ...g, system: true });
     const metrics = await metricsFor(svc, query);
-    return serializeGroup(g, metrics);
+    return serializeGroup({ ...g, system: true }, metrics);
   }));
   const customResults = await Promise.all(custom.map(async (g: any) => {
     const query = await groupQuery(svc, g);

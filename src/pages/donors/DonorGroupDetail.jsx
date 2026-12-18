@@ -22,7 +22,8 @@ const TYPE_BADGE = {
 };
 
 export default function DonorGroupDetail() {
-  const { groupId } = useParams();
+  const { groupId: rawGroupId } = useParams();
+  const groupId = decodeURIComponent(rawGroupId || '');
   const qc = useQueryClient();
   const [searchInput, setSearchInput] = useState('');
   const [search, setSearch] = useState('');

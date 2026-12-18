@@ -99,6 +99,10 @@ export default function DonorDetail() {
       qc.invalidateQueries({ queryKey: ['donor', 'activity', id] });
       qc.invalidateQueries({ queryKey: ['donor', 'campaign-participation', id] });
       qc.invalidateQueries({ queryKey: ['donors'] });
+      qc.invalidateQueries({ queryKey: ['donor-recommendations', id] });
+      qc.invalidateQueries({ queryKey: ['donor-actions'] });
+      qc.invalidateQueries({ queryKey: ['donor-groups'] });
+      qc.invalidateQueries({ queryKey: ['donor', 'overview'] });
     },
   });
 

@@ -54,6 +54,9 @@ export default function DonorTaskDialog({ open, onOpenChange, donorId, donorName
       qc.invalidateQueries({ queryKey: ['donor', 'open-tasks', donorId] });
       qc.invalidateQueries({ queryKey: ['donor', 'open-task-count', donorId] });
       qc.invalidateQueries({ queryKey: ['donor-tasks'] });
+      qc.invalidateQueries({ queryKey: ['donor-actions'] });
+      qc.invalidateQueries({ queryKey: ['donor', 'overview'] });
+      qc.invalidateQueries({ queryKey: ['donor-groups'] });
       onOpenChange(false);
     },
     onError: (err) => setError(err?.message || 'Could not save this task.'),

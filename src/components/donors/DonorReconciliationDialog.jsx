@@ -47,6 +47,10 @@ export default function DonorReconciliationDialog({ open, onOpenChange, donor })
       qc.invalidateQueries({ queryKey: ['donor', donor.id] });
       qc.invalidateQueries({ queryKey: ['donor', 'activity', donor.id] });
       qc.invalidateQueries({ queryKey: ['donors'] });
+      qc.invalidateQueries({ queryKey: ['donor-recommendations', donor.id] });
+      qc.invalidateQueries({ queryKey: ['donor-actions'] });
+      qc.invalidateQueries({ queryKey: ['donor-groups'] });
+      qc.invalidateQueries({ queryKey: ['donor', 'overview'] });
       onOpenChange(false);
     },
     onError: (err) => setError(err?.response?.data?.error || err?.message || 'Could not save the reconciliation decision.'),

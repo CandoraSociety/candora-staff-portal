@@ -9,15 +9,14 @@ export const RULE_DEFINITIONS = [
   { key: 'thank_first_time_donor', label: 'Personally thank a first-time donor', description: 'A donor made their first recorded gift and has no historical giving.', defaultPriority: 'high', defaultTimeframeDays: 3, defaultAutoTask: false, category: 'stewardship' },
   { key: 'acknowledge_significant_gift', label: 'Acknowledge a significant donation', description: 'A recent gift is unusually large or is a first significant gift.', defaultPriority: 'high', defaultTimeframeDays: 2, defaultAutoTask: false, category: 'stewardship' },
   { key: 'recognize_giving_milestone', label: 'Recognize a donor giving milestone', description: 'A donor is approaching a meaningful giving anniversary.', defaultPriority: 'medium', defaultTimeframeDays: 7, defaultAutoTask: false, category: 'stewardship' },
-  { key: 'follow_up_prospect', label: 'Follow up with a prospective donor', description: 'A prospect is assigned, flagged for review, or newly added.', defaultPriority: 'low', defaultTimeframeDays: 14, defaultAutoTask: false, category: 'development' },
+  { key: 'follow_up_prospect', label: 'Follow up with a prospective donor', description: 'A prospect is assigned to staff or was newly added, with no giving yet. Imported prospects are excluded.', defaultPriority: 'low', defaultTimeframeDays: 14, defaultAutoTask: false, category: 'development' },
   { key: 'reconnect_approaching_lapse', label: 'Reconnect with a donor approaching lapse', description: 'A donor is nearing the point their giving pattern would lapse.', defaultPriority: 'high', defaultTimeframeDays: 7, defaultAutoTask: false, category: 'retention' },
   { key: 'reengage_recently_lapsed', label: 'Re-engage a recently lapsed donor', description: 'A donor recently crossed the active-giving window.', defaultPriority: 'high', defaultTimeframeDays: 5, defaultAutoTask: false, category: 'retention' },
   { key: 'acknowledge_resumed_giving', label: 'Acknowledge a donor who resumed giving', description: 'A previously inactive donor made a new recorded gift.', defaultPriority: 'medium', defaultTimeframeDays: 5, defaultAutoTask: false, category: 'stewardship' },
   { key: 'recognize_recurring_donor', label: 'Recognize a recurring donor', description: 'A donor has a verified or clearly regular recurring giving pattern.', defaultPriority: 'medium', defaultTimeframeDays: 14, defaultAutoTask: false, category: 'stewardship' },
   { key: 'follow_up_pattern_change', label: 'Follow up on a giving pattern change', description: 'A donor has a material increase, decrease or frequency change.', defaultPriority: 'medium', defaultTimeframeDays: 7, defaultAutoTask: false, category: 'retention' },
   { key: 'develop_major_donor', label: 'Develop a major donor relationship', description: 'A donor has reached major donor status.', defaultPriority: 'high', defaultTimeframeDays: 14, defaultAutoTask: false, category: 'development' },
-  { key: 'share_interest_information', label: 'Share information about a recorded interest', description: 'A donor has a recorded interest and is active or major.', defaultPriority: 'low', defaultTimeframeDays: 21, defaultAutoTask: false, category: 'development' },
-  { key: 'follow_up_relationship_commitment', label: 'Follow up on a relationship commitment', description: 'An open donor task is due or overdue.', defaultPriority: 'medium', defaultTimeframeDays: 3, defaultAutoTask: false, category: 'relationship' },
+  { key: 'share_interest_information', label: 'Share information about a recorded interest', description: 'An active or new donor has a recorded interest.', defaultPriority: 'low', defaultTimeframeDays: 21, defaultAutoTask: false, category: 'development' },
 ];
 
 export const DEFAULT_RULES = RULE_DEFINITIONS.reduce((acc: any, rule: any) => {
@@ -308,7 +307,7 @@ export function computeDonorIntelligence(donor: any, summary: any, cfgInput: any
     const approachingStart = addDays(lapseRiskDate, -cfg.approachingLapseDays);
     if (today >= approachingStart && today <= lapseRiskDate) {
       retentionSignals.push('approaching_lapse');
-      retentionNotes.push(`Approaching the expected lapse point on ${lapseRiskDate}${cadence.cadence !== 'unknown' ? ` based on a ${cadence.cadence} giving pattern` : ''}.`);
+      retentionNotes.push(`Approaching the expected lapse point on ${lapseRiskDate}${['monthly', 'quarterly', 'annual'].includes(cadence.cadence) ? ` based on a ${cadence.cadence} giving pattern` : ''}.`);
     }
   }
   if (lifecycle === 'lapsed' && last) {

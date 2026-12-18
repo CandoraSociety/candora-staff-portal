@@ -25,6 +25,7 @@ export default function DonorRecommendationsSection({ donorId, compact = false }
       qc.invalidateQueries({ queryKey: ['donor-recommendations', donorId] });
       qc.invalidateQueries({ queryKey: ['donor-actions'] });
       qc.invalidateQueries({ queryKey: ['donor', 'overview'] });
+      qc.invalidateQueries({ queryKey: ['donor-groups'] });
     },
   });
 

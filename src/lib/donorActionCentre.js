@@ -43,6 +43,7 @@ export async function loadDonorActionItems() {
 
   const taskItems = tasks.map((task) => {
     const donor = donors.get(task.donor_id);
+    const deferred = task.status === 'open' && task.snoozed_until && task.snoozed_until > today;
     return {
       kind: 'task',
       id: task.id,
@@ -58,7 +59,7 @@ export async function loadDonorActionItems() {
       due_date: task.due_date || '',
       assigned_to: task.assigned_to || '',
       assigned_to_name: task.assigned_to_name || '',
-      status: task.status || 'open',
+      status: deferred ? 'deferred' : (task.status || 'open'),
       source: task.source || 'manual',
       rule_key: task.rule_key || '',
       recommendation_id: task.recommendation_id || '',
@@ -70,7 +71,7 @@ export async function loadDonorActionItems() {
     };
   });
 
-  const recItems = recommendations.map((rec) => {
+  const recItems = recommendations.filter((rec) => !rec.linked_task_id).map((rec) => {
     const donor = donors.get(rec.donor_id);
     return {
       kind: 'recommendation',

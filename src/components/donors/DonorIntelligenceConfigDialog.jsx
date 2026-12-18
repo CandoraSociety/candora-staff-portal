@@ -47,7 +47,7 @@ const NUMBER_GROUPS = [
       { key: 'prospectFollowUpDays', label: 'New prospect follow-up (days)' },
       { key: 'recommendationRegenerationDays', label: 'Recommendation waiting period (days)' },
       { key: 'autoTaskWaitDays', label: 'Automatic task waiting period (days)' },
-      { key: 'initialGenerationLimit', label: 'Initial recommendation limit' },
+      { key: 'initialGenerationLimit', label: 'Generation limit per run' },
     ],
   },
 ];
@@ -99,7 +99,7 @@ export default function DonorIntelligenceConfigDialog({ open, onOpenChange }) {
       return res.data;
     },
     onSuccess: (result) => {
-      setMessage(`Generated ${result.generated || 0} recommendation${result.generated === 1 ? '' : 's'}${result.initial ? ' in controlled initial mode' : ''}${result.tasks_created ? ` and ${result.tasks_created} automatic task${result.tasks_created === 1 ? '' : 's'}` : ''}.`);
+      setMessage(`Generated ${result.generated || 0} recommendation${result.generated === 1 ? '' : 's'}${result.initial ? ' in controlled initial mode' : ''}${result.tasks_created ? ` and ${result.tasks_created} automatic task${result.tasks_created === 1 ? '' : 's'}` : ''}${result.recalculated ? `. Recalculated ${result.recalculated.updated ?? 0} donor record${result.recalculated.updated === 1 ? '' : 's'}` : ''}.`);
       qc.invalidateQueries({ queryKey: ['donor-recommendations'] });
       qc.invalidateQueries({ queryKey: ['donor', 'overview'] });
       qc.invalidateQueries({ queryKey: ['donor-tasks'] });
@@ -226,7 +226,7 @@ export default function DonorIntelligenceConfigDialog({ open, onOpenChange }) {
             <Button variant="outline" onClick={() => onOpenChange(false)}>Close</Button>
             {isAdmin && (
               <Button variant="outline" onClick={() => generate.mutate()} disabled={generate.isPending}>
-                {generate.isPending ? 'Generating…' : 'Generate recommendations now'}
+                {generate.isPending ? 'Generating…' : config.initial_backfill_completed_at ? 'Generate recommendations now' : 'Run initial backfill'}
               </Button>
             )}
             <Button onClick={() => save.mutate()} disabled={save.isPending}>{save.isPending ? 'Saving…' : 'Save and recalculate'}</Button>

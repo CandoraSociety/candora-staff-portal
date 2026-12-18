@@ -72,6 +72,9 @@ export default function DonationDialog({ open, onOpenChange, donation, donors = 
       qc.invalidateQueries({ queryKey: ['donations'] });
       qc.invalidateQueries({ queryKey: ['donors'] });
       qc.invalidateQueries({ queryKey: ['donor'] });
+      qc.invalidateQueries({ queryKey: ['donor-recommendations'] });
+      qc.invalidateQueries({ queryKey: ['donor-actions'] });
+      qc.invalidateQueries({ queryKey: ['donor-groups'] });
       if (data?.summary_sync === 'failed') {
         setError('The gift was saved, but the donor summary could not be updated automatically. An administrator has been notified and the nightly check will repair it.');
         return;
