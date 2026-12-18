@@ -5,6 +5,26 @@
 import { orgDateMonthsAgo } from '@/lib/orgDate';
 import { DONOR_CLASSIFICATION_CONFIG } from '@/lib/donorClassification';
 
+// Stage 3 stores the materialized classification on each donor so the screen and
+// server filters use the same result. The fallback keeps older records working
+// until the next recalculation.
+const STORED_LIFECYCLE = {
+  prospect: 'prospect',
+  new: 'new',
+  active: 'active',
+  lapsed: 'lapsed',
+  inactive: 'inactive',
+};
+
+const STORED_CHARACTERISTIC = {
+  first_time: 'first_time',
+  returning: 'returning',
+  recurring: 'recurring',
+  major: 'major',
+  historical: 'historical',
+  needs_review: 'needs_review',
+};
+
 export const DONORS_PAGE_SIZE = 50;
 
 export function donorActiveCutoff() {
@@ -43,7 +63,7 @@ function noRecordedGifts() {
   return missingOrZero('recorded_gift_count');
 }
 
-export function classificationCondition(classification) {
+function legacyClassificationCondition(classification) {
   if (!classification || classification === 'all') return null;
   const activeCutoff = donorActiveCutoff();
   const lapsedCutoff = donorLapsedCutoff();
@@ -173,6 +193,40 @@ export function classificationCondition(classification) {
   }
 }
 
+function missingField(field) {
+  return {
+    $or: [
+      { [field]: { $exists: false } },
+      { [field]: '' },
+      { [field]: null },
+    ],
+  };
+}
+
+export function classificationCondition(classification) {
+  if (!classification || classification === 'all') return null;
+  const fallback = legacyClassificationCondition(classification);
+  if (!fallback) return null;
+  const lifecycle = STORED_LIFECYCLE[classification];
+  if (lifecycle) {
+    return {
+      $or: [
+        { lifecycle_status: lifecycle },
+        { $and: [missingField('lifecycle_status'), fallback] },
+      ],
+    };
+  }
+  const characteristic = STORED_CHARACTERISTIC[classification];
+  if (characteristic) {
+    return {
+      $or: [
+        { giving_characteristics: characteristic },
+        { $and: [missingField('giving_characteristics'), fallback] },
+      ],
+    };
+  }
+  return fallback;
+}
 export function buildDonorQuery({ search = '', level = 'all', type = 'all', activity = 'all', classification = 'all' } = {}) {
   const and = [];
   const q = String(search || '').trim();
