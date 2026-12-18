@@ -1,7 +1,7 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.40';
 import { getGraphToken, listCrtFiles } from '../../shared/crtWorkbook.ts';
 import { refreshBillingCounts } from '../../shared/invoiceTrackerCounts.ts';
-import { hasModuleAccess } from '../../shared/donorAccess.ts';
+import { hasAnyModuleAccess } from '../../shared/donorAccess.ts';
 
 // Refreshes the Invoice Tracker billing-summary counts (CEIS (DEA) Starters,
 // WD Complete, WD Placement (EDA Completion), CEIS (DEA) 90 Day, WD 90 Day,
@@ -17,8 +17,8 @@ export default async function(req: Request): Promise<Response> {
     const base44 = createClientFromRequest(req);
     const user = await base44.auth.me().catch((e) => (e.status === 401 ? null : Promise.reject(e)));
     if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
-    if (!(await hasModuleAccess(base44.asServiceRole, user, 'pathways'))) {
-      return Response.json({ error: 'You do not have Pathways access.' }, { status: 403 });
+    if (!(await hasAnyModuleAccess(base44.asServiceRole, user, ['pathways', 'finance']))) {
+      return Response.json({ error: 'You do not have Pathways or Finance access.' }, { status: 403 });
     }
 
     const token = await getGraphToken();

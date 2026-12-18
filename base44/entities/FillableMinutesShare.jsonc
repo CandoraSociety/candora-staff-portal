@@ -1,7 +1,7 @@
 {
   "name": "FillableMinutesShare",
   "type": "object",
-  "description": "Unguessable share token for a meeting's public fillable-minutes link. Created and validated by backend functions only; the token is never exposed through ordinary meeting queries.",
+  "description": "Unguessable share token for a meeting's public fillable-minutes link. Created and validated by backend functions only; the token is never exposed through ordinary meeting queries. Tokens are scoped to one meeting, expire, and can be revoked.",
   "properties": {
     "meeting_id": {
       "type": "string",
@@ -10,6 +10,16 @@
     "token": {
       "type": "string",
       "description": "Random token carried in the public fillable-minutes link"
+    },
+    "expires_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Moment the share link stops working. Empty means no expiry for links created before expiry support."
+    },
+    "revoked_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Moment the share link was revoked. Empty when active."
     }
   },
   "required": [

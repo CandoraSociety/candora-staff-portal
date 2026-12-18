@@ -30,7 +30,8 @@ export default async function(req) {
       if (!token) return Response.json({ error: 'Unauthorized' }, { status: 401 });
       const shares = await svc.entities.FillableMinutesShare.filter({ token });
       const share = Array.isArray(shares) ? shares[0] : shares?.items?.[0];
-      if (!share || share.meeting_id !== meetingId) {
+      const expired = !!share?.expires_at && new Date(share.expires_at).getTime() < Date.now();
+      if (!share || share.meeting_id !== meetingId || share.revoked_at || expired) {
         return Response.json({ error: 'This fillable minutes link is invalid or no longer available.' }, { status: 403 });
       }
     }

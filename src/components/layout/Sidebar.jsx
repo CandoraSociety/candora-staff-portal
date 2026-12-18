@@ -66,7 +66,7 @@ const ADMIN_ITEMS = [
   { path: '/dev-tasks', label: 'Dev Tasks', icon: CheckCircle2, adminOnly: true },
 ];
 
-export default function Sidebar({ collapsed, setCollapsed, isAdmin }) {
+export default function Sidebar({ collapsed, setCollapsed, isAdmin, canManageAccess = false }) {
   const location = useLocation();
   const [showLogoutDialog, setShowLogoutDialog] = useState(false);
 
@@ -126,7 +126,7 @@ export default function Sidebar({ collapsed, setCollapsed, isAdmin }) {
 
           <SidebarNavGroup item={TIME_ATTENDANCE} collapsed={collapsed} active={TIME_ATTENDANCE.children.some(c => isActive(c.path))} />
 
-          {isAdmin && (
+          {(isAdmin || canManageAccess) && (
             <>
               <div className={cn("pt-4 pb-2", collapsed ? "px-0" : "px-2")}>
                 {!collapsed && (
@@ -134,7 +134,7 @@ export default function Sidebar({ collapsed, setCollapsed, isAdmin }) {
                 )}
                 {collapsed && <div className="border-t border-sidebar-border" />}
               </div>
-              {ADMIN_ITEMS.map(item => (
+              {(isAdmin ? ADMIN_ITEMS : ADMIN_ITEMS.filter(item => item.path === '/admin/users')).map(item => (
                 <NavItem key={item.path} item={item} collapsed={collapsed} active={isActive(item.path)} />
               ))}
             </>

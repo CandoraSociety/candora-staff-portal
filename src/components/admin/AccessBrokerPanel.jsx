@@ -1,6 +1,7 @@
 import { useState, useMemo } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
+import { useAuth } from '@/lib/AuthContext';
 import { PORTAL_MODULES, DEFAULT_TIER_CONFIGS, LOCKED_PORTAL_ACCESS } from '@/lib/tierPermissionPresets';
 import { Search, Shield, KeyRound, Eye, EyeOff, DollarSign, Loader2, Save, CheckCircle2 } from 'lucide-react';
 import { Input } from '@/components/ui/input';
@@ -17,33 +18,40 @@ const FILE_ACCESS_LEVELS = [
   { id: 'finance', label: 'Finance Files', description: 'Access to financial records' },
   { id: 'corporate', label: 'Corporate Files', description: 'Access to corporate/HR documents' },
 ];
+const FEATURE_ACCESS_LEVELS = [
+  { id: 'manage_access', label: 'Manage User Access', description: 'Can manage portal permissions in Users & Access' },
+  { id: 'manage_board', label: 'Manage Board Administration', description: 'Can manage board roster and login links' },
+];
 
 export default function AccessBrokerPanel() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
+  const { user: currentUser } = useAuth();
+  const currentUserIsAdmin = ADMIN_ROLE_NAMES.includes(currentUser?.role);
   const [search, setSearch] = useState('');
   const [selectedEmpId, setSelectedEmpId] = useState(null);
   const [saving, setSaving] = useState(null);
 
-  const { data: employees = [], isLoading: empLoading } = useQuery({
-    queryKey: ['allEmployees'],
-    queryFn: () => base44.entities.Employee.list(),
+  const { data: overview, isLoading: empLoading } = useQuery({
+    queryKey: ['access-management-overview'],
+    queryFn: async () => {
+      const res = await base44.functions.invoke('manageAccessPermission', { action: 'overview' });
+      if (res.data?.error) throw new Error(res.data.error);
+      return res.data;
+    },
   });
 
-  const { data: users = [] } = useQuery({
-    queryKey: ['allUsers'],
-    queryFn: () => base44.entities.User.list(),
-  });
+  const employees = overview?.employees || [];
+  const users = overview?.users || [];
+  const permissions = overview?.permissions || [];
+  const orgSettingsList = overview?.orgSettings ? [overview.orgSettings] : [];
 
-  const { data: permissions = [] } = useQuery({
-    queryKey: ['permissions'],
-    queryFn: () => base44.entities.AccessPermission.list(),
-  });
-
-  const { data: orgSettingsList = [] } = useQuery({
-    queryKey: ['orgSettings'],
-    queryFn: () => base44.entities.OrgSettings.list(),
-  });
+  const refreshOverview = () => {
+    queryClient.invalidateQueries({ queryKey: ['access-management-overview'] });
+    queryClient.invalidateQueries({ queryKey: ['permissions'] });
+    queryClient.invalidateQueries({ queryKey: ['allEmployees'] });
+    queryClient.invalidateQueries({ queryKey: ['allUsers'] });
+  };
 
   const tierConfigs = orgSettingsList[0]?.tier_configs?.length > 0
     ? orgSettingsList[0].tier_configs
@@ -101,22 +109,57 @@ export default function AccessBrokerPanel() {
       .map(p => p.target_id);
   }, [permissions, selectedEmp]);
 
+  const empFeaturePerms = useMemo(() => {
+    if (!selectedEmp?.email) return [];
+    return permissions
+      .filter(p => p.target_type === 'feature' && p.scope_type === 'individual' &&
+        p.scope_value?.toLowerCase() === selectedEmp.email.toLowerCase() &&
+        p.permission === 'allow' && p.is_active)
+      .map(p => p.target_id);
+  }, [permissions, selectedEmp]);
+
   const tierModules = selectedEmp?.org_tier ? (tierPortalAccess[selectedEmp.org_tier] || []) : [];
 
   const handleBillingToggle = async (checked) => {
     if (!selectedEmp) return;
     setSaving('billing');
     try {
-      await base44.entities.Employee.update(selectedEmp.id, { can_access_billing: checked });
-      queryClient.invalidateQueries(['allEmployees']);
+      const res = await base44.functions.invoke('manageEmployee', {
+        action: 'updateBilling',
+        id: selectedEmp.id,
+        can_access_billing: checked,
+      });
+      if (res.data?.error) throw new Error(res.data.error);
+      refreshOverview();
       toast({
         title: checked ? 'Billing access granted' : 'Billing access revoked',
         description: `${selectedEmp.first_name} ${selectedEmp.last_name}`,
       });
     } catch (err) {
-      toast({ title: 'Failed to update billing access', description: err.message, variant: 'destructive' });
+      toast({ title: 'Failed to update billing access', description: err?.response?.data?.error || err.message, variant: 'destructive' });
     } finally {
       setSaving(null);
+    }
+  };
+
+  const setPermission = async ({ existing, targetType, targetId, grant }) => {
+    if (grant) {
+      const payload = existing
+        ? { action: 'set', id: existing.id, permission: 'allow', is_active: true }
+        : {
+            action: 'set',
+            target_type: targetType,
+            target_id: targetId,
+            scope_type: 'individual',
+            scope_value: selectedEmp.email,
+            permission: 'allow',
+            is_active: true,
+          };
+      const res = await base44.functions.invoke('manageAccessPermission', payload);
+      if (res.data?.error) throw new Error(res.data.error);
+    } else if (existing) {
+      const res = await base44.functions.invoke('manageAccessPermission', { action: 'deactivate', id: existing.id });
+      if (res.data?.error) throw new Error(res.data.error);
     }
   };
 
@@ -129,32 +172,10 @@ export default function AccessBrokerPanel() {
         p.scope_value?.toLowerCase() === selectedEmp.email.toLowerCase() &&
         p.target_id === moduleId
       );
-
-      if (grant) {
-        if (existing) {
-          if (existing.permission === 'allow' && existing.is_active) {
-            // already granted
-          } else {
-            await base44.entities.AccessPermission.update(existing.id, { permission: 'allow', is_active: true });
-          }
-        } else {
-          await base44.entities.AccessPermission.create({
-            target_type: 'module',
-            target_id: moduleId,
-            scope_type: 'individual',
-            scope_value: selectedEmp.email,
-            permission: 'allow',
-            is_active: true,
-          });
-        }
-      } else {
-        if (existing) {
-          await base44.entities.AccessPermission.update(existing.id, { is_active: false });
-        }
-      }
-      queryClient.invalidateQueries(['permissions']);
+      await setPermission({ existing, targetType: 'module', targetId: moduleId, grant });
+      refreshOverview();
     } catch (err) {
-      toast({ title: 'Failed to update portal access', description: err.message, variant: 'destructive' });
+      toast({ title: 'Failed to update portal access', description: err?.response?.data?.error || err.message, variant: 'destructive' });
     } finally {
       setSaving(null);
     }
@@ -169,30 +190,28 @@ export default function AccessBrokerPanel() {
         p.scope_value?.toLowerCase() === selectedEmp.email.toLowerCase() &&
         p.target_id === levelId
       );
-
-      if (grant) {
-        if (existing) {
-          if (!existing.is_active) {
-            await base44.entities.AccessPermission.update(existing.id, { is_active: true, permission: 'allow' });
-          }
-        } else {
-          await base44.entities.AccessPermission.create({
-            target_type: 'file_access',
-            target_id: levelId,
-            scope_type: 'individual',
-            scope_value: selectedEmp.email,
-            permission: 'allow',
-            is_active: true,
-          });
-        }
-      } else {
-        if (existing) {
-          await base44.entities.AccessPermission.update(existing.id, { is_active: false });
-        }
-      }
-      queryClient.invalidateQueries(['permissions']);
+      await setPermission({ existing, targetType: 'file_access', targetId: levelId, grant });
+      refreshOverview();
     } catch (err) {
-      toast({ title: 'Failed to update file access', description: err.message, variant: 'destructive' });
+      toast({ title: 'Failed to update file access', description: err?.response?.data?.error || err.message, variant: 'destructive' });
+    } finally {
+      setSaving(null);
+    }
+  };
+
+  const handleFeatureToggle = async (featureId, grant) => {
+    if (!selectedEmp?.email) return;
+    setSaving(`feature-${featureId}`);
+    try {
+      const existing = permissions.find(p =>
+        p.target_type === 'feature' && p.scope_type === 'individual' &&
+        p.scope_value?.toLowerCase() === selectedEmp.email.toLowerCase() &&
+        p.target_id === featureId
+      );
+      await setPermission({ existing, targetType: 'feature', targetId: featureId, grant });
+      refreshOverview();
+    } catch (err) {
+      toast({ title: 'Failed to update delegated access', description: err?.response?.data?.error || err.message, variant: 'destructive' });
     } finally {
       setSaving(null);
     }
@@ -371,6 +390,48 @@ export default function AccessBrokerPanel() {
                             checked={isChecked}
                             onCheckedChange={(checked) => handleModuleToggle(mod.id, checked)}
                             disabled={isLocked || saving === `module-${mod.id}`}
+                          />
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </CardContent>
+            </Card>
+
+            {/* Delegated Feature Permissions */}
+            <Card>
+              <CardContent className="p-4 space-y-3">
+                <div className="flex items-center gap-2">
+                  <Shield className="w-4 h-4 text-primary" />
+                  <h3 className="text-sm font-semibold">Delegated Administration</h3>
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  Grant scoped administrative responsibilities without making the user a platform administrator.
+                </p>
+                <div className="space-y-1.5">
+                  {FEATURE_ACCESS_LEVELS.map(feature => {
+                    const isGranted = empFeaturePerms.includes(feature.id);
+                    const lockedForDelegates = feature.id === 'manage_access' && !currentUserIsAdmin;
+                    return (
+                      <div
+                        key={feature.id}
+                        className="flex items-center justify-between p-2.5 rounded-lg border border-border"
+                      >
+                        <div>
+                          <p className="text-sm font-medium">{feature.label}</p>
+                          <p className="text-xs text-muted-foreground">{feature.description}</p>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          {isGranted && (
+                            <Badge variant="outline" className="text-[9px] text-emerald-600 border-emerald-200 bg-emerald-50">
+                              <CheckCircle2 className="w-2.5 h-2.5 mr-0.5" />Granted
+                            </Badge>
+                          )}
+                          <Switch
+                            checked={isGranted}
+                            onCheckedChange={(checked) => handleFeatureToggle(feature.id, checked)}
+                            disabled={lockedForDelegates || saving === `feature-${feature.id}`}
                           />
                         </div>
                       </div>

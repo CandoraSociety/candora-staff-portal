@@ -12,7 +12,7 @@ import { User, Edit2, Save, X, CheckCircle, Clock, Mail, Phone, MapPin, Calendar
 import moment from 'moment';
 import { PieChart, Pie, Cell, Tooltip, Legend, ResponsiveContainer } from 'recharts';
 
-export default function PortalProfile({ volunteerId, onBack }) {
+export default function PortalProfile({ volunteerId, portalPassword, onBack }) {
   const [isEditing, setIsEditing] = useState(false);
   const [editedData, setEditedData] = useState({});
   const [submitStatus, setSubmitStatus] = useState(null);
@@ -122,7 +122,9 @@ export default function PortalProfile({ volunteerId, onBack }) {
         volunteer_id: volunteerId,
         changes,
         volunteer_email: volunteer.email,
+        volunteer_password: portalPassword,
       });
+      if (response.data?.error) throw new Error(response.data.error);
       return response.data;
     },
     onSuccess: () => {

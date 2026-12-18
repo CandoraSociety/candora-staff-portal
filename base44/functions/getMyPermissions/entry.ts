@@ -38,7 +38,7 @@ Deno.serve(async (req) => {
     try {
       const byRole = await svc.entities.AccessPermission.filter({
         scope_type: 'role',
-        target_type: 'portal_card',
+        target_type: { $in: ['portal_card', 'feature'] },
         scope_value: user.role,
         is_active: true,
       });
@@ -51,7 +51,7 @@ Deno.serve(async (req) => {
       try {
         const byDept = await svc.entities.AccessPermission.filter({
           scope_type: 'department',
-          target_type: 'portal_card',
+          target_type: { $in: ['portal_card', 'feature'] },
           scope_value: user.department_id,
           is_active: true,
         });

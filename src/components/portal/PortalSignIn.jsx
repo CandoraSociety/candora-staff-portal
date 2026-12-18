@@ -388,7 +388,7 @@ export default function PortalSignIn({ onBack, onAuthenticated }) {
         {showProfile && foundVolunteer && (
           <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50" onClick={() => setShowProfile(false)}>
             <div className="max-w-2xl w-full max-h-[90vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
-              <PortalProfile volunteerId={foundVolunteer.id} onBack={() => setShowProfile(false)} />
+              <PortalProfile volunteerId={foundVolunteer.id} portalPassword={password} onBack={() => setShowProfile(false)} />
             </div>
           </div>
         )}

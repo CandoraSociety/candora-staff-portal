@@ -217,28 +217,35 @@ export default function UsersAccess() {
   const { data: users = [] } = useQuery({
     queryKey: ['allUsers'],
     queryFn: () => base44.entities.User.list(),
+    enabled: access.isAdmin,
   });
 
   const { data: departments = [] } = useQuery({
     queryKey: ['departments'],
     queryFn: () => base44.entities.Department.list(),
+    enabled: access.isAdmin,
   });
 
-  if (!access.isAdmin) return <p className="text-muted-foreground">Access denied</p>;
+  const canManageAccess = access.isAdmin || access.hasFeature('manage_access');
+  if (!canManageAccess) return <p className="text-muted-foreground">Access denied</p>;
 
   const isExecutiveDirector = access.userRole === 'executive_director';
   const visibleUsers = isExecutiveDirector
     ? users
     : users.filter(u => u.role !== 'executive_director');
 
-  const tabs = [
-    { id: 'broker', label: 'Access Broker', icon: KeyRound },
-    { id: 'staffaccess', label: 'Staff Access', icon: UserPlus },
-    { id: 'users', label: 'Users', icon: Users },
-    { id: 'live', label: 'Live Data', icon: Activity },
-    { id: 'presets', label: 'Access Presets', icon: LayoutGrid },
-    { id: 'folders', label: 'Folder Manager', icon: FolderTree },
-  ];
+  const tabs = access.isAdmin
+    ? [
+        { id: 'broker', label: 'Access Broker', icon: KeyRound },
+        { id: 'staffaccess', label: 'Staff Access', icon: UserPlus },
+        { id: 'users', label: 'Users', icon: Users },
+        { id: 'live', label: 'Live Data', icon: Activity },
+        { id: 'presets', label: 'Access Presets', icon: LayoutGrid },
+        { id: 'folders', label: 'Folder Manager', icon: FolderTree },
+      ]
+    : [
+        { id: 'broker', label: 'Access Broker', icon: KeyRound },
+      ];
 
   return (
     <div className="space-y-6">

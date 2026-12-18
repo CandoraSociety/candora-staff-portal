@@ -6,6 +6,11 @@
 
 export const DONOR_MODULE = 'donors';
 export const FINANCE_MODULE = 'finance';
+export const HR_MODULE = 'nexushr';
+export const MARKETING_MODULE = 'marketing';
+export const BOARD_MODULE = 'board';
+export const ACCESS_MANAGER_FEATURE = 'manage_access';
+export const BOARD_ADMIN_FEATURE = 'manage_board';
 export const ADMIN_ROLES = ['admin', 'super_admin', 'executive_director'];
 
 export function isDonorAdmin(user: any) {
@@ -14,6 +19,101 @@ export function isDonorAdmin(user: any) {
 
 function pageItems(res: any): any[] {
   return Array.isArray(res) ? res : (res?.items || []);
+}
+
+function sameEmail(a: any, b: any) {
+  const left = String(a || '').trim().toLowerCase();
+  const right = String(b || '').trim().toLowerCase();
+  return !!left && left === right;
+}
+
+function isOwner(settings: any, user: any) {
+  return !!settings?.owner_email && sameEmail(settings.owner_email, user?.email);
+}
+
+function applicableFeaturePermissions(user: any, permissions: any[], featureId: string) {
+  if (!user) return [];
+  return (permissions || []).filter((p) => {
+    if (p?.target_type !== 'feature' || p?.target_id !== featureId || p?.is_active === false) return false;
+    if (p.scope_type === 'individual') {
+      return p.scope_value === user.id || sameEmail(p.scope_value, user.email);
+    }
+    if (p.scope_type === 'role') return p.scope_value === user.role;
+    if (p.scope_type === 'department') return !!user.department_id && p.scope_value === user.department_id;
+    return false;
+  });
+}
+
+// Resolves a feature permission using the existing AccessPermission architecture.
+// Deny always wins over allow at the same scope.
+export function userHasFeatureFromPermissions(user: any, permissions: any[], featureId: string) {
+  const applicable = applicableFeaturePermissions(user, permissions, featureId);
+  if (applicable.some((p) => p.permission === 'deny')) return false;
+  return applicable.some((p) => p.permission === 'allow');
+}
+
+export async function hasFeatureAccess(svc: any, user: any, featureId: string) {
+  if (!user) return false;
+  if (isDonorAdmin(user)) return true;
+  try {
+    const settings = pageItems(await svc.entities.OrgSettings.list())[0] || {};
+    if (isOwner(settings, user)) return true;
+  } catch (e) {
+    console.log('donorAccess: org settings read failed', e?.message || e);
+  }
+  try {
+    const perms = pageItems(await svc.entities.AccessPermission.filter({
+      target_type: 'feature',
+      target_id: featureId,
+      is_active: true,
+    }));
+    return userHasFeatureFromPermissions(user, perms, featureId);
+  } catch (e) {
+    console.log('donorAccess: feature permission read failed', e?.message || e);
+    return false;
+  }
+}
+
+export async function hasFileAccess(svc: any, user: any, level: string) {
+  if (!user) return false;
+  if (isDonorAdmin(user)) return true;
+  try {
+    const settings = pageItems(await svc.entities.OrgSettings.list())[0] || {};
+    if (isOwner(settings, user)) return true;
+  } catch (e) {
+    console.log('donorAccess: org settings read failed', e?.message || e);
+  }
+  try {
+    const perms = pageItems(await svc.entities.AccessPermission.filter({
+      target_type: 'file_access',
+      target_id: level,
+      is_active: true,
+    }));
+    const applicable = perms.filter((p) => {
+      if (p.scope_type === 'individual') return p.scope_value === user.id || sameEmail(p.scope_value, user.email);
+      if (p.scope_type === 'role') return p.scope_value === user.role;
+      if (p.scope_type === 'department') return !!user.department_id && p.scope_value === user.department_id;
+      return false;
+    });
+    if (applicable.some((p) => p.permission === 'deny')) return false;
+    return applicable.some((p) => p.permission === 'allow');
+  } catch (e) {
+    console.log('donorAccess: file permission read failed', e?.message || e);
+    return false;
+  }
+}
+
+export async function canManageAccess(svc: any, user: any) {
+  return isDonorAdmin(user) || (await hasFeatureAccess(svc, user, ACCESS_MANAGER_FEATURE));
+}
+
+export async function canManageBoard(svc: any, user: any) {
+  return isDonorAdmin(user) || (await hasFeatureAccess(svc, user, BOARD_ADMIN_FEATURE));
+}
+
+function isBoardScopedPermission(p: any) {
+  return (p?.target_type === 'module' && p?.target_id === BOARD_MODULE) ||
+    (p?.target_type === 'feature' && p?.target_id === BOARD_ADMIN_FEATURE);
 }
 
 // Works out which portal modules a user may access, following the same rules as
@@ -32,10 +132,7 @@ export async function resolveUserModules(svc: any, user: any): Promise<Set<strin
     console.log('donorAccess: org settings read failed', e?.message || e);
   }
 
-  const ownerEmail = String(settings?.owner_email || '').toLowerCase();
-  if (ownerEmail && String(user.email || '').toLowerCase() === ownerEmail) {
-    return new Set(['*']);
-  }
+  if (isOwner(settings, user)) return new Set(['*']);
   if (isDonorAdmin(user)) return new Set(['*']);
 
   const allow = new Set<string>();
@@ -99,7 +196,8 @@ export async function hasStaffResponsibilities(svc: any, user: any) {
 
   try {
     const modules = await resolveUserModules(svc, user);
-    if (modules.size > 0) return true;
+    // Access to the board portal alone is not a staff responsibility.
+    if ([...modules].some((m) => m !== BOARD_MODULE)) return true;
   } catch (e) {
     console.log('donorAccess: module resolution failed', e?.message || e);
   }
@@ -119,13 +217,32 @@ export async function hasStaffResponsibilities(svc: any, user: any) {
         scope_value: { $in: identifiers },
         is_active: true,
       }));
-      if (perms.length > 0) return true;
+      if (perms.some((p) => !isBoardScopedPermission(p))) return true;
     } catch (e) {
       console.log('donorAccess: individual permission check failed', e?.message || e);
     }
   }
 
   return false;
+}
+
+export async function hasAnyModuleAccess(svc: any, user: any, moduleIds: string[]) {
+  for (const moduleId of moduleIds) {
+    if (await hasModuleAccess(svc, user, moduleId)) return true;
+  }
+  return false;
+}
+
+export async function isActiveBoardMember(svc: any, user: any) {
+  const email = String(user?.email || '').trim().toLowerCase();
+  if (!email) return false;
+  try {
+    const listed = pageItems(await svc.entities.BoardMember.list());
+    return listed.some((m) => m.status !== 'inactive' && sameEmail(m.email, email));
+  } catch (e) {
+    console.log('donorAccess: board member check failed', e?.message || e);
+    return false;
+  }
 }
 
 // Keeps the User flags (donor_access / finance_access) the entity access rules
@@ -141,24 +258,41 @@ export async function syncAccessFlags(svc: any) {
     try {
       const resolved = await resolveUserModules(svc, u);
       const all = resolved.has('*');
+      const staffModules = [...resolved].filter((m) => m !== BOARD_MODULE);
       const donor_access = all || resolved.has(DONOR_MODULE);
       const finance_access = all || resolved.has(FINANCE_MODULE);
+      const permission_manager = all || userHasFeatureFromPermissions(u, permissions, ACCESS_MANAGER_FEATURE);
+      const board_admin = all || userHasFeatureFromPermissions(u, permissions, BOARD_ADMIN_FEATURE);
       const email = String(u.email || '').trim().toLowerCase();
       const hasEmployee = !!email && employees.some((e) =>
         String(e.email || '').trim().toLowerCase() === email || (e.user_id && e.user_id === u.id)
       );
       const hasPermissionRecord = permissions.some((p) =>
-        p.is_active !== false && p.scope_type === 'individual' &&
+        p.is_active !== false && p.scope_type === 'individual' && !isBoardScopedPermission(p) &&
         (String(p.scope_value || '').trim().toLowerCase() === email || p.scope_value === u.id)
       );
       // A user with any staff responsibility keeps staff access, even if they
-      // also serve on the board. Only an exclusive board account stays
-      // board_only and loses general staff reads.
-      const hasStaff = isDonorAdmin(u) || all || hasEmployee || hasPermissionRecord;
+      // also serve on the board. Board portal access and board-admin feature
+      // permissions do not turn an exclusive board account into staff.
+      const hasStaff = isDonorAdmin(u) || all || staffModules.length > 0 || hasEmployee || hasPermissionRecord;
       const board_only = u.board_only === true ? !hasStaff : false;
       const staff_access = hasStaff;
-      if (!!u.donor_access !== donor_access || !!u.finance_access !== finance_access || !!u.staff_access !== staff_access || !!u.board_only !== board_only) {
-        await svc.entities.User.update(u.id, { donor_access, finance_access, staff_access, board_only });
+      if (
+        !!u.donor_access !== donor_access ||
+        !!u.finance_access !== finance_access ||
+        !!u.permission_manager !== permission_manager ||
+        !!u.board_admin !== board_admin ||
+        !!u.staff_access !== staff_access ||
+        !!u.board_only !== board_only
+      ) {
+        await svc.entities.User.update(u.id, {
+          donor_access,
+          finance_access,
+          permission_manager,
+          board_admin,
+          staff_access,
+          board_only,
+        });
         updated += 1;
       }
     } catch (e) {

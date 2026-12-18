@@ -194,6 +194,58 @@
           ]
         }
       }
+    },
+    "permission_manager": {
+      "type": "boolean",
+      "default": false,
+      "description": "Synced from the delegated Manage User Access feature permission (AccessPermission target_type feature, target_id manage_access). Checked by the donor-permission protection rule. Maintained only by the server \u2014 never editable by users.",
+      "rls": {
+        "update": {
+          "$or": [
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "super_admin"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "executive_director"
+              }
+            }
+          ]
+        }
+      }
+    },
+    "board_admin": {
+      "type": "boolean",
+      "default": false,
+      "description": "Synced from the delegated Manage Board Administration feature permission (AccessPermission target_type feature, target_id manage_board). Maintained only by the server \u2014 never editable by users.",
+      "rls": {
+        "update": {
+          "$or": [
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "super_admin"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "executive_director"
+              }
+            }
+          ]
+        }
+      }
     }
   }
 }

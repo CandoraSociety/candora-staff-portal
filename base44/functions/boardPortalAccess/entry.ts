@@ -1,5 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
-import { hasStaffResponsibilities } from '../../shared/donorAccess.ts';
+import { hasStaffResponsibilities, canManageBoard, isActiveBoardMember } from '../../shared/donorAccess.ts';
 
 // Board portal access:
 //  - generateLink    (admin/ED)  creates the copyable first-time login link
@@ -26,29 +26,33 @@ function isAdmin(user) {
   return ADMIN_ROLES.includes(user?.role);
 }
 
-async function isActiveBoardMember(svc, user) {
-  const email = String(user?.email || '').trim().toLowerCase();
-  if (!email) return false;
-  const listed = await svc.entities.BoardMember.list();
-  const members = Array.isArray(listed) ? listed : (listed?.items || []);
-  return members.some((m) => m.status !== 'inactive' && String(m.email || '').trim().toLowerCase() === email);
-}
-
 export default async function (req) {
   try {
     const base44 = createClientFromRequest(req);
     const body = await req.json().catch(() => ({}));
     const action = body.action;
 
+    if (action === 'getCapabilities') {
+      const user = await base44.auth.me().catch((e) => (e.status === 401 ? null : Promise.reject(e)));
+      if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
+      const svc = base44.asServiceRole;
+      const canManage = await canManageBoard(svc, user);
+      return Response.json({
+        can_manage_roster: canManage,
+        can_manage_logins: canManage,
+        is_admin: isAdmin(user),
+      });
+    }
+
     if (action === 'generateLink') {
       const user = await base44.auth.me().catch((e) => (e.status === 401 ? null : Promise.reject(e)));
       if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
-      if (!isAdmin(user)) {
-        return Response.json({ error: 'Only an administrator or executive director can create board portal login links.' }, { status: 403 });
+      const svc = base44.asServiceRole;
+      if (!(await canManageBoard(svc, user))) {
+        return Response.json({ error: 'You do not have board administration access to create login links.' }, { status: 403 });
       }
       if (!body.member_id) return Response.json({ error: 'member_id is required' }, { status: 400 });
 
-      const svc = base44.asServiceRole;
       const member = await svc.entities.BoardMember
         .get(body.member_id)
         .catch((e) => (e.status === 404 ? null : Promise.reject(e)));
@@ -92,7 +96,7 @@ export default async function (req) {
       if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
 
       const svc = base44.asServiceRole;
-      if (!isAdmin(user) && !(await isActiveBoardMember(svc, user))) {
+      if (!(await canManageBoard(svc, user)) && !(await isActiveBoardMember(svc, user))) {
         return Response.json({ error: 'Only board portal users can create a fillable minutes link.' }, { status: 403 });
       }
       if (!body.meeting_id) return Response.json({ error: 'meeting_id is required' }, { status: 400 });
@@ -104,12 +108,40 @@ export default async function (req) {
 
       const existing = first(await svc.entities.FillableMinutesShare.filter({ meeting_id: meeting.id }));
       const token = existing?.token || makeToken();
+      const expiresAt = new Date(Date.now() + 90 * 86400000).toISOString();
       if (existing) {
-        await svc.entities.FillableMinutesShare.update(existing.id, { token });
+        await svc.entities.FillableMinutesShare.update(existing.id, {
+          token,
+          expires_at: expiresAt,
+          revoked_at: '',
+        });
       } else {
-        await svc.entities.FillableMinutesShare.create({ meeting_id: meeting.id, token });
+        await svc.entities.FillableMinutesShare.create({
+          meeting_id: meeting.id,
+          token,
+          expires_at: expiresAt,
+          revoked_at: '',
+        });
       }
-      return Response.json({ success: true, token });
+      return Response.json({ success: true, token, expires_at: expiresAt });
+    }
+
+    if (action === 'revokeFillableLink') {
+      const user = await base44.auth.me().catch((e) => (e.status === 401 ? null : Promise.reject(e)));
+      if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
+      const svc = base44.asServiceRole;
+      if (!(await canManageBoard(svc, user)) && !(await isActiveBoardMember(svc, user))) {
+        return Response.json({ error: 'Only board portal users can revoke a fillable minutes link.' }, { status: 403 });
+      }
+      if (!body.meeting_id) return Response.json({ error: 'meeting_id is required' }, { status: 400 });
+      const existing = first(await svc.entities.FillableMinutesShare.filter({ meeting_id: body.meeting_id }));
+      if (existing) {
+        await svc.entities.FillableMinutesShare.update(existing.id, {
+          revoked_at: new Date().toISOString(),
+          token: '',
+        });
+      }
+      return Response.json({ success: true });
     }
 
     if (action === 'checkToken') {

@@ -90,11 +90,11 @@ export default function AppLayout() {
 
       {/* Sidebar - hidden on mobile unless open */}
       <div className={cn("hidden lg:block app-sidebar")}>
-        <Sidebar collapsed={collapsed} setCollapsed={setCollapsed} isAdmin={access.isAdmin} />
+        <Sidebar collapsed={collapsed} setCollapsed={setCollapsed} isAdmin={access.isAdmin} canManageAccess={access.hasFeature('manage_access')} />
       </div>
       {mobileOpen && (
         <div className="lg:hidden fixed z-40 app-sidebar-mobile">
-          <Sidebar collapsed={false} setCollapsed={() => setMobileOpen(false)} isAdmin={access.isAdmin} />
+          <Sidebar collapsed={false} setCollapsed={() => setMobileOpen(false)} isAdmin={access.isAdmin} canManageAccess={access.hasFeature('manage_access')} />
         </div>
       )}
 

@@ -66,10 +66,12 @@ export default function NexusEmployees() {
     try {
       const data = { ...pendingEmployee, email: pendingEmployee.email.trim().toLowerCase() };
 
-      // 1. Create employee record
-      const employee = await base44.entities.Employee.create(data);
+      // 1. Create employee record through the scoped HR operation
+      const createRes = await base44.functions.invoke('manageEmployee', { action: 'create', data });
+      if (createRes.data?.error) throw new Error(createRes.data.error);
+      const employee = createRes.data.employee;
 
-      // 2. Save portal access permissions
+      // 2. Save portal and file access permissions through the delegated permission operation
       const permRecords = PORTAL_MODULES.map(mod => ({
         target_type: 'module',
         target_id: mod.id,
@@ -78,10 +80,6 @@ export default function NexusEmployees() {
         permission: selectedPortals.includes(mod.id) ? 'allow' : 'deny',
         is_active: true,
       }));
-      await Promise.all(permRecords.map(p => base44.entities.AccessPermission.create(p)));
-
-      // 3. Save file access permissions
-      //    Finance Files requires Executive Director approval — held as 'deny' until approved.
       const FILE_ACCESS_LEVELS = ['manager', 'finance', 'corporate'];
       const filePermRecords = FILE_ACCESS_LEVELS.map(level => ({
         target_type: 'file_access',
@@ -91,7 +89,13 @@ export default function NexusEmployees() {
         permission: level === 'finance' ? 'deny' : (selectedFileAccess.includes(level) ? 'allow' : 'deny'),
         is_active: true,
       }));
-      await Promise.all(filePermRecords.map(p => base44.entities.AccessPermission.create(p)));
+      const permsRes = await base44.functions.invoke('manageAccessPermission', {
+        action: 'setMany',
+        records: [...permRecords, ...filePermRecords],
+      });
+      if (permsRes.data?.errors?.length) {
+        throw new Error(permsRes.data.errors[0].error || 'Employee access permissions could not be saved.');
+      }
 
       // If Finance Files was requested, create a pending approval request for the Executive Director
       if (selectedFileAccess.includes('finance')) {
@@ -124,7 +128,7 @@ export default function NexusEmployees() {
         invitationError = 'Only an app administrator can invite staff to this private app.';
       }
       if (invited) {
-        await base44.entities.Employee.update(employee.id, { invite_sent: true });
+        await base44.functions.invoke('manageEmployee', { action: 'update', id: employee.id, data: { invite_sent: true } });
         queryClient.invalidateQueries({ queryKey: ['employees'] });
       }
       setWelcomeInfo({ employee: data, invited, invitationError });
@@ -142,17 +146,15 @@ export default function NexusEmployees() {
   });
 
   const handleRestore = async (emp) => {
-    await base44.entities.Employee.update(emp.id, { is_deleted: false, deleted_at: null });
+    const res = await base44.functions.invoke('manageEmployee', { action: 'restore', id: emp.id });
+    if (res.data?.error) throw new Error(res.data.error);
     queryClient.invalidateQueries({ queryKey: ['employees'] });
     toast({ title: 'Employee restored', description: `${emp.first_name} ${emp.last_name} has been recovered.` });
   };
 
   const handlePurge = async (emp) => {
-    // Delete the linked platform User record first to free up the email address
-    if (emp.user_id) {
-      try { await base44.entities.User.delete(emp.user_id); } catch (e) { /* already removed */ }
-    }
-    await base44.entities.Employee.delete(emp.id);
+    const res = await base44.functions.invoke('manageEmployee', { action: 'purge', id: emp.id });
+    if (res.data?.error) throw new Error(res.data.error);
     queryClient.invalidateQueries({ queryKey: ['employees'] });
     setConfirmPurgeId(null);
     toast({ title: 'Permanently deleted', description: `${emp.first_name} ${emp.last_name} has been permanently removed and their email address freed.` });

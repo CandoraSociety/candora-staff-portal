@@ -49,6 +49,20 @@ export function useAccessControl(user, permissions = [], orgTier = null, tierPor
       return false;
     }
 
+    function hasFeature(featureId) {
+      if (isOwner || isAdmin) return true;
+      const applicable = permissions.filter(p =>
+        p.target_type === 'feature' &&
+        p.target_id === featureId &&
+        p.is_active &&
+        ((p.scope_type === 'individual' && (p.scope_value === userId || p.scope_value === userEmail)) ||
+          (p.scope_type === 'department' && userDeptId && p.scope_value === userDeptId) ||
+          (p.scope_type === 'role' && p.scope_value === userRole))
+      );
+      if (applicable.some(p => p.permission === 'deny')) return false;
+      return applicable.some(p => p.permission === 'allow');
+    }
+
     function canAccessCard(card) {
       if (!card?.is_enabled) return false;
       if (isSuperAdmin) return true;
@@ -90,8 +104,8 @@ export function useAccessControl(user, permissions = [], orgTier = null, tierPor
       return (!card.allowed_roles || card.allowed_roles.length === 0);
     }
 
-    return { isAdmin, isSuperAdmin, canAccessCard, canAccessModule, userRole, orgTier, ROLE_HIERARCHY };
-  }, [user, permissions, orgTier, tierPortalAccess]);
+    return { isAdmin, isSuperAdmin, canAccessCard, canAccessModule, hasFeature, userRole, orgTier, ROLE_HIERARCHY };
+  }, [user, permissions, orgTier, tierPortalAccess, ownerEmail]);
 
   return helpers;
 }
