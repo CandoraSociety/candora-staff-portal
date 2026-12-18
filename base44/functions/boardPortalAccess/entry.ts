@@ -110,7 +110,7 @@ export default async function (req) {
 
       // A staff administrator who also sits on the board keeps their staff access.
       if (!ADMIN_ROLES.includes(user.role)) {
-        await base44.asServiceRole.entities.User.update(user.id, { board_only: true });
+        await base44.asServiceRole.entities.User.update(user.id, { board_only: true, staff_access: true });
       }
       await base44.asServiceRole.entities.BoardMember.update(member.id, {
         portal_activated_at: member.portal_activated_at || new Date().toISOString(),

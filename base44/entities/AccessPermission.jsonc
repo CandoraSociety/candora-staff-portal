@@ -91,11 +91,6 @@
           "user_condition": {
             "role": "executive_director"
           }
-        },
-        {
-          "data.target_id": {
-            "$ne": "donors"
-          }
         }
       ]
     },
@@ -114,11 +109,6 @@
         {
           "user_condition": {
             "role": "executive_director"
-          }
-        },
-        {
-          "data.target_id": {
-            "$ne": "donors"
           }
         }
       ]

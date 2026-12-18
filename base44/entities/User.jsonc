@@ -18,11 +18,53 @@
     "board_only": {
       "type": "boolean",
       "default": false,
-      "description": "True for a board member who signed in through the board portal link. They are taken straight to the board portal and never see the staff portals or the staff home page."
+      "description": "True for a board member who signed in through the board portal link. They are taken straight to the board portal and never see the staff portals or the staff home page.",
+      "rls": {
+        "update": {
+          "$or": [
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "super_admin"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "executive_director"
+              }
+            }
+          ]
+        }
+      }
     },
     "department_id": {
       "type": "string",
-      "description": "ID of the user's primary department"
+      "description": "ID of the user's primary department",
+      "rls": {
+        "update": {
+          "$or": [
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "super_admin"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "executive_director"
+              }
+            }
+          ]
+        }
+      }
     },
     "job_title": {
       "type": "string"
@@ -36,7 +78,28 @@
     },
     "is_active": {
       "type": "boolean",
-      "default": true
+      "default": true,
+      "rls": {
+        "update": {
+          "$or": [
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "super_admin"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "executive_director"
+              }
+            }
+          ]
+        }
+      }
     },
     "dashboard_layout": {
       "type": "string",
@@ -60,9 +123,23 @@
       "description": "Synced from the Donor Management module permission (AccessPermission, tier access or admin). Checked by the donor and gift data-access rules. Maintained only by the server \u2014 never editable by users.",
       "rls": {
         "update": {
-          "user_condition": {
-            "role": "admin"
-          }
+          "$or": [
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "super_admin"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "executive_director"
+              }
+            }
+          ]
         }
       }
     },
@@ -72,9 +149,49 @@
       "description": "Synced from the Finance module permission. Lets Finance portal users read gift records without granting donor management access. Maintained only by the server \u2014 never editable by users.",
       "rls": {
         "update": {
-          "user_condition": {
-            "role": "admin"
-          }
+          "$or": [
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "super_admin"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "executive_director"
+              }
+            }
+          ]
+        }
+      }
+    },
+    "staff_access": {
+      "type": "boolean",
+      "default": false,
+      "description": "True for accounts that belong to the organization \u2014 admins, the owner, anyone with an Employee record, board member, or an individual access permission. Lets staff read org settings, employees, departments, portal cards and board members. Maintained only by the server \u2014 never editable by users.",
+      "rls": {
+        "update": {
+          "$or": [
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "super_admin"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "executive_director"
+              }
+            }
+          ]
         }
       }
     }

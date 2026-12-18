@@ -95,16 +95,30 @@ export async function hasDonorAccess(svc: any, user: any) {
 // the User fields are locked so users cannot change them themselves.
 export async function syncAccessFlags(svc: any) {
   const users = pageItems(await svc.entities.User.list());
+  const employees = pageItems(await svc.entities.Employee.list('-created_date', 1000)).filter((e) => !e.is_deleted);
+  const boardMembers = pageItems(await svc.entities.BoardMember.list());
+  const permissions = pageItems(await svc.entities.AccessPermission.list());
   let updated = 0;
   let failed = 0;
   for (const u of users) {
     try {
-      const modules = await resolveUserModules(svc, u);
-      const all = modules.has('*');
-      const donor_access = all || modules.has(DONOR_MODULE);
-      const finance_access = all || modules.has(FINANCE_MODULE);
-      if (!!u.donor_access !== donor_access || !!u.finance_access !== finance_access) {
-        await svc.entities.User.update(u.id, { donor_access, finance_access });
+      const modules = resolveUserModules(svc, u);
+      const resolved = await modules;
+      const all = resolved.has('*');
+      const donor_access = all || resolved.has(DONOR_MODULE);
+      const finance_access = all || resolved.has(FINANCE_MODULE);
+      const email = String(u.email || '').trim().toLowerCase();
+      const hasEmployee = !!email && employees.some((e) =>
+        String(e.email || '').trim().toLowerCase() === email || (e.user_id && e.user_id === u.id)
+      );
+      const hasBoardSeat = !!email && boardMembers.some((b) => String(b.email || '').trim().toLowerCase() === email);
+      const hasPermissionRecord = permissions.some((p) =>
+        p.is_active !== false && p.scope_type === 'individual' &&
+        (String(p.scope_value || '').trim().toLowerCase() === email || p.scope_value === u.id)
+      );
+      const staff_access = isDonorAdmin(u) || all || hasEmployee || hasBoardSeat || hasPermissionRecord;
+      if (!!u.donor_access !== donor_access || !!u.finance_access !== finance_access || !!u.staff_access !== staff_access) {
+        await svc.entities.User.update(u.id, { donor_access, finance_access, staff_access });
         updated += 1;
       }
     } catch (e) {
