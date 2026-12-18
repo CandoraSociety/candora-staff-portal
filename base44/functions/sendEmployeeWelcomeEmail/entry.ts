@@ -1,8 +1,14 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.31';
+import { isDonorAdmin, hasModuleAccess } from '../../shared/donorAccess.ts';
 
 Deno.serve(async (req) => {
   try {
     const base44 = createClientFromRequest(req);
+    const user = await base44.auth.me().catch((e) => (e.status === 401 ? null : Promise.reject(e)));
+    if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
+    if (!isDonorAdmin(user) && !(await hasModuleAccess(base44.asServiceRole, user, 'nexushr'))) {
+      return Response.json({ error: 'You do not have HR access.' }, { status: 403 });
+    }
     const { employee_id } = await req.json();
 
     const employees = await base44.asServiceRole.entities.Employee.filter({ id: employee_id });

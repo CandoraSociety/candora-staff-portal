@@ -148,5 +148,90 @@
     "first_name",
     "last_name",
     "volunteer_type"
-  ]
+  ],
+  "rls": {
+    "read": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "super_admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "executive_director"
+          }
+        },
+        {
+          "user_condition": {
+            "data.volunteermgr_access": true
+          }
+        },
+        {
+          "user_condition": {
+            "data.central_registration_access": true
+          }
+        }
+      ]
+    },
+    "create": {},
+    "update": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "super_admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "executive_director"
+          }
+        },
+        {
+          "user_condition": {
+            "data.volunteermgr_access": true
+          }
+        },
+        {
+          "user_condition": {
+            "data.central_registration_access": true
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "super_admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "executive_director"
+          }
+        },
+        {
+          "user_condition": {
+            "data.volunteermgr_access": true
+          }
+        }
+      ]
+    }
+  }
 }

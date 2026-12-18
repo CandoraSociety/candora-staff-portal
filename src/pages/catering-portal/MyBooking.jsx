@@ -33,16 +33,28 @@ export default function MyBooking() {
   const lookup = async () => {
     if (!code || !pin) { setError('Please enter both confirmation code and PIN.'); return; }
     setLoading(true); setError(''); setBooking(null);
-    const results = await base44.entities.BookingRequest.filter({ confirmation_code: code.toUpperCase() });
-    const match = results.find(b => b.pin === pin);
-    if (match) { setBooking(match); }
-    else { setError('No booking found with that code and PIN. Please double-check and try again.'); }
-    setLoading(false);
+    try {
+      const res = await base44.functions.invoke('cateringBookingLookup', {
+        action: 'lookup',
+        code: code.toUpperCase(),
+        pin,
+      });
+      setBooking(res.data?.booking || null);
+    } catch (err) {
+      setError(err?.response?.data?.error || 'No booking found with that code and PIN. Please double-check and try again.');
+    } finally {
+      setLoading(false);
+    }
   };
 
   const submitResponse = async () => {
-    await base44.entities.BookingRequest.update(booking.id, { more_info_response: response });
-    setBooking(b => ({ ...b, more_info_response: response }));
+    const res = await base44.functions.invoke('cateringBookingLookup', {
+      action: 'respond',
+      code: booking.confirmation_code,
+      pin,
+      response,
+    });
+    setBooking(res.data?.booking || { ...booking, more_info_response: response });
     setResponseSent(true);
   };
 

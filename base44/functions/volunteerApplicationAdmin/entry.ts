@@ -1,6 +1,7 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
 import { sendSystemEmail } from '../../shared/systemMail.ts';
 import { volunteerDecisionHtml } from '../../shared/publicEmailHtml.ts';
+import { isDonorAdmin, hasModuleAccess, WEBSITE_MANAGER_EMAILS } from '../../shared/donorAccess.ts';
 
 // A staff decision on a volunteer application. Nothing is ever approved by the
 // website, so this is the only place an application changes status — and the
@@ -36,6 +37,10 @@ export default async function (req) {
     const svc = base44.asServiceRole;
     const user = await base44.auth.me().catch((e) => (e.status === 401 ? null : Promise.reject(e)));
     if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
+    const canManage = isDonorAdmin(user)
+      || WEBSITE_MANAGER_EMAILS.includes(String(user.email || '').trim().toLowerCase())
+      || (await hasModuleAccess(svc, user, 'volunteermgr'));
+    if (!canManage) return Response.json({ error: 'You do not have Volunteer Manager access.' }, { status: 403 });
 
     const body = await req.json().catch(() => ({}));
     const decision = clean(body.decision, 30);

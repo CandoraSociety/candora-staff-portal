@@ -6,6 +6,7 @@ import {
   ALBERTA_TZ,
 } from '../../shared/websitePrograms.ts';
 import { sendProgramEmail } from '../../shared/programEmails.ts';
+import { isDonorAdmin, WEBSITE_MANAGER_EMAILS } from '../../shared/donorAccess.ts';
 
 // The staff actions behind the program queues: generating a calendar, deciding a
 // registration, and moving the waitlist along. Every decision is made here so the
@@ -70,6 +71,9 @@ export default async function (req) {
     const svc = base44.asServiceRole;
     const user = await base44.auth.me().catch((e) => (e.status === 401 ? null : Promise.reject(e)));
     if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
+    if (!isDonorAdmin(user) && !WEBSITE_MANAGER_EMAILS.includes(String(user.email || '').trim().toLowerCase())) {
+      return Response.json({ error: 'You do not have Website Studio access.' }, { status: 403 });
+    }
 
     const body = await req.json().catch(() => ({}));
     const action = clean(body.action, 40);

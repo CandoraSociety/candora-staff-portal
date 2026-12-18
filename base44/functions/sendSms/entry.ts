@@ -1,5 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
 import { secrets } from 'base44:runtime';
+import { isDonorAdmin, hasStaffResponsibilities } from '../../shared/donorAccess.ts';
 
 // The Candora number that texts are sent from. It is a Twilio number on the
 // organization's own account, so replies land in the same place as calls.
@@ -21,6 +22,9 @@ export default async function (req) {
     const base44 = createClientFromRequest(req);
     const user = await base44.auth.me().catch((e) => (e.status === 401 ? null : Promise.reject(e)));
     if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
+    if (!isDonorAdmin(user) && !(await hasStaffResponsibilities(base44.asServiceRole, user))) {
+      return Response.json({ error: 'You do not have staff access to send text messages.' }, { status: 403 });
+    }
 
     const { to, body, mediaUrl } = await req.json().catch(() => ({}));
     const phone = normalizePhone(to);

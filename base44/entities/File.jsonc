@@ -106,5 +106,186 @@
     "file_url",
     "access_level",
     "category"
-  ]
+  ],
+  "rls": {
+    "read": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "super_admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "executive_director"
+          }
+        },
+        {
+          "$and": [
+            {
+              "data.access_level": "personal"
+            },
+            {
+              "data.owner_email": "{{user.email}}"
+            }
+          ]
+        },
+        {
+          "$and": [
+            {
+              "data.access_level": "universal"
+            },
+            {
+              "user_condition": {
+                "data.staff_access": true
+              }
+            }
+          ]
+        },
+        {
+          "$and": [
+            {
+              "data.access_level": "manager"
+            },
+            {
+              "user_condition": {
+                "data.file_access_manager": true
+              }
+            }
+          ]
+        },
+        {
+          "$and": [
+            {
+              "data.access_level": "finance"
+            },
+            {
+              "user_condition": {
+                "data.file_access_finance": true
+              }
+            }
+          ]
+        },
+        {
+          "$and": [
+            {
+              "data.access_level": "corporate"
+            },
+            {
+              "user_condition": {
+                "data.file_access_corporate": true
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "create": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "super_admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "executive_director"
+          }
+        },
+        {
+          "user_condition": {
+            "data.filemanager_access": true
+          }
+        },
+        {
+          "$and": [
+            {
+              "data.access_level": "personal"
+            },
+            {
+              "data.owner_email": "{{user.email}}"
+            }
+          ]
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "super_admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "executive_director"
+          }
+        },
+        {
+          "user_condition": {
+            "data.filemanager_access": true
+          }
+        },
+        {
+          "$and": [
+            {
+              "data.access_level": "personal"
+            },
+            {
+              "data.owner_email": "{{user.email}}"
+            }
+          ]
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "super_admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "executive_director"
+          }
+        },
+        {
+          "user_condition": {
+            "data.filemanager_access": true
+          }
+        },
+        {
+          "$and": [
+            {
+              "data.access_level": "personal"
+            },
+            {
+              "data.owner_email": "{{user.email}}"
+            }
+          ]
+        }
+      ]
+    }
+  }
 }

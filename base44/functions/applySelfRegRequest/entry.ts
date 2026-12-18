@@ -1,6 +1,7 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.44';
 import { applySelfRegAction, todayStr } from '../../shared/selfReg.ts';
 import { properUserName } from '../../shared/userName.ts';
+import { isDonorAdmin, hasModuleAccess } from '../../shared/donorAccess.ts';
 
 // Registrar actions on self-registration requests (approve / reject / waitlist).
 // Requires an authenticated app user; the approval/waitlist creates the real
@@ -10,6 +11,9 @@ export default async function(req) {
     const base44 = createClientFromRequest(req);
     const user = await base44.auth.me();
     if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
+    if (!isDonorAdmin(user) && !(await hasModuleAccess(base44.asServiceRole, user, 'central-registration'))) {
+      return Response.json({ error: 'You do not have Central Registration access.' }, { status: 403 });
+    }
 
     const { request_id, action, review_notes } = await req.json().catch(() => ({}));
     if (!request_id || !['approve', 'reject', 'waitlist'].includes(action)) {
