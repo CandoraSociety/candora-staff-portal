@@ -57,75 +57,140 @@
     "total_donated": {
       "type": "number",
       "default": 0,
-      "description": "Legacy stored total. Recorded gift totals are kept in recorded_total; historical imported totals are kept in historical_total."
+      "description": "Legacy stored total, no longer written by gift processing. Recorded gift totals are kept in recorded_total; original imported aggregate giving is kept in imported_total."
     },
     "first_donation_date": {
       "type": "string",
       "format": "date",
-      "description": "Legacy stored date. Recorded dates are kept in recorded_first_date; historical imported dates are kept in historical_first_date."
+      "description": "Legacy stored date, no longer written by gift processing. Recorded dates are kept in recorded_first_date; original imported dates are kept in imported_first_date."
     },
     "last_donation_date": {
       "type": "string",
       "format": "date",
-      "description": "Legacy stored date. Recorded dates are kept in recorded_last_date; historical imported dates are kept in historical_last_date."
+      "description": "Legacy stored date, no longer written by gift processing. Recorded dates are kept in recorded_last_date; original imported dates are kept in imported_last_date."
     },
     "recorded_total": {
       "type": "number",
       "default": 0,
-      "description": "Lifetime total of individually recorded gifts, calculated from the gift records and kept in sync whenever a gift is saved or deleted."
+      "description": "Lifetime total of received financial gifts recorded individually. Excludes in-kind gifts, pledges, refunded gifts and pending or failed payments."
     },
     "recorded_gift_count": {
       "type": "number",
       "default": 0,
-      "description": "Number of individually recorded gifts"
+      "description": "Number of received financial gifts recorded individually"
     },
     "recorded_first_date": {
       "type": "string",
       "format": "date",
-      "description": "Date of the donor's earliest recorded gift"
+      "description": "Date of the donor's earliest received financial gift"
     },
     "recorded_last_date": {
       "type": "string",
       "format": "date",
-      "description": "Date of the donor's most recent recorded gift"
+      "description": "Date of the donor's most recent received financial gift"
     },
     "recorded_this_year": {
       "type": "number",
       "default": 0,
-      "description": "Total of recorded gifts dated in recorded_year"
+      "description": "Total of received financial gifts dated in recorded_year (organization timezone)"
     },
     "recorded_year": {
       "type": "string",
-      "description": "Calendar year recorded_this_year was calculated for"
+      "description": "Calendar year recorded_this_year was calculated for (America/Edmonton)"
     },
     "recorded_largest": {
       "type": "number",
       "default": 0,
-      "description": "Largest single recorded gift"
+      "description": "Largest single received financial gift"
     },
     "recorded_last_campaign": {
       "type": "string",
-      "description": "Campaign of the most recent recorded gift, or General giving"
+      "description": "Campaign of the most recent received financial gift, or General giving"
+    },
+    "recorded_pledge_total": {
+      "type": "number",
+      "default": 0,
+      "description": "Total of outstanding pledges on record. Not included in recorded_total."
+    },
+    "recorded_in_kind_total": {
+      "type": "number",
+      "default": 0,
+      "description": "Total value of in-kind gifts on record. Not included in recorded_total."
+    },
+    "recorded_refunded_total": {
+      "type": "number",
+      "default": 0,
+      "description": "Total of refunded or reversed gifts on record. Not included in recorded_total."
     },
     "summary_updated_at": {
       "type": "string",
       "format": "date-time",
-      "description": "When the recorded giving summary was last recalculated from the gift records"
+      "description": "When the recorded giving summary was last recalculated from the gift records. Used to detect concurrent recalculations."
+    },
+    "imported_total": {
+      "type": "number",
+      "description": "Original imported aggregate giving amount, exactly as received from the source list. Never modified by gift processing or recalculation."
+    },
+    "imported_first_date": {
+      "type": "string",
+      "format": "date",
+      "description": "Original imported first gift date, exactly as received. Never modified by gift processing or recalculation."
+    },
+    "imported_last_date": {
+      "type": "string",
+      "format": "date",
+      "description": "Original imported last gift date, exactly as received. Never modified by gift processing or recalculation."
+    },
+    "imported_source": {
+      "type": "string",
+      "description": "Where the imported aggregate came from, e.g. legacy_donor_record, canadahelps_donor_list, spreadsheet, none."
+    },
+    "imported_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When the original imported values were recorded on this donor"
     },
     "historical_total": {
       "type": "number",
       "default": 0,
-      "description": "Lifetime total carried over from an imported donor list. Never overwritten by recorded gifts and never added to recorded_total automatically."
+      "description": "Original imported aggregate giving kept for compatibility. Never overwritten by recorded gifts and never added to recorded_total automatically."
     },
     "historical_first_date": {
       "type": "string",
       "format": "date",
-      "description": "Earliest gift date carried over from an imported donor list"
+      "description": "Earliest imported gift date (original imported value)"
     },
     "historical_last_date": {
       "type": "string",
       "format": "date",
-      "description": "Most recent gift date carried over from an imported donor list"
+      "description": "Most recent imported gift date (original imported value)"
+    },
+    "historical_estimated_total": {
+      "type": "number",
+      "default": 0,
+      "description": "Unverified estimate only (legacy total minus recorded gifts). Never treated as a verified historical amount and never added to recorded_total."
+    },
+    "confirmed_historical_total": {
+      "type": "number",
+      "default": 0,
+      "description": "Historical amount confirmed by staff as separate from and non-overlapping with recorded gifts. Only set through the reconciliation process."
+    },
+    "historical_overlap": {
+      "type": "string",
+      "enum": [
+        "unknown",
+        "none",
+        "full",
+        "partial"
+      ],
+      "enumColors": [
+        "gray",
+        "green",
+        "blue",
+        "yellow"
+      ],
+      "default": "unknown",
+      "description": "Staff-confirmed relationship between imported historical giving and recorded gifts"
     },
     "historical_status": {
       "type": "string",
@@ -140,11 +205,53 @@
         "green"
       ],
       "default": "none",
-      "description": "Whether imported historical giving exists and whether staff have confirmed it does not overlap the recorded gifts"
+      "description": "Whether imported historical giving exists and whether staff have completed a reconciliation decision"
     },
     "historical_note": {
       "type": "string",
       "description": "Staff note explaining how historical imported giving was reconciled"
+    },
+    "historical_reconciliation_note": {
+      "type": "string",
+      "description": "Supporting evidence or explanation recorded with the reconciliation decision"
+    },
+    "historical_reconciled_by_name": {
+      "type": "string",
+      "description": "Staff member who recorded the reconciliation decision"
+    },
+    "historical_reconciled_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When the reconciliation decision was recorded"
+    },
+    "historical_reconciliation_history": {
+      "type": "array",
+      "description": "Audit history of reconciliation decisions. Append-only through the reconciliation function.",
+      "items": {
+        "type": "object",
+        "properties": {
+          "overlap": {
+            "type": "string"
+          },
+          "confirmed_amount": {
+            "type": "number"
+          },
+          "note": {
+            "type": "string"
+          },
+          "by_name": {
+            "type": "string"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "overlap",
+          "at"
+        ]
+      }
     },
     "preferred_communication": {
       "type": "string",
@@ -215,12 +322,22 @@
       "$or": [
         {
           "user_condition": {
-            "role": "user"
+            "role": "admin"
           }
         },
         {
           "user_condition": {
-            "role": "admin"
+            "role": "super_admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "executive_director"
+          }
+        },
+        {
+          "user_condition": {
+            "data.donor_access": true
           }
         }
       ]
@@ -229,12 +346,22 @@
       "$or": [
         {
           "user_condition": {
-            "role": "user"
+            "role": "admin"
           }
         },
         {
           "user_condition": {
-            "role": "admin"
+            "role": "super_admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "executive_director"
+          }
+        },
+        {
+          "user_condition": {
+            "data.donor_access": true
           }
         }
       ]
@@ -243,12 +370,22 @@
       "$or": [
         {
           "user_condition": {
-            "role": "user"
+            "role": "admin"
           }
         },
         {
           "user_condition": {
-            "role": "admin"
+            "role": "super_admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "executive_director"
+          }
+        },
+        {
+          "user_condition": {
+            "data.donor_access": true
           }
         }
       ]
@@ -257,12 +394,17 @@
       "$or": [
         {
           "user_condition": {
-            "role": "user"
+            "role": "admin"
           }
         },
         {
           "user_condition": {
-            "role": "admin"
+            "role": "super_admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "executive_director"
           }
         }
       ]
