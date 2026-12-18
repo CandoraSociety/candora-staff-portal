@@ -1,7 +1,7 @@
 {
   "name": "DonorTask",
   "type": "object",
-  "description": "A donor-specific follow-up task. Staff create and complete these manually; automated prioritisation and stewardship recommendations are Stage 3.",
+  "description": "A donor-specific follow-up task. Manual tasks, recommendation-derived tasks and configured automatic internal tasks share this record so staff see one unified task system.",
   "properties": {
     "donor_id": {
       "type": "string",
@@ -43,6 +43,10 @@
       ],
       "default": "medium"
     },
+    "priority_overridden": {
+      "type": "boolean",
+      "default": false
+    },
     "status": {
       "type": "string",
       "enum": [
@@ -59,6 +63,32 @@
     },
     "notes": {
       "type": "string"
+    },
+    "source": {
+      "type": "string",
+      "enum": [
+        "manual",
+        "recommendation",
+        "automation"
+      ],
+      "enumColors": [
+        "gray",
+        "blue",
+        "purple"
+      ],
+      "default": "manual",
+      "description": "manual = created by staff; recommendation = accepted from a stewardship recommendation; automation = created by an enabled automatic-task rule"
+    },
+    "recommendation_id": {
+      "type": "string"
+    },
+    "rule_key": {
+      "type": "string"
+    },
+    "snoozed_until": {
+      "type": "string",
+      "format": "date",
+      "description": "When a task is deferred, it stays open but is hidden from the active Action Centre until this date"
     },
     "completed_at": {
       "type": "string",

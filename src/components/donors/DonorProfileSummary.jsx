@@ -7,9 +7,31 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import DonorClassificationBadges from '@/components/donors/DonorClassificationBadges';
+import DonorRecommendationsSection from '@/components/donors/DonorRecommendationsSection';
+import DonorGroupMemberships from '@/components/donors/DonorGroupMemberships';
 import { recurringEvidenceLabel } from '@/lib/donorClassification';
 import { donorThisYear } from '@/lib/orgDate';
 import { formatMoney } from '@/lib/donorConstants';
+
+const TREND_META = {
+  increasing: { label: 'Giving increasing', className: 'bg-emerald-100 text-emerald-700' },
+  declining: { label: 'Giving declining', className: 'bg-rose-100 text-rose-700' },
+  stable: { label: 'Giving stable', className: 'bg-blue-100 text-blue-700' },
+  insufficient_data: { label: 'Trend data limited', className: 'bg-muted text-muted-foreground' },
+};
+
+const RETENTION_LABELS = {
+  approaching_lapse: 'Approaching lapse',
+  recently_lapsed: 'Recently lapsed',
+  interrupted_recurring: 'Recurring giving interrupted',
+  declining_giving: 'Declining giving',
+  resumed_giving: 'Resumed giving',
+  first_gift_not_repeated: 'First gift not repeated',
+};
+
+const CADENCE_LABELS = {
+  monthly: 'Monthly', quarterly: 'Quarterly', annual: 'Annual', irregular: 'Irregular', unknown: 'Unknown',
+};
 
 export default function DonorProfileSummary({ donor, openTasks = [], openTaskCount }) {
   const qc = useQueryClient();
@@ -74,6 +96,32 @@ export default function DonorProfileSummary({ donor, openTasks = [], openTaskCou
 
       <div className="grid gap-4 lg:grid-cols-2">
         <Card>
+          <CardHeader><CardTitle className="text-base">Giving intelligence & retention</CardTitle></CardHeader>
+          <CardContent className="space-y-3 text-sm">
+            <div className="flex flex-wrap gap-2">
+              <Badge className={TREND_META[donor.giving_trend]?.className || TREND_META.insufficient_data.className}>
+                {TREND_META[donor.giving_trend]?.label || TREND_META.insufficient_data.label}
+              </Badge>
+              {donor.stewardship_attention && <Badge className="bg-amber-100 text-amber-800">Stewardship attention</Badge>}
+              {(donor.retention_signals || []).map((signal) => (
+                <Badge key={signal} className="bg-amber-100 text-amber-800">{RETENTION_LABELS[signal] || signal.replace(/_/g, ' ')}</Badge>
+              ))}
+            </div>
+            {donor.giving_trend_note && <p className="text-xs text-muted-foreground">{donor.giving_trend_note}</p>}
+            <div className="grid grid-cols-2 gap-2 border-t pt-2 text-xs">
+              <div><span className="text-muted-foreground">Expected cadence: </span>{CADENCE_LABELS[donor.expected_cadence] || 'Unknown'}</div>
+              <div><span className="text-muted-foreground">Next expected gift: </span>{donor.expected_next_gift_date ? moment(donor.expected_next_gift_date).format('MMM D, YYYY') : '—'}</div>
+              <div><span className="text-muted-foreground">Lapse risk date: </span>{donor.lapse_risk_date ? moment(donor.lapse_risk_date).format('MMM D, YYYY') : '—'}</div>
+              <div><span className="text-muted-foreground">Frequency trend: </span>{(donor.giving_frequency_trend || 'insufficient data').replace(/_/g, ' ')}</div>
+            </div>
+            {donor.expected_cadence_note && <p className="text-xs text-muted-foreground">{donor.expected_cadence_note}</p>}
+            {donor.giving_frequency_note && <p className="text-xs text-muted-foreground">{donor.giving_frequency_note}</p>}
+            {donor.retention_note && <p className="text-xs text-muted-foreground">{donor.retention_note}</p>}
+            <p className="text-[11px] text-muted-foreground">Calculated from recorded giving only. Imported historical giving remains separate and is never combined.</p>
+          </CardContent>
+        </Card>
+
+        <Card>
           <CardHeader><CardTitle className="text-base">Relationship responsibility</CardTitle></CardHeader>
           <CardContent className="space-y-3 text-sm">
             <div>
@@ -111,6 +159,10 @@ export default function DonorProfileSummary({ donor, openTasks = [], openTaskCou
                 </div>
               </div>
             )}
+            <div className="pt-2 border-t">
+              <div className="text-muted-foreground mb-1.5">Donor groups</div>
+              <DonorGroupMemberships donorId={donor.id} />
+            </div>
             {donor.notes && (
               <div className="pt-2 border-t">
                 <div className="text-muted-foreground mb-1">Legacy donor note</div>
@@ -143,6 +195,13 @@ export default function DonorProfileSummary({ donor, openTasks = [], openTaskCou
           </CardContent>
         </Card>
       </div>
+
+      <Card>
+        <CardHeader><CardTitle className="text-base">Stewardship opportunities</CardTitle></CardHeader>
+        <CardContent>
+          <DonorRecommendationsSection donorId={donor.id} compact />
+        </CardContent>
+      </Card>
     </div>
   );
 }

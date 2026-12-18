@@ -1,5 +1,7 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
 import { isDonorAdmin, hasModuleAccess, DONOR_MODULE } from '../../shared/donorAccess.ts';
+import { recalcDonorSummaries } from '../../shared/donorSummary.ts';
+import { generateRecommendationsForDonors } from '../../shared/donorRecommendations.ts';
 
 // Records a staff reconciliation decision for imported historical giving.
 // Original imported values (imported_*) are never modified. Each decision is
@@ -110,6 +112,12 @@ export default async function (req: Request): Promise<Response> {
     }
 
     const updated = await svc.entities.Donor.update(donor.id, patch);
+    try {
+      await recalcDonorSummaries(svc.entities, [donor.id]);
+      await generateRecommendationsForDonors(svc, [donor.id], { source: 'manual', userName: byName });
+    } catch (intelError) {
+      console.log('donorReconcile: intelligence refresh failed', donor.id, intelError?.message || intelError);
+    }
     return Response.json({
       ok: true,
       donor: {

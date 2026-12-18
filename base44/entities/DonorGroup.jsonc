@@ -1,0 +1,178 @@
+{
+  "name": "DonorGroup",
+  "type": "object",
+  "description": "A staff-defined dynamic or manual donor group. System groups are defined in shared intelligence rules and are never stored here.",
+  "properties": {
+    "name": {
+      "type": "string",
+      "description": "Group name"
+    },
+    "description": {
+      "type": "string"
+    },
+    "group_type": {
+      "type": "string",
+      "enum": [
+        "dynamic",
+        "manual"
+      ],
+      "enumColors": [
+        "blue",
+        "purple"
+      ],
+      "default": "dynamic",
+      "description": "dynamic = membership updates from criteria; manual = staff explicitly maintain membership"
+    },
+    "criteria": {
+      "type": "object",
+      "description": "Dynamic group criteria. match is all or any; conditions contain field, operator, value and optional value2.",
+      "properties": {
+        "match": {
+          "type": "string",
+          "enum": [
+            "all",
+            "any"
+          ],
+          "default": "all"
+        },
+        "conditions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "field": {
+                "type": "string"
+              },
+              "operator": {
+                "type": "string"
+              },
+              "value": {
+                "type": "string"
+              },
+              "value2": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "field",
+              "operator"
+            ]
+          }
+        }
+      }
+    },
+    "criteria_summary": {
+      "type": "string",
+      "description": "Human-readable summary of the dynamic criteria"
+    },
+    "is_active": {
+      "type": "boolean",
+      "default": true
+    },
+    "created_by_name": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "name",
+    "group_type"
+  ],
+  "rls": {
+    "read": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "super_admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "executive_director"
+          }
+        },
+        {
+          "user_condition": {
+            "data.donor_access": true
+          }
+        }
+      ]
+    },
+    "create": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "super_admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "executive_director"
+          }
+        },
+        {
+          "user_condition": {
+            "data.donor_access": true
+          }
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "super_admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "executive_director"
+          }
+        },
+        {
+          "user_condition": {
+            "data.donor_access": true
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "super_admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "executive_director"
+          }
+        },
+        {
+          "user_condition": {
+            "data.donor_access": true
+          }
+        }
+      ]
+    }
+  }
+}

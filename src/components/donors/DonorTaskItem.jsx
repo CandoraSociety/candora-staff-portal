@@ -40,6 +40,7 @@ export default function DonorTaskItem({ task, onEdit, onComplete, onReopen, onDe
         <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
           <span>Due: {task.due_date ? moment(task.due_date).format('MMM D, YYYY') : 'No due date'}</span>
           <span>Assigned: {task.assigned_to_name || 'Unassigned'}</span>
+          {task.snoozed_until && <span>Deferred until {moment(task.snoozed_until).format('MMM D, YYYY')}</span>}
           {task.status === 'completed' && task.completed_at && (
             <span>Completed {moment(task.completed_at).format('MMM D, YYYY')}{task.completed_by_name ? ` by ${task.completed_by_name}` : ''}</span>
           )}

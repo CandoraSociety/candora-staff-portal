@@ -30,16 +30,34 @@
               "fix": true
             }
           },
-          "then": "end",
+          "then": "generate_intelligence",
           "x-base44": {
             "title": "Verify and repair donor summaries",
             "description": "Against the gift records"
           }
         }
+      },
+      {
+        "generate_intelligence": {
+          "call": "invoke_backend_function",
+          "with": {
+            "function_name": "donorIntelligence",
+            "args": {
+              "action": "generate",
+              "all": true,
+              "source": "scheduled"
+            }
+          },
+          "then": "end",
+          "x-base44": {
+            "title": "Generate donor stewardship recommendations",
+            "description": "Updates time-based opportunities and configured automatic tasks"
+          }
+        }
       }
     ]
   },
-  "description": "Every night, keeps donor access flags in step with portal permissions and verifies every donor's stored giving summary against the gift records, repairing mismatches and recording any unresolved problem for administrators.",
+  "description": "Every night, keeps donor access flags in step with portal permissions, verifies every donor's stored giving summary against the gift records, repairs mismatches, records unresolved problems for administrators, and refreshes time-based donor intelligence and stewardship recommendations.",
   "trigger": {
     "condition": null,
     "config": {

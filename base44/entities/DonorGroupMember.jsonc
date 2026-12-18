@@ -1,0 +1,123 @@
+{
+  "name": "DonorGroupMember",
+  "type": "object",
+  "description": "Explicit membership of a donor in a manual donor group. Dynamic and system group membership is calculated live from donor records.",
+  "properties": {
+    "group_id": {
+      "type": "string",
+      "description": "Manual donor group record"
+    },
+    "donor_id": {
+      "type": "string",
+      "description": "Donor record in the group"
+    },
+    "donor_name": {
+      "type": "string"
+    },
+    "added_by_name": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "group_id",
+    "donor_id"
+  ],
+  "rls": {
+    "read": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "super_admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "executive_director"
+          }
+        },
+        {
+          "user_condition": {
+            "data.donor_access": true
+          }
+        }
+      ]
+    },
+    "create": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "super_admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "executive_director"
+          }
+        },
+        {
+          "user_condition": {
+            "data.donor_access": true
+          }
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "super_admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "executive_director"
+          }
+        },
+        {
+          "user_condition": {
+            "data.donor_access": true
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "super_admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "executive_director"
+          }
+        },
+        {
+          "user_condition": {
+            "data.donor_access": true
+          }
+        }
+      ]
+    }
+  }
+}

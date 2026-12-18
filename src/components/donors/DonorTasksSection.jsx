@@ -50,7 +50,7 @@ export default function DonorTasksSection({ donorId, donorName }) {
       <div className="flex items-center justify-between gap-3">
         <div>
           <h3 className="text-sm font-semibold">Tasks & follow-ups</h3>
-          <p className="text-xs text-muted-foreground">Manual relationship tasks. Automated prioritisation and stewardship recommendations are Stage 3.</p>
+          <p className="text-xs text-muted-foreground">Relationship follow-ups, including tasks accepted from stewardship recommendations. Recommendations are also shown on the Summary tab.</p>
         </div>
         <Button size="sm" onClick={() => { setEditing(null); setDialogOpen(true); }}>
           <Plus className="w-4 h-4 mr-1.5" /> Add task

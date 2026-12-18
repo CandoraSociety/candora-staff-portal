@@ -1,0 +1,254 @@
+{
+  "name": "DonorRecommendation",
+  "type": "object",
+  "description": "An evidence-based stewardship recommendation. Completed, dismissed and deferred recommendations remain on record to prevent duplicate regeneration.",
+  "properties": {
+    "donor_id": {
+      "type": "string"
+    },
+    "donor_name": {
+      "type": "string"
+    },
+    "rule_key": {
+      "type": "string",
+      "description": "Stewardship rule that produced this recommendation"
+    },
+    "title": {
+      "type": "string"
+    },
+    "reason": {
+      "type": "string",
+      "description": "Plain-language explanation of the evidence"
+    },
+    "supporting_info": {
+      "type": "string"
+    },
+    "evidence": {
+      "type": "object"
+    },
+    "priority": {
+      "type": "string",
+      "enum": [
+        "low",
+        "medium",
+        "high"
+      ],
+      "enumColors": [
+        "gray",
+        "blue",
+        "red"
+      ],
+      "default": "medium"
+    },
+    "priority_note": {
+      "type": "string",
+      "description": "Explainable reason for the suggested priority"
+    },
+    "priority_overridden": {
+      "type": "boolean",
+      "default": false
+    },
+    "suggested_timeframe_days": {
+      "type": "number",
+      "default": 7
+    },
+    "suggested_due_date": {
+      "type": "string",
+      "format": "date"
+    },
+    "assigned_to": {
+      "type": "string"
+    },
+    "assigned_to_name": {
+      "type": "string"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "open",
+        "accepted",
+        "deferred",
+        "completed",
+        "dismissed"
+      ],
+      "enumColors": [
+        "yellow",
+        "blue",
+        "gray",
+        "green",
+        "gray"
+      ],
+      "default": "open"
+    },
+    "dedupe_key": {
+      "type": "string",
+      "description": "Stable key for the underlying donor event, used to prevent duplicate recommendations"
+    },
+    "source": {
+      "type": "string",
+      "enum": [
+        "initial",
+        "scheduled",
+        "gift_change",
+        "manual"
+      ],
+      "enumColors": [
+        "gray",
+        "blue",
+        "green",
+        "purple"
+      ],
+      "default": "scheduled"
+    },
+    "generated_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "accepted_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "accepted_by_name": {
+      "type": "string"
+    },
+    "linked_task_id": {
+      "type": "string"
+    },
+    "completed_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "completed_by_name": {
+      "type": "string"
+    },
+    "dismissed_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "dismissed_by_name": {
+      "type": "string"
+    },
+    "dismissal_reason": {
+      "type": "string"
+    },
+    "deferred_until": {
+      "type": "string",
+      "format": "date"
+    },
+    "deferred_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "deferred_by_name": {
+      "type": "string"
+    },
+    "outcome_note": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "donor_id",
+    "rule_key",
+    "title",
+    "reason",
+    "dedupe_key"
+  ],
+  "rls": {
+    "read": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "super_admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "executive_director"
+          }
+        },
+        {
+          "user_condition": {
+            "data.donor_access": true
+          }
+        }
+      ]
+    },
+    "create": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "super_admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "executive_director"
+          }
+        },
+        {
+          "user_condition": {
+            "data.donor_access": true
+          }
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "super_admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "executive_director"
+          }
+        },
+        {
+          "user_condition": {
+            "data.donor_access": true
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "super_admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "executive_director"
+          }
+        },
+        {
+          "user_condition": {
+            "data.donor_access": true
+          }
+        }
+      ]
+    }
+  }
+}

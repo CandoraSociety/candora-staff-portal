@@ -98,6 +98,42 @@
       "type": "string",
       "description": "Calendar year recorded_this_year was calculated for (America/Edmonton)"
     },
+    "recorded_previous_year": {
+      "type": "number",
+      "default": 0,
+      "description": "Total of received financial gifts dated in the previous calendar year"
+    },
+    "recorded_previous_year_count": {
+      "type": "number",
+      "default": 0,
+      "description": "Number of received financial gifts dated in the previous calendar year"
+    },
+    "recorded_gifts_last_12_months": {
+      "type": "number",
+      "default": 0,
+      "description": "Number of received financial gifts in the rolling last 12 months"
+    },
+    "recorded_gifts_previous_12_months": {
+      "type": "number",
+      "default": 0,
+      "description": "Number of received financial gifts in the prior rolling 12 months"
+    },
+    "recorded_campaigns": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Campaign names attached to the donor's received financial gifts, used for inferred campaign participation"
+    },
+    "recorded_last_amount": {
+      "type": "number",
+      "default": 0,
+      "description": "Amount of the donor's most recent received financial gift"
+    },
+    "recorded_last_gift_id": {
+      "type": "string",
+      "description": "Identifier of the donor's most recent received financial gift"
+    },
     "recorded_largest": {
       "type": "number",
       "default": 0,
@@ -148,6 +184,174 @@
     "regular_giving_pattern_note": {
       "type": "string",
       "description": "System-generated explanation of the detected regular giving pattern."
+    },
+    "lifecycle_status": {
+      "type": "string",
+      "enum": [
+        "prospect",
+        "new",
+        "active",
+        "lapsed",
+        "inactive"
+      ],
+      "enumColors": [
+        "gray",
+        "blue",
+        "green",
+        "yellow",
+        "red"
+      ],
+      "default": "prospect",
+      "description": "Materialized Stage 2 lifecycle classification, recalculated from recorded and historical giving."
+    },
+    "giving_characteristics": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Materialized Stage 2 giving characteristics such as first_time, returning, recurring, major, historical and needs_review."
+    },
+    "giving_trend": {
+      "type": "string",
+      "enum": [
+        "increasing",
+        "declining",
+        "stable",
+        "insufficient_data"
+      ],
+      "enumColors": [
+        "green",
+        "red",
+        "blue",
+        "gray"
+      ],
+      "default": "insufficient_data",
+      "description": "Recorded giving trend compared with the same period last year, with seasonality and data sufficiency safeguards."
+    },
+    "giving_trend_note": {
+      "type": "string"
+    },
+    "giving_trend_current_total": {
+      "type": "number",
+      "default": 0
+    },
+    "giving_trend_previous_total": {
+      "type": "number",
+      "default": 0
+    },
+    "giving_trend_current_count": {
+      "type": "number",
+      "default": 0
+    },
+    "giving_trend_previous_count": {
+      "type": "number",
+      "default": 0
+    },
+    "giving_trend_period_note": {
+      "type": "string"
+    },
+    "giving_frequency_trend": {
+      "type": "string",
+      "enum": [
+        "increased",
+        "decreased",
+        "stable",
+        "insufficient_data"
+      ],
+      "enumColors": [
+        "green",
+        "red",
+        "blue",
+        "gray"
+      ],
+      "default": "insufficient_data"
+    },
+    "giving_frequency_note": {
+      "type": "string"
+    },
+    "giving_frequency_last_12_months": {
+      "type": "number",
+      "default": 0
+    },
+    "giving_frequency_previous_12_months": {
+      "type": "number",
+      "default": 0
+    },
+    "expected_cadence": {
+      "type": "string",
+      "enum": [
+        "monthly",
+        "quarterly",
+        "annual",
+        "irregular",
+        "unknown"
+      ],
+      "enumColors": [
+        "blue",
+        "purple",
+        "green",
+        "gray",
+        "gray"
+      ],
+      "default": "unknown",
+      "description": "Detected giving cadence based on gift dates or an explicitly recorded recurring gift."
+    },
+    "expected_cadence_note": {
+      "type": "string"
+    },
+    "expected_next_gift_date": {
+      "type": "string",
+      "format": "date"
+    },
+    "lapse_risk_date": {
+      "type": "string",
+      "format": "date",
+      "description": "Expected lapse point based on the donor's cadence and grace period, or the active window when cadence is unknown."
+    },
+    "retention_signals": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Current retention signals such as approaching_lapse, recently_lapsed, interrupted_recurring, declining_giving, resumed_giving and first_gift_not_repeated."
+    },
+    "retention_note": {
+      "type": "string"
+    },
+    "stewardship_attention": {
+      "type": "boolean",
+      "default": false,
+      "description": "True when a donor has a retention signal or review flag requiring stewardship attention."
+    },
+    "resumed_giving_date": {
+      "type": "string",
+      "format": "date"
+    },
+    "next_giving_anniversary": {
+      "type": "string",
+      "format": "date"
+    },
+    "giving_anniversary_years": {
+      "type": "number",
+      "default": 0
+    },
+    "first_significant_gift": {
+      "type": "boolean",
+      "default": false
+    },
+    "unusual_gift": {
+      "type": "boolean",
+      "default": false
+    },
+    "unusual_gift_note": {
+      "type": "string"
+    },
+    "last_intelligence_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "intelligence_config_version": {
+      "type": "string"
     },
     "summary_updated_at": {
       "type": "string",

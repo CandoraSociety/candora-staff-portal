@@ -18,6 +18,8 @@
 // (America/Edmonton), so year rollover and backdated/corrected gifts stay
 // consistent regardless of the viewer's browser timezone.
 
+import { computeDonorIntelligence, normalizeDonorIntelligenceConfig } from './donorIntelligenceConfig.ts';
+
 export const ORG_TZ = 'America/Edmonton';
 
 export function chunkList(items: any[], size = 100) {
@@ -63,10 +65,15 @@ export function emptySummary() {
     recurringGiftNote: '',
     regularPattern: false,
     regularPatternNote: '',
+    entries: [],
+    campaigns: [],
+    lastAmount: 0,
+    lastGiftId: '',
   };
 }
 
 const round2 = (n: any) => Math.round((Number(n) || 0) * 100) / 100;
+const sameList = (a: any, b: any) => JSON.stringify(Array.isArray(a) ? a : []) === JSON.stringify(Array.isArray(b) ? b : []);
 
 function dayNumber(dateStr: string) {
   const [y, m, d] = String(dateStr || '').slice(0, 10).split('-').map(Number);
@@ -153,11 +160,21 @@ export async function loadGiftSummaries(entities: any, donorIds: string[], year 
         const date = String(gift.donation_date || '').slice(0, 10);
         if (date) {
           s.dates.push(date);
+          s.entries.push({
+            id: gift.id || '',
+            date,
+            amount,
+            campaign: gift.campaign_name || 'General giving',
+          });
+          const campaignName = gift.campaign_name || 'General giving';
+          if (campaignName && !s.campaigns.includes(campaignName)) s.campaigns.push(campaignName);
           if (date.slice(0, 4) === year) s.thisYear += amount;
           if (!s.firstDate || date < s.firstDate) s.firstDate = date;
-          if (!s.lastDate || date > s.lastDate) {
+          if (!s.lastDate || date >= s.lastDate) {
             s.lastDate = date;
-            s.lastCampaign = gift.campaign_name || 'General giving';
+            s.lastCampaign = campaignName;
+            s.lastAmount = amount;
+            s.lastGiftId = gift.id || '';
           }
         }
       }
@@ -169,6 +186,15 @@ export async function loadGiftSummaries(entities: any, donorIds: string[], year 
     const pattern = detectRegularGivingPattern(s.dates);
     s.regularPattern = pattern.detected;
     s.regularPatternNote = pattern.note;
+    s.campaigns.sort();
+    s.entries.sort((a: any, b: any) => a.date.localeCompare(b.date) || String(a.id || '').localeCompare(String(b.id || '')));
+    const lastEntry = s.entries[s.entries.length - 1];
+    if (lastEntry) {
+      s.lastDate = lastEntry.date;
+      s.lastCampaign = lastEntry.campaign || 'General giving';
+      s.lastAmount = lastEntry.amount;
+      s.lastGiftId = lastEntry.id || '';
+    }
     s.recurringGiftNote = s.recurringTypes.length
       ? `Received financial gift recorded as ${s.recurringTypes.join('/')} recurring giving`
       : '';
@@ -192,7 +218,7 @@ function hasHistoricalValue(donor: any) {
     || (Number(donor.confirmed_historical_total) || 0) > 0;
 }
 
-function buildPatch(donor: any, s: any, now: string, year: string) {
+function buildPatch(donor: any, s: any, now: string, year: string, cfg: any, today: string) {
   const recordedTotal = round2(s.total);
   const patch: any = {
     id: donor.id,
@@ -212,6 +238,7 @@ function buildPatch(donor: any, s: any, now: string, year: string) {
     regular_giving_pattern: s.regularPattern === true,
     regular_giving_pattern_note: s.regularPatternNote || '',
     summary_updated_at: now,
+    ...computeDonorIntelligence(donor, s, cfg, today),
   };
   // First-time giver moves prospect -> new, but only when no imported or
   // historical giving suggests they gave before recorded gifts began.
@@ -221,16 +248,29 @@ function buildPatch(donor: any, s: any, now: string, year: string) {
   return patch;
 }
 
+async function loadIntelligenceConfig(entities: any, provided: any) {
+  if (provided) return normalizeDonorIntelligenceConfig(provided);
+  try {
+    const listed = await entities.DonorIntelligenceConfig.list();
+    const first = pageItems(listed)[0] || {};
+    return normalizeDonorIntelligenceConfig(first);
+  } catch (_e) {
+    return normalizeDonorIntelligenceConfig({});
+  }
+}
+
 // Recalculates and saves the recorded summary fields for the given donors.
 // Only ever writes values derived from the gift records: original imported
 // values and reconciliation decisions are never touched. Concurrent writers are
 // detected through summary_updated_at; a donor changed by another recalculation
 // mid-run is recalculated again rather than overwritten with a stale result.
-export async function recalcDonorSummaries(entities: any, donorIds: string[], opts: { maxAttempts?: number } = {}) {
+export async function recalcDonorSummaries(entities: any, donorIds: string[], opts: { maxAttempts?: number; config?: any } = {}) {
   const ids = Array.from(new Set((donorIds || []).filter(Boolean)));
   if (!ids.length) return 0;
   const maxAttempts = Math.max(1, Math.min(5, opts.maxAttempts || 3));
   const year = orgYear();
+  const today = orgDateString();
+  const cfg = await loadIntelligenceConfig(entities, opts.config);
   let pending = ids;
   let updated = 0;
 
@@ -240,7 +280,7 @@ export async function recalcDonorSummaries(entities: any, donorIds: string[], op
     const summaries = await loadGiftSummaries(entities, donors.map((d) => d.id), year);
     const now = new Date().toISOString();
     const snapshot = new Map<string, string>(donors.map((d) => [d.id, d.summary_updated_at || '']));
-    const patches = donors.map((donor) => buildPatch(donor, summaries.get(donor.id) || emptySummary(), now, year));
+    const patches = donors.map((donor) => buildPatch(donor, summaries.get(donor.id) || emptySummary(), now, year, cfg, today));
 
     const fresh = await loadDonorsByIds(entities, donors.map((d) => d.id));
     const freshById = new Map<string, any>(fresh.map((d) => [d.id, d]));
@@ -282,6 +322,8 @@ export async function verifyDonorSummaries(entities: any, { fix = true } = {}) {
   }
 
   const year = orgYear();
+  const today = orgDateString();
+  const cfg = await loadIntelligenceConfig(entities);
   const mismatched: string[] = [];
   const failed: { donor_id: string; error: string }[] = [];
 
@@ -293,6 +335,7 @@ export async function verifyDonorSummaries(entities: any, { fix = true } = {}) {
       const expectedTotal = round2(s.total);
       const expectedCount = s.count;
       const staleYear = donor.recorded_year !== year;
+      const expectedIntel = computeDonorIntelligence(donor, s, cfg, today);
       const bad = Math.abs((Number(donor.recorded_total) || 0) - expectedTotal) > 0.005
         || (Number(donor.recorded_gift_count) || 0) !== expectedCount
         || (donor.recorded_first_date || '') !== s.firstDate
@@ -302,7 +345,21 @@ export async function verifyDonorSummaries(entities: any, { fix = true } = {}) {
         || (donor.recorded_recurring_gift_note || '') !== (s.recurringGiftNote || '')
         || (donor.regular_giving_pattern === true) !== (s.regularPattern === true)
         || (donor.regular_giving_pattern_note || '') !== (s.regularPatternNote || '')
-        || (staleYear && (Number(donor.recorded_this_year) || 0) !== round2(s.thisYear));
+        || (staleYear && (Number(donor.recorded_this_year) || 0) !== round2(s.thisYear))
+        || (donor.lifecycle_status || '') !== expectedIntel.lifecycle_status
+        || !sameList(donor.giving_characteristics, expectedIntel.giving_characteristics)
+        || (donor.giving_trend || '') !== expectedIntel.giving_trend
+        || (donor.giving_frequency_trend || '') !== expectedIntel.giving_frequency_trend
+        || (donor.expected_cadence || '') !== expectedIntel.expected_cadence
+        || (donor.expected_next_gift_date || '') !== expectedIntel.expected_next_gift_date
+        || (donor.lapse_risk_date || '') !== expectedIntel.lapse_risk_date
+        || !sameList(donor.retention_signals, expectedIntel.retention_signals)
+        || (donor.stewardship_attention === true) !== (expectedIntel.stewardship_attention === true)
+        || Math.abs((Number(donor.recorded_previous_year) || 0) - expectedIntel.recorded_previous_year) > 0.005
+        || (Number(donor.recorded_gifts_last_12_months) || 0) !== expectedIntel.recorded_gifts_last_12_months
+        || (Number(donor.recorded_last_amount) || 0) !== expectedIntel.recorded_last_amount
+        || !sameList(donor.recorded_campaigns, expectedIntel.recorded_campaigns)
+        || (donor.intelligence_config_version || '') !== expectedIntel.intelligence_config_version;
       if (bad) mismatched.push(donor.id);
     }
   }

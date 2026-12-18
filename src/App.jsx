@@ -263,6 +263,7 @@ import DonationProducts from '@/pages/donors/DonationProducts';
 import DonorsOverview from '@/pages/donors/DonorsOverview';
 import DonorActionCentre from '@/pages/donors/DonorActionCentre';
 import DonorGroups from '@/pages/donors/DonorGroups';
+import DonorGroupDetail from '@/pages/donors/DonorGroupDetail';
 
 // Candora Board
 import BoardLayout from '@/components/board/BoardLayout';
@@ -1024,6 +1025,7 @@ const AuthenticatedApp = () => {
           <Route path="/donors/actions" element={<DonorActionCentre />} />
           <Route path="/donors/list" element={<DonorsList />} />
           <Route path="/donors/groups" element={<DonorGroups />} />
+          <Route path="/donors/groups/:groupId" element={<DonorGroupDetail />} />
           <Route path="/donors/donations" element={<DonationsPage />} />
           <Route path="/donors/campaigns" element={<DonationCampaignsPage />} />
           <Route path="/donors/campaigns/:id" element={<CampaignDetail />} />

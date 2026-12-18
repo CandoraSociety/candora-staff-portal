@@ -1,5 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
 import { recalcDonorSummaries } from '../../shared/donorSummary.ts';
+import { generateRecommendationsForDonors } from '../../shared/donorRecommendations.ts';
 import { isDonorAdmin, hasModuleAccess, DONOR_MODULE, logSyncIssue } from '../../shared/donorAccess.ts';
 
 // Authorized gift entry for donor management staff: creates, edits or deletes a
@@ -53,10 +54,15 @@ function validateDonation(input: any, existing: any) {
   };
 }
 
-async function recalcAndReport(svc: any, donorIds: string[]) {
+async function recalcAndReport(svc: any, donorIds: string[], userName = '') {
   const ids = Array.from(new Set(donorIds.filter(Boolean)));
   try {
     await recalcDonorSummaries(svc.entities, ids);
+    try {
+      await generateRecommendationsForDonors(svc, ids, { source: 'gift_change', userName: userName || 'Gift processing' });
+    } catch (intelError) {
+      console.log('donorGift: recommendation refresh failed', ids, intelError?.message || intelError);
+    }
     return 'ok';
   } catch (error) {
     console.log('donorGift: summary recalculation failed', ids, error?.message || error);
@@ -118,7 +124,7 @@ export default async function (req: Request): Promise<Response> {
 
       const affected = [checked.data.donor_id];
       if (existing?.donor_id && existing.donor_id !== checked.data.donor_id) affected.push(existing.donor_id);
-      const summary_sync = await recalcAndReport(svc, affected);
+      const summary_sync = await recalcAndReport(svc, affected, user.full_name || user.email || '');
       return Response.json({ ok: true, donation, summary_sync });
     }
 
@@ -129,7 +135,7 @@ export default async function (req: Request): Promise<Response> {
       const existing = await svc.entities.Donation.get(body.donation_id.trim()).catch(() => null);
       if (!existing) return Response.json({ error: 'This gift could not be found.' }, { status: 404 });
       await svc.entities.Donation.delete(existing.id);
-      const summary_sync = await recalcAndReport(svc, [existing.donor_id]);
+      const summary_sync = await recalcAndReport(svc, [existing.donor_id], user.full_name || user.email || '');
       return Response.json({ ok: true, summary_sync });
     }
 

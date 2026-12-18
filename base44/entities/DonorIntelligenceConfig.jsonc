@@ -1,0 +1,212 @@
+{
+  "name": "DonorIntelligenceConfig",
+  "type": "object",
+  "description": "Central configuration for donor classifications, retention thresholds, stewardship recommendation rules and automatic task generation.",
+  "properties": {
+    "version": {
+      "type": "number",
+      "default": 1
+    },
+    "activated_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "initial_backfill_completed_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "activeWindowMonths": {
+      "type": "number",
+      "default": 12
+    },
+    "lapsedWindowMonths": {
+      "type": "number",
+      "default": 24
+    },
+    "newWindowMonths": {
+      "type": "number",
+      "default": 12
+    },
+    "returningMinGifts": {
+      "type": "number",
+      "default": 2
+    },
+    "majorLargestGift": {
+      "type": "number",
+      "default": 1000
+    },
+    "majorLifetimeTotal": {
+      "type": "number",
+      "default": 5000
+    },
+    "approachingLapseDays": {
+      "type": "number",
+      "default": 30
+    },
+    "recentLapseDays": {
+      "type": "number",
+      "default": 60
+    },
+    "patternGraceDays": {
+      "type": "number",
+      "default": 30
+    },
+    "givingIncreasePct": {
+      "type": "number",
+      "default": 20
+    },
+    "givingDeclinePct": {
+      "type": "number",
+      "default": 20
+    },
+    "frequencyChangeMinDifference": {
+      "type": "number",
+      "default": 2
+    },
+    "firstGiftFollowUpDays": {
+      "type": "number",
+      "default": 30
+    },
+    "firstSignificantGiftAmount": {
+      "type": "number",
+      "default": 500
+    },
+    "unusualGiftMultiplier": {
+      "type": "number",
+      "default": 3
+    },
+    "resumedGivingDays": {
+      "type": "number",
+      "default": 90
+    },
+    "milestoneLookaheadDays": {
+      "type": "number",
+      "default": 45
+    },
+    "prospectFollowUpDays": {
+      "type": "number",
+      "default": 30
+    },
+    "recommendationRegenerationDays": {
+      "type": "number",
+      "default": 90
+    },
+    "autoTaskWaitDays": {
+      "type": "number",
+      "default": 30
+    },
+    "initialGenerationLimit": {
+      "type": "number",
+      "default": 25
+    },
+    "default_assignee_id": {
+      "type": "string"
+    },
+    "default_assignee_name": {
+      "type": "string"
+    },
+    "rules": {
+      "type": "object",
+      "description": "Per-rule settings keyed by rule key"
+    },
+    "updated_by_name": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "version"
+  ],
+  "rls": {
+    "read": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "super_admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "executive_director"
+          }
+        },
+        {
+          "user_condition": {
+            "data.donor_access": true
+          }
+        }
+      ]
+    },
+    "create": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "super_admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "executive_director"
+          }
+        },
+        {
+          "user_condition": {
+            "data.donor_access": true
+          }
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "super_admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "executive_director"
+          }
+        },
+        {
+          "user_condition": {
+            "data.donor_access": true
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "super_admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "executive_director"
+          }
+        }
+      ]
+    }
+  }
+}

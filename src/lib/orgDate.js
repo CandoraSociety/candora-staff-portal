@@ -39,3 +39,10 @@ export function orgDateMonthsAgo(months) {
   const d = new Date(Date.UTC(year, month - 1 - months, day));
   return d.toISOString().slice(0, 10);
 }
+
+export function addDays(dateStr, days) {
+  const [year, month, day] = String(dateStr || orgToday()).split('-').map(Number);
+  if (!year || !month || !day) return '';
+  const d = new Date(Date.UTC(year, month - 1, day + Math.round(Number(days) || 0)));
+  return d.toISOString().slice(0, 10);
+}
