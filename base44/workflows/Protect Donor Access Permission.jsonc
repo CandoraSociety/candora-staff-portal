@@ -1,0 +1,39 @@
+{
+  "definition": {
+    "document": {
+      "dsl": "1.0.0",
+      "name": "protect_donor_access_permission",
+      "version": "1.0",
+      "namespace": "base44"
+    },
+    "do": [
+      {
+        "decide": {
+          "call": "calculate_field",
+          "with": {
+            "field": "response",
+            "value": {
+              "allow": "${ (.trigger.data.service_role // false) or ((.trigger.app_user.role // \"\") == \"admin\") or ((.trigger.app_user.role // \"\") == \"super_admin\") or ((.trigger.app_user.role // \"\") == \"executive_director\") }",
+              "reason": "Only an administrator can change Donor Management access permissions."
+            }
+          },
+          "then": "end",
+          "x-base44": {
+            "title": "Allow only administrators to change donor access",
+            "description": "Other permissions continue as normal"
+          }
+        }
+      }
+    ]
+  },
+  "description": "Before an access permission is written, blocks non-administrators from creating or changing Donor Management module permissions, so donor access can only be granted or removed by an administrator.",
+  "trigger": {
+    "condition": "${ .trigger.data.entity_name == \"AccessPermission\" and ((.trigger.data.proposed.target_id // \"\") == \"donors\" or (.trigger.data.existing.target_id // \"\") == \"donors\") }",
+    "config": {
+      "trigger_type": "hook",
+      "events": [],
+      "hook_type": "entity_before_write"
+    }
+  },
+  "name": "Protect Donor Access Permission"
+}

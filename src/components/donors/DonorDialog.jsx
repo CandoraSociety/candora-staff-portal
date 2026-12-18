@@ -17,22 +17,52 @@ const EMPTY = {
   is_business: false, opt_out_public_recognition: false, needs_review: false,
 };
 
+const EDITABLE = [
+  'first_name', 'last_name', 'organization', 'donor_type', 'email', 'phone',
+  'address', 'city', 'province', 'postal_code', 'giving_level', 'receipt_preference',
+  'preferred_communication', 'notes', 'needs_review', 'do_not_contact', 'is_business',
+  'opt_out_public_recognition',
+];
+
+const FIELD_LABELS = {
+  first_name: 'First name', last_name: 'Last name', organization: 'Organization', donor_type: 'Donor type',
+  email: 'Email', phone: 'Phone', address: 'Address', city: 'City', province: 'Province',
+  postal_code: 'Postal code', giving_level: 'Giving level', receipt_preference: 'Receipts',
+  preferred_communication: 'Preferred communication', notes: 'Notes', needs_review: 'Needs review',
+  do_not_contact: 'Do not contact', is_business: 'Business donor', opt_out_public_recognition: 'Opt out of recognition',
+};
+
+const norm = (v) => (v === undefined || v === null ? '' : typeof v === 'string' ? v.trim() : v);
+
 export default function DonorDialog({ open, onOpenChange, donor }) {
   const qc = useQueryClient();
   const [form, setForm] = useState(EMPTY);
+  const [original, setOriginal] = useState(null);
   const [error, setError] = useState('');
 
   useEffect(() => {
     if (open) {
-      setForm({ ...EMPTY, ...(donor || {}) });
+      const base = { ...EMPTY, ...(donor || {}) };
+      setForm(base);
+      setOriginal(donor?.id ? { ...base } : null);
       setError('');
     }
   }, [open, donor]);
 
   const save = useMutation({
-    mutationFn: (data) => donor?.id
-      ? base44.entities.Donor.update(donor.id, data)
-      : base44.entities.Donor.create(data),
+    mutationFn: async (data) => {
+      if (!donor?.id) return base44.entities.Donor.create(data);
+      // Only the fields the user actually changed are sent. Before saving, the
+      // current record is re-read and checked: if one of those fields changed
+      // since this dialog opened, stop instead of overwriting a newer edit.
+      const fresh = await base44.entities.Donor.get(donor.id);
+      const conflicts = Object.keys(data).filter((key) => norm(fresh?.[key]) !== norm(original?.[key]));
+      if (conflicts.length) {
+        const labels = conflicts.map((k) => FIELD_LABELS[k] || k).join(', ');
+        throw new Error(`Someone else changed this donor (${labels}) since you opened this form. Close and reopen it to see the latest details before saving.`);
+      }
+      return base44.entities.Donor.update(donor.id, data);
+    },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['donors'] });
       if (donor?.id) qc.invalidateQueries({ queryKey: ['donor', donor.id] });
@@ -46,19 +76,22 @@ export default function DonorDialog({ open, onOpenChange, donor }) {
       setError('Add a last name or an organization name.');
       return;
     }
-    // Send only the fields this form edits, so saving does not write back a
-    // stale copy of the whole donor record over concurrent changes.
-    const editable = [
-      'first_name', 'last_name', 'organization', 'donor_type', 'email', 'phone',
-      'address', 'city', 'province', 'postal_code', 'giving_level', 'receipt_preference',
-      'preferred_communication', 'notes', 'needs_review', 'do_not_contact', 'is_business',
-      'opt_out_public_recognition',
-    ];
-    const payload = {};
-    editable.forEach((key) => { payload[key] = form[key]; });
-    payload.first_name = form.first_name?.trim();
-    payload.last_name = form.last_name?.trim();
-    save.mutate(payload);
+    const cleaned = {};
+    EDITABLE.forEach((key) => { cleaned[key] = norm(form[key]); });
+
+    if (donor?.id) {
+      const changed = {};
+      EDITABLE.forEach((key) => {
+        if (norm(cleaned[key]) !== norm(original?.[key])) changed[key] = cleaned[key];
+      });
+      if (Object.keys(changed).length === 0) {
+        onOpenChange(false);
+        return;
+      }
+      save.mutate(changed);
+      return;
+    }
+    save.mutate(cleaned);
   };
 
   const field = (key, label, props = {}) => (

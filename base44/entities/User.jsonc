@@ -53,6 +53,30 @@
         "type": "string"
       },
       "description": "Array of PortalCard IDs the user has favorited"
+    },
+    "donor_access": {
+      "type": "boolean",
+      "default": false,
+      "description": "Synced from the Donor Management module permission (AccessPermission, tier access or admin). Checked by the donor and gift data-access rules. Maintained only by the server \u2014 never editable by users.",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      }
+    },
+    "finance_access": {
+      "type": "boolean",
+      "default": false,
+      "description": "Synced from the Finance module permission. Lets Finance portal users read gift records without granting donor management access. Maintained only by the server \u2014 never editable by users.",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      }
     }
   }
 }

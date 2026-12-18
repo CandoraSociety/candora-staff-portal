@@ -47,23 +47,8 @@ export default function DonorsList() {
 
   const qc = useQueryClient();
 
-  // At the start of a new calendar year the stored "this year" totals are from
-  // last year, so refresh every donor's summary once before the list is shown.
-  useQuery({
-    queryKey: ['donors', 'year-check'],
-    queryFn: async () => {
-      const year = String(new Date().getFullYear());
-      const stale = await base44.entities.Donor.count({
-        $or: [{ recorded_year: { $ne: year } }, { recorded_year: { $exists: false } }],
-      });
-      if (stale > 0) {
-        await base44.functions.invoke('recalcDonorSummaries', { all: true });
-        qc.invalidateQueries({ queryKey: ['donors'] });
-      }
-      return stale;
-    },
-    staleTime: 5 * 60 * 1000,
-  });
+  // Year-rollover refresh is handled by the scheduled Daily Donor Integrity
+  // Check workflow, so opening the list never triggers a database-wide recalculation.
 
   const query = useMemo(() => buildDonorQuery({ search, level, type, activity }), [search, level, type, activity]);
   const sortStr = useMemo(() => buildDonorSort(sort), [sort]);

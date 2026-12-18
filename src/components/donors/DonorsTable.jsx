@@ -5,6 +5,7 @@ import { Badge } from '@/components/ui/badge';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { ArrowUp, ArrowDown, ArrowUpDown, Pencil, Eye, UserX, UserCheck } from 'lucide-react';
 import { GIVING_LEVELS, DONOR_TYPES, formatMoney, labelFor } from '@/lib/donorConstants';
+import { donorThisYear } from '@/lib/orgDate';
 
 const COLUMNS = [
   { key: 'name', label: 'Donor', align: 'left' },
@@ -50,11 +51,9 @@ export default function DonorsTable({ donors, sort, onSort, onEdit, onToggleCont
           const level = GIVING_LEVELS[donor.giving_level] || GIVING_LEVELS.prospect;
           const lifetime = Number(donor.recorded_total) || 0;
           const giftCount = Number(donor.recorded_gift_count) || 0;
-          const thisYear = donor.recorded_year === String(new Date().getFullYear())
-            ? Number(donor.recorded_this_year) || 0
-            : 0;
+          const thisYear = donorThisYear(donor);
           const lastDate = donor.recorded_last_date || '';
-          const historical = Number(donor.historical_total) || 0;
+          const historical = Number(donor.imported_total ?? donor.historical_total) || 0;
           return (
             <TableRow
               key={donor.id}
@@ -99,7 +98,7 @@ export default function DonorsTable({ donors, sort, onSort, onEdit, onToggleCont
                 {historical > 0 && (
                   <span
                     className="block text-[10px] font-normal text-muted-foreground"
-                    title="Historical giving imported from an earlier donor list — shown separately, not added to recorded giving"
+                    title="Imported historical giving — original imported total, shown separately and not added to recorded giving"
                   >
                     + {formatMoney(historical)} historical
                   </span>

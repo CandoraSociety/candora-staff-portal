@@ -1,0 +1,33 @@
+// Organization date helpers (America/Edmonton), so giving-year figures and
+// activity cutoffs match the server-side summaries regardless of the viewer's
+// browser timezone.
+export const ORG_TZ = 'America/Edmonton';
+
+export function orgToday() {
+  try {
+    const parts = new Intl.DateTimeFormat('en-CA', {
+      timeZone: ORG_TZ, year: 'numeric', month: '2-digit', day: '2-digit',
+    }).formatToParts(new Date());
+    const get = (t) => parts.find((p) => p.type === t)?.value || '';
+    return `${get('year')}-${get('month')}-${get('day')}`;
+  } catch (_e) {
+    return new Date().toISOString().slice(0, 10);
+  }
+}
+
+export function orgYear() {
+  return orgToday().slice(0, 4);
+}
+
+// A donor's stored this-year figure is only meaningful for the current
+// organization year; the daily integrity check refreshes it after rollover.
+export function donorThisYear(donor) {
+  return donor?.recorded_year === orgYear() ? Number(donor.recorded_this_year) || 0 : 0;
+}
+
+// One year before today's organization date (YYYY-MM-DD).
+export function oneYearAgoOrgDate() {
+  const today = orgToday();
+  const year = Number(today.slice(0, 4)) - 1;
+  return `${year}${today.slice(4)}`;
+}

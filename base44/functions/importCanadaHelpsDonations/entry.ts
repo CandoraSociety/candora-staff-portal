@@ -1,5 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
 import { recalcDonorSummaries, chunkList } from '../../shared/donorSummary.ts';
+import { isDonorAdmin, hasModuleAccess, DONOR_MODULE, logSyncIssue } from '../../shared/donorAccess.ts';
 
 // Imports a CanadaHelps donation report (the CSV download from the CanadaHelps
 // dashboard). Every gift carries its CanadaHelps transaction number, which is
@@ -47,6 +48,9 @@ export default async function (req: Request): Promise<Response> {
     const base44 = createClientFromRequest(req);
     const user = await base44.auth.me().catch((e) => (e.status === 401 ? null : Promise.reject(e)));
     if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
+    if (!isDonorAdmin(user) && !(await hasModuleAccess(base44.asServiceRole, user, DONOR_MODULE))) {
+      return Response.json({ error: 'You do not have permission to import donor gifts.' }, { status: 403 });
+    }
 
     const body = await req.json().catch(() => ({}));
     const fileUri = String(body.file_uri || '').trim();
@@ -328,6 +332,7 @@ export default async function (req: Request): Promise<Response> {
           amount: row.amount,
           donation_date: row.date,
           donation_type: monthly ? 'recurring_monthly' : 'one_time',
+          status: 'received',
           payment_method: METHOD_MAP[String(row.method || '').toLowerCase()] || 'other',
           source: 'canadahelps',
           payment_reference: row.txn || '',
@@ -353,7 +358,18 @@ export default async function (req: Request): Promise<Response> {
     // ---- recalculate recorded giving summaries for every donor whose history changed ----
     const ids = Array.from(affectedDonorIds);
     for (const idPart of chunkList(ids, 100)) {
-      await recalcDonorSummaries(svc.entities, idPart);
+      try {
+        await recalcDonorSummaries(svc.entities, idPart);
+      } catch (recalcError) {
+        console.log('importCanadaHelpsDonations: summary recalculation failed', recalcError?.message || recalcError);
+        for (const id of idPart) {
+          await logSyncIssue(svc, {
+            donor_id: id,
+            issue_type: 'recalc_failed',
+            details: `CanadaHelps import summary update failed: ${String(recalcError?.message || recalcError).slice(0, 200)}`,
+          });
+        }
+      }
     }
 
     const matchedExisting = new Set<string>();

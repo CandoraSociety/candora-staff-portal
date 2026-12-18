@@ -2,12 +2,12 @@
 // across the whole donor database using the summary fields stored on each donor
 // record, so it never loads every donor or every gift into the browser.
 
+import { oneYearAgoOrgDate } from '@/lib/orgDate';
+
 export const DONORS_PAGE_SIZE = 50;
 
 export function donorActiveCutoff() {
-  const d = new Date();
-  d.setFullYear(d.getFullYear() - 1);
-  return d.toISOString().slice(0, 10);
+  return oneYearAgoOrgDate();
 }
 
 export function buildDonorQuery({ search = '', level = 'all', type = 'all', activity = 'all' } = {}) {

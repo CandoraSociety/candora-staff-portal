@@ -8,7 +8,6 @@ import { Textarea } from '@/components/ui/textarea';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { DONATION_TYPES, PAYMENT_METHODS, donorName } from '@/lib/donorConstants';
-import { recalcDonorTotals } from '@/lib/donorTotals';
 
 const today = () => new Date().toISOString().slice(0, 10);
 
@@ -60,17 +59,23 @@ export default function DonationDialog({ open, onOpenChange, donation, donors = 
         await base44.entities.Donor.update(donorId, donorPatch);
       }
       const payload = { ...donationPayload, donor_id: donorId, donor_name: donorNameValue };
-      if (donation?.id) await base44.entities.Donation.update(donation.id, payload);
-      else await base44.entities.Donation.create(payload);
-      await recalcDonorTotals(payload.donor_id);
-      if (donation?.donor_id && donation.donor_id !== payload.donor_id) {
-        await recalcDonorTotals(donation.donor_id);
-      }
+      // The gift is written through the authorized gift function, which also
+      // recalculates the affected donor summaries (both donors on reassignment).
+      const res = await base44.functions.invoke('donorGift', {
+        action: donation?.id ? 'update' : 'create',
+        donation_id: donation?.id,
+        donation: payload,
+      });
+      return res.data;
     },
-    onSuccess: () => {
+    onSuccess: (data) => {
       qc.invalidateQueries({ queryKey: ['donations'] });
       qc.invalidateQueries({ queryKey: ['donors'] });
       qc.invalidateQueries({ queryKey: ['donor'] });
+      if (data?.summary_sync === 'failed') {
+        setError('The gift was saved, but the donor summary could not be updated automatically. An administrator has been notified and the nightly check will repair it.');
+        return;
+      }
       onOpenChange(false);
     },
     onError: (err) => setError(err?.message || 'Could not save this gift.'),

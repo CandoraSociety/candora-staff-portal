@@ -7,6 +7,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { DONOR_TYPES, formatMoney, formatMoneyExact, labelFor } from '@/lib/donorConstants';
 import { fetchAllDonations } from '@/lib/donorDonations';
+import { isReceivedFinancialGift } from '@/lib/donationMath';
 
 export default function DonorReports() {
   const [year, setYear] = useState(String(moment().year()));
@@ -27,7 +28,7 @@ export default function DonorReports() {
     return Array.from(set).sort((a, b) => b - a);
   }, [donations]);
 
-  const yearGifts = donations.filter((d) => d.donation_date && String(moment(d.donation_date).year()) === year);
+  const yearGifts = donations.filter((d) => isReceivedFinancialGift(d) && d.donation_date && String(moment(d.donation_date).year()) === year);
   const total = yearGifts.reduce((sum, d) => sum + (Number(d.amount) || 0), 0);
   const receipted = yearGifts.filter((d) => d.receipt_issued).reduce((sum, d) => sum + (Number(d.amount) || 0), 0);
   const uniqueDonors = new Set(yearGifts.map((d) => d.donor_id)).size;

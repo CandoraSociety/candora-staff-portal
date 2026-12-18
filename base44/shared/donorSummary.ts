@@ -1,52 +1,118 @@
 // Donor giving summaries, kept in sync with the gift records.
 //
-// The donor list filters, sorts and totals across the whole donor database on
-// these fields, so it never has to download every gift into the browser. They
-// are recalculated from the donor's complete gift history whenever a gift is
-// created, edited, deleted or imported.
+// Definitions (used consistently by the donor list, donor profiles, dashboard,
+// reports and marketing views):
+//   Recorded giving  = individually recorded gifts that are received financial
+//                      contributions: status 'received' (or unset), donation_type
+//                      not 'in_kind' and not 'pledge'. Refunded, pending and
+//                      failed gifts are excluded from totals and dates.
+//   Pledges          = recorded_pledge_total (outstanding, not in recorded_total)
+//   In-kind gifts    = recorded_in_kind_total (value, not in recorded_total)
+//   Refunded gifts   = recorded_refunded_total (not in recorded_total)
+//   Historical       = imported_* (original imported aggregate, never touched
+//                      here), confirmed_historical_total (staff-confirmed
+//                      non-overlapping), historical_estimated_total (unverified
+//                      estimate). Never added to recorded_total.
 //
-// Historical giving carried over from an imported donor list lives in its own
-// fields (historical_*) and is never overwritten by recorded gifts, and never
-// added to recorded totals automatically where the two could overlap.
+// Dates and the current giving year use the organization's timezone
+// (America/Edmonton), so year rollover and backdated/corrected gifts stay
+// consistent regardless of the viewer's browser timezone.
 
-export function chunkList(items, size = 100) {
-  const out = [];
+export const ORG_TZ = 'America/Edmonton';
+
+export function chunkList(items: any[], size = 100) {
+  const out: any[][] = [];
   for (let i = 0; i < items.length; i += size) out.push(items.slice(i, i + size));
   return out;
 }
 
-export function emptySummary() {
-  return { count: 0, total: 0, thisYear: 0, largest: 0, firstDate: '', lastDate: '', lastCampaign: '' };
+export function orgDateString(d = new Date()) {
+  try {
+    const parts = new Intl.DateTimeFormat('en-CA', {
+      timeZone: ORG_TZ,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).formatToParts(d);
+    const get = (t: string) => parts.find((p) => p.type === t)?.value || '';
+    return `${get('year')}-${get('month')}-${get('day')}`;
+  } catch (_e) {
+    return d.toISOString().slice(0, 10);
+  }
 }
 
-const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
+export function orgYear(d = new Date()) {
+  return orgDateString(d).slice(0, 4);
+}
+
+export function emptySummary() {
+  return {
+    count: 0,
+    total: 0,
+    thisYear: 0,
+    largest: 0,
+    firstDate: '',
+    lastDate: '',
+    lastCampaign: '',
+    pledgeTotal: 0,
+    inKindTotal: 0,
+    refundedTotal: 0,
+  };
+}
+
+const round2 = (n: any) => Math.round((Number(n) || 0) * 100) / 100;
+
+export function isReceivedFinancialGift(gift: any) {
+  if (!gift) return false;
+  const status = gift.status || 'received';
+  if (status !== 'received') return false;
+  if (gift.donation_type === 'in_kind' || gift.donation_type === 'pledge') return false;
+  return true;
+}
+
+function pageItems(res: any): any[] {
+  return Array.isArray(res) ? res : (res?.items || []);
+}
 
 // Reads every gift for the given donors, a page at a time, so totals are
 // complete however many gifts a donor has.
-export async function loadGiftSummaries(entities, donorIds) {
-  const map = new Map();
+export async function loadGiftSummaries(entities: any, donorIds: string[], year = orgYear()) {
+  const map = new Map<string, any>();
   const unique = Array.from(new Set((donorIds || []).filter(Boolean)));
   unique.forEach((id) => map.set(id, emptySummary()));
-  const year = String(new Date().getFullYear());
 
   for (const part of chunkList(unique, 100)) {
-    let cursor;
-    for (let i = 0; i < 100; i++) {
+    let cursor: string | undefined;
+    for (let i = 0; i < 200; i++) {
       const page = await entities.Donation.filter(
         { donor_id: { $in: part } },
         { limit: 500, ...(cursor ? { cursor } : {}) }
       );
-      const items = Array.isArray(page) ? page : (page.items || []);
+      const items = pageItems(page);
       for (const gift of items) {
         const s = map.get(gift.donor_id);
         if (!s) continue;
         const amount = Number(gift.amount) || 0;
+        const status = gift.status || 'received';
+        if (status === 'refunded') {
+          s.refundedTotal += amount;
+          continue;
+        }
+        if (gift.donation_type === 'in_kind') {
+          s.inKindTotal += Number(gift.in_kind_value ?? amount) || 0;
+          continue;
+        }
+        if (gift.donation_type === 'pledge') {
+          s.pledgeTotal += amount;
+          continue;
+        }
+        if (status !== 'received') continue; // pending / failed
         s.count += 1;
         s.total += amount;
         if (amount > s.largest) s.largest = amount;
-        const date = gift.donation_date || '';
+        const date = String(gift.donation_date || '').slice(0, 10);
         if (date) {
-          if (String(date).slice(0, 4) === year) s.thisYear += amount;
+          if (date.slice(0, 4) === year) s.thisYear += amount;
           if (!s.firstDate || date < s.firstDate) s.firstDate = date;
           if (!s.lastDate || date > s.lastDate) {
             s.lastDate = date;
@@ -54,77 +120,148 @@ export async function loadGiftSummaries(entities, donorIds) {
           }
         }
       }
-      cursor = page.next_cursor;
-      if (!cursor || !page.has_more) break;
+      cursor = page?.next_cursor;
+      if (!cursor || !page?.has_more) break;
     }
   }
   return map;
 }
 
-// Recalculates and saves the summary fields for the given donors. Safe to run
-// repeatedly — it only ever writes values derived from the gift records.
-export async function recalcDonorSummaries(entities, donorIds) {
-  const ids = Array.from(new Set((donorIds || []).filter(Boolean)));
-  if (!ids.length) return 0;
-
-  const summaries = await loadGiftSummaries(entities, ids);
-  const donors = [];
+async function loadDonorsByIds(entities: any, ids: string[]) {
+  const donors: any[] = [];
   for (const part of chunkList(ids, 100)) {
     const page = await entities.Donor.filter({ id: { $in: part } }, { limit: 500 });
-    const items = Array.isArray(page) ? page : (page.items || []);
-    donors.push(...items);
+    donors.push(...pageItems(page));
+  }
+  return donors;
+}
+
+function hasHistoricalValue(donor: any) {
+  return (Number(donor.imported_total) || 0) > 0
+    || (Number(donor.historical_total) || 0) > 0
+    || (Number(donor.historical_estimated_total) || 0) > 0
+    || (Number(donor.confirmed_historical_total) || 0) > 0;
+}
+
+function buildPatch(donor: any, s: any, now: string, year: string) {
+  const recordedTotal = round2(s.total);
+  const patch: any = {
+    id: donor.id,
+    recorded_total: recordedTotal,
+    recorded_gift_count: s.count,
+    recorded_first_date: s.firstDate,
+    recorded_last_date: s.lastDate,
+    recorded_this_year: round2(s.thisYear),
+    recorded_year: year,
+    recorded_largest: round2(s.largest),
+    recorded_last_campaign: s.lastCampaign,
+    recorded_pledge_total: round2(s.pledgeTotal),
+    recorded_in_kind_total: round2(s.inKindTotal),
+    recorded_refunded_total: round2(s.refundedTotal),
+    summary_updated_at: now,
+  };
+  // First-time giver moves prospect -> new, but only when no imported or
+  // historical giving suggests they gave before recorded gifts began.
+  if (recordedTotal > 0 && !hasHistoricalValue(donor) && (!donor.giving_level || donor.giving_level === 'prospect')) {
+    patch.giving_level = 'new';
+  }
+  return patch;
+}
+
+// Recalculates and saves the recorded summary fields for the given donors.
+// Only ever writes values derived from the gift records: original imported
+// values and reconciliation decisions are never touched. Concurrent writers are
+// detected through summary_updated_at; a donor changed by another recalculation
+// mid-run is recalculated again rather than overwritten with a stale result.
+export async function recalcDonorSummaries(entities: any, donorIds: string[], opts: { maxAttempts?: number } = {}) {
+  const ids = Array.from(new Set((donorIds || []).filter(Boolean)));
+  if (!ids.length) return 0;
+  const maxAttempts = Math.max(1, Math.min(5, opts.maxAttempts || 3));
+  const year = orgYear();
+  let pending = ids;
+  let updated = 0;
+
+  for (let attempt = 0; attempt < maxAttempts && pending.length; attempt++) {
+    const donors = await loadDonorsByIds(entities, pending);
+    if (!donors.length) break;
+    const summaries = await loadGiftSummaries(entities, donors.map((d) => d.id), year);
+    const now = new Date().toISOString();
+    const snapshot = new Map<string, string>(donors.map((d) => [d.id, d.summary_updated_at || '']));
+    const patches = donors.map((donor) => buildPatch(donor, summaries.get(donor.id) || emptySummary(), now, year));
+
+    const fresh = await loadDonorsByIds(entities, donors.map((d) => d.id));
+    const freshById = new Map<string, any>(fresh.map((d) => [d.id, d]));
+    const safe: any[] = [];
+    const changed: string[] = [];
+    for (const p of patches) {
+      const current = freshById.get(p.id);
+      if (!current) continue;
+      if ((current.summary_updated_at || '') === (snapshot.get(p.id) || '')) safe.push(p);
+      else changed.push(p.id);
+    }
+    if (safe.length) {
+      for (const part of chunkList(safe, 100)) await entities.Donor.bulkUpdate(part);
+      updated += safe.length;
+    }
+    if (attempt === maxAttempts - 1 && changed.length) {
+      const finalPatches = patches.filter((p) => changed.includes(p.id));
+      for (const part of chunkList(finalPatches, 100)) await entities.Donor.bulkUpdate(part);
+      updated += finalPatches.length;
+      pending = [];
+    } else {
+      pending = changed;
+    }
+  }
+  return updated;
+}
+
+// Checks every donor's stored summary against the authoritative gift records.
+// With fix: true, repairs mismatches through recalcDonorSummaries. Returns the
+// ids that were verified correct so open sync issues can be resolved.
+export async function verifyDonorSummaries(entities: any, { fix = true } = {}) {
+  const donors: any[] = [];
+  let cursor: string | undefined;
+  for (let i = 0; i < 100; i++) {
+    const page = await entities.Donor.filter({}, { limit: 500, ...(cursor ? { cursor } : {}) });
+    donors.push(...pageItems(page));
+    cursor = page?.next_cursor;
+    if (!cursor || !page?.has_more) break;
   }
 
-  const now = new Date().toISOString();
-  const year = String(new Date().getFullYear());
-  const patches = donors.map((donor) => {
-    const s = summaries.get(donor.id) || emptySummary();
-    const recordedTotal = round2(s.total);
+  const year = orgYear();
+  const mismatched: string[] = [];
+  const failed: { donor_id: string; error: string }[] = [];
 
-    // One-time safe migration: if a legacy stored total is larger than the
-    // recorded gifts and no historical total has been set yet, keep the
-    // difference as historical imported giving instead of discarding it.
-    let historicalTotal = donor.historical_total;
-    const firstHistoricalRun = historicalTotal === undefined || historicalTotal === null;
-    if (firstHistoricalRun) {
-      const legacy = Number(donor.total_donated) || 0;
-      historicalTotal = legacy > recordedTotal ? round2(legacy - recordedTotal) : 0;
+  for (const part of chunkList(donors, 100)) {
+    const ids = part.map((d) => d.id);
+    const summaries = await loadGiftSummaries(entities, ids, year);
+    for (const donor of part) {
+      const s = summaries.get(donor.id) || emptySummary();
+      const expectedTotal = round2(s.total);
+      const expectedCount = s.count;
+      const staleYear = donor.recorded_year !== year;
+      const bad = Math.abs((Number(donor.recorded_total) || 0) - expectedTotal) > 0.005
+        || (Number(donor.recorded_gift_count) || 0) !== expectedCount
+        || (donor.recorded_first_date || '') !== s.firstDate
+        || (donor.recorded_last_date || '') !== s.lastDate
+        || (Number(donor.recorded_largest) || 0) !== round2(s.largest)
+        || (staleYear && (Number(donor.recorded_this_year) || 0) !== round2(s.thisYear));
+      if (bad) mismatched.push(donor.id);
     }
-    historicalTotal = Number(historicalTotal) || 0;
-
-    let status = donor.historical_status || 'none';
-    if (historicalTotal <= 0) status = 'none';
-    else if (status !== 'reconciled') status = 'unreconciled';
-
-    const patch = {
-      id: donor.id,
-      recorded_total: recordedTotal,
-      recorded_gift_count: s.count,
-      recorded_first_date: s.firstDate,
-      recorded_last_date: s.lastDate,
-      recorded_this_year: round2(s.thisYear),
-      recorded_year: year,
-      recorded_largest: round2(s.largest),
-      recorded_last_campaign: s.lastCampaign,
-      summary_updated_at: now,
-      historical_total: historicalTotal,
-      historical_status: status,
-    };
-    if (firstHistoricalRun && historicalTotal > 0) {
-      patch.historical_first_date = donor.first_donation_date || '';
-      patch.historical_last_date = donor.last_donation_date || '';
-    }
-
-    // A first-time giver moves from prospect to new — but only when there is no
-    // historical giving suggesting they gave before recorded gifts began.
-    if (recordedTotal > 0 && historicalTotal <= 0 && (!donor.giving_level || donor.giving_level === 'prospect')) {
-      patch.giving_level = 'new';
-    }
-    return patch;
-  });
-
-  for (const part of chunkList(patches, 100)) {
-    await entities.Donor.bulkUpdate(part);
   }
-  return patches.length;
+
+  let repaired = 0;
+  if (fix && mismatched.length) {
+    for (const part of chunkList(mismatched, 100)) {
+      try {
+        repaired += await recalcDonorSummaries(entities, part);
+      } catch (e) {
+        for (const id of part) failed.push({ donor_id: id, error: String(e?.message || e).slice(0, 200) });
+      }
+    }
+  }
+
+  const failedIds = new Set(failed.map((f) => f.donor_id));
+  const verified = donors.map((d) => d.id).filter((id) => !mismatched.includes(id));
+  return { checked: donors.length, mismatched: mismatched.length, repaired, failed, verified };
 }

@@ -1,4 +1,5 @@
 import { recalcDonorSummaries } from './donorSummary.ts';
+import { logSyncIssue } from './donorAccess.ts';
 
 // Donor and gift bookkeeping for online campaign gifts. Shared by the checkout
 // (which opens the payment) and the Stripe webhook (which records the gift once
@@ -69,6 +70,7 @@ export async function recordCampaignGift(base44, {
     amount: Number(amount),
     donation_date: new Date().toISOString().slice(0, 10),
     donation_type: frequency === 'monthly' ? 'recurring_monthly' : 'one_time',
+    status: 'received',
     campaign_id: campaignId,
     campaign_name: campaignName,
     pillar_id: pillarId || '',
@@ -85,6 +87,19 @@ export async function recordCampaignGift(base44, {
       : 'Paid online on the campaign page.',
   });
 
-  await recalcDonorSummaries(base44.asServiceRole.entities, [donor.id]);
+  // The gift is already recorded from a verified payment. If the summary
+  // recalculation fails, record an administrator-visible issue so the periodic
+  // integrity check repairs it — never fail or duplicate the payment.
+  try {
+    await recalcDonorSummaries(base44.asServiceRole.entities, [donor.id]);
+  } catch (error) {
+    console.error('recordCampaignGift: donor summary recalc failed', donor.id, error?.message || error);
+    await logSyncIssue(base44.asServiceRole, {
+      donor_id: donor.id,
+      donor_name: donorName,
+      issue_type: 'recalc_failed',
+      details: `Online gift summary update failed: ${error?.message || error}`,
+    });
+  }
   return donation;
 }

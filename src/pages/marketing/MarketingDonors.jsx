@@ -11,7 +11,7 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Plus, Search, Users, DollarSign, TrendingUp, Heart } from 'lucide-react';
 import { fetchAllDonations } from '@/lib/donorDonations';
-import { recalcDonorTotals } from '@/lib/donorTotals';
+import { sumReceivedFinancial } from '@/lib/donationMath';
 
 const GIVING_LEVELS = {
   prospect: { label: 'Prospect', color: 'bg-gray-100 text-gray-700' },
@@ -166,9 +166,14 @@ export default function MarketingDonors() {
   });
 
   const saveDonation = useMutation({
-    mutationFn: d => base44.entities.Donation.create(d),
-    onSuccess: async (_, vars) => {
-      await recalcDonorTotals(vars.donor_id);
+    mutationFn: async (d) => {
+      const res = await base44.functions.invoke('donorGift', { action: 'create', donation: d });
+      return res.data;
+    },
+    onSuccess: (data) => {
+      if (data?.summary_sync === 'failed') {
+        window.alert('The gift was saved, but the donor summary could not be updated automatically. An administrator has been notified and the nightly check will repair it.');
+      }
       qc.invalidateQueries(['donations']); qc.invalidateQueries(['donors']); setDonationDonor(null);
     }
   });
@@ -181,7 +186,7 @@ export default function MarketingDonors() {
   });
 
   const totalDonors = donors.length;
-  const totalRaised = donations.reduce((s, d) => s + (d.amount || 0), 0);
+  const totalRaised = sumReceivedFinancial(donations);
   const recurringDonors = donors.filter(d => d.giving_level === 'recurring').length;
   const majorDonors = donors.filter(d => d.giving_level === 'major').length;
 
@@ -247,7 +252,7 @@ export default function MarketingDonors() {
                 </div>
                 <div className="text-right space-y-1">
                   <Badge className={GIVING_LEVELS[donor.giving_level]?.color || ''}>{GIVING_LEVELS[donor.giving_level]?.label}</Badge>
-                  <p className="text-sm font-semibold">${(donor.total_donated || 0).toLocaleString()}</p>
+                  <p className="text-sm font-semibold">${(donor.recorded_total || 0).toLocaleString()}</p>
                 </div>
               </CardContent>
             </Card>
@@ -271,8 +276,8 @@ export default function MarketingDonors() {
                 <div className="text-sm space-y-1">
                   {selectedDonor.email && <p><span className="text-muted-foreground">Email:</span> {selectedDonor.email}</p>}
                   {selectedDonor.phone && <p><span className="text-muted-foreground">Phone:</span> {selectedDonor.phone}</p>}
-                  <p><span className="text-muted-foreground">Total Given:</span> <strong>${(selectedDonor.total_donated || 0).toLocaleString()}</strong></p>
-                  {selectedDonor.last_donation_date && <p><span className="text-muted-foreground">Last Gift:</span> {selectedDonor.last_donation_date}</p>}
+                  <p><span className="text-muted-foreground">Total Given:</span> <strong>${(selectedDonor.recorded_total || 0).toLocaleString()}</strong></p>
+                  {selectedDonor.recorded_last_date && <p><span className="text-muted-foreground">Last Gift:</span> {selectedDonor.recorded_last_date}</p>}
                 </div>
                 <div>
                   <p className="text-xs font-semibold text-muted-foreground mb-2">DONATION HISTORY</p>

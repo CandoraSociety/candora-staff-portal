@@ -1,11 +1,15 @@
 // Summarises each donor's recorded gifts so the donor database can show giving
 // history (gift count, lifetime, this year, last gift) alongside the donor.
+import { isReceivedFinancialGift } from '@/lib/donationMath';
+import { orgYear } from '@/lib/orgDate';
+
 export function buildGivingStats(donations = []) {
-  const year = String(new Date().getFullYear());
+  const year = orgYear();
   const map = {};
 
   donations.forEach((gift) => {
     if (!gift?.donor_id) return;
+    if (!isReceivedFinancialGift(gift)) return;
     const s = map[gift.donor_id] || (map[gift.donor_id] = {
       count: 0,
       total: 0,

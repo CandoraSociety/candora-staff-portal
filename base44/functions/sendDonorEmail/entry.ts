@@ -1,6 +1,7 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
 import { sendSystemEmail } from '../../shared/systemMail.ts';
 import { shell, paragraph } from '../../shared/systemEmailHtml.ts';
+import { isDonorAdmin, hasModuleAccess, DONOR_MODULE } from '../../shared/donorAccess.ts';
 
 // Staff writing to donors from the Donor Management portal. Each donor gets
 // their own copy of the same message, sent through the organization's own
@@ -15,6 +16,9 @@ export default async function (req) {
     const base44 = createClientFromRequest(req);
     const user = await base44.auth.me().catch((e) => (e.status === 401 ? null : Promise.reject(e)));
     if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
+    if (!isDonorAdmin(user) && !(await hasModuleAccess(base44.asServiceRole, user, DONOR_MODULE))) {
+      return Response.json({ error: 'You do not have permission to email donors.' }, { status: 403 });
+    }
 
     const body = await req.json().catch(() => ({}));
     const subject = String(body.subject || '').trim();

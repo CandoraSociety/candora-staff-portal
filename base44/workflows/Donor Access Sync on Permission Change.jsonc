@@ -1,0 +1,40 @@
+{
+  "definition": {
+    "document": {
+      "dsl": "1.0.0",
+      "name": "donor_access_sync_on_permission_change",
+      "version": "1.0",
+      "namespace": "base44"
+    },
+    "do": [
+      {
+        "sync_access": {
+          "call": "invoke_backend_function",
+          "with": {
+            "function_name": "syncDonorAccess",
+            "args": {}
+          },
+          "then": "end",
+          "x-base44": {
+            "title": "Sync donor and finance access",
+            "description": "From current portal permissions"
+          }
+        }
+      }
+    ]
+  },
+  "description": "Whenever a module permission changes, re-syncs the donor and finance access flags on user records so the donor and gift data-access rules follow the portal permission architecture immediately.",
+  "trigger": {
+    "condition": null,
+    "config": {
+      "trigger_type": "entity",
+      "events": [
+        "create",
+        "update",
+        "delete"
+      ],
+      "entity_name": "AccessPermission"
+    }
+  },
+  "name": "Donor Access Sync on Permission Change"
+}

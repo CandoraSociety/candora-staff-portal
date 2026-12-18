@@ -9,6 +9,8 @@ import { Badge } from '@/components/ui/badge';
 import { Users, HandCoins, Target, TrendingUp, ArrowRight } from 'lucide-react';
 import { GIVING_LEVELS, formatMoney, formatMoneyExact } from '@/lib/donorConstants';
 import { fetchAllDonations } from '@/lib/donorDonations';
+import { isReceivedFinancialGift } from '@/lib/donationMath';
+import { oneYearAgoOrgDate } from '@/lib/orgDate';
 
 const Stat = ({ label, value, icon: Icon, hint }) => (
   <Card>
@@ -28,11 +30,7 @@ export default function DonorsDashboard() {
   const { data: donorCount = 0 } = useQuery({ queryKey: ['donors', 'count'], queryFn: () => base44.entities.Donor.count({}) });
   const { data: activeDonorCount = 0 } = useQuery({
     queryKey: ['donors', 'active-count'],
-    queryFn: () => {
-      const cutoff = new Date();
-      cutoff.setFullYear(cutoff.getFullYear() - 1);
-      return base44.entities.Donor.count({ recorded_last_date: { $gte: cutoff.toISOString().slice(0, 10) } });
-    },
+    queryFn: () => base44.entities.Donor.count({ recorded_last_date: { $gte: oneYearAgoOrgDate() } }),
   });
   const { data: topDonors = [] } = useQuery({
     queryKey: ['donors', 'top'],
@@ -42,24 +40,27 @@ export default function DonorsDashboard() {
   const { data: campaigns = [] } = useQuery({ queryKey: ['donation-campaigns'], queryFn: () => base44.entities.DonationCampaign.list('-created_date') });
 
   const year = moment().year();
-  const totalRaised = donations.reduce((sum, d) => sum + (Number(d.amount) || 0), 0);
-  const ytd = donations
+  // Received financial gifts only — same definition as the donor summaries
+  // (excludes in-kind gifts, pledges, refunded, pending and failed payments).
+  const receivedDonations = donations.filter(isReceivedFinancialGift);
+  const totalRaised = receivedDonations.reduce((sum, d) => sum + (Number(d.amount) || 0), 0);
+  const ytd = receivedDonations
     .filter((d) => d.donation_date && moment(d.donation_date).year() === year)
     .reduce((sum, d) => sum + (Number(d.amount) || 0), 0);
-  const thisMonth = donations
+  const thisMonth = receivedDonations
     .filter((d) => d.donation_date && moment(d.donation_date).isSame(moment(), 'month'))
     .reduce((sum, d) => sum + (Number(d.amount) || 0), 0);
   const activeDonors = activeDonorCount;
 
   const monthly = Array.from({ length: 12 }).map((_, i) => {
     const month = moment().subtract(11 - i, 'months');
-    const total = donations
+    const total = receivedDonations
       .filter((d) => d.donation_date && moment(d.donation_date).isSame(month, 'month'))
       .reduce((sum, d) => sum + (Number(d.amount) || 0), 0);
     return { month: month.format('MMM'), total };
   });
 
-  const recent = donations.slice(0, 6);
+  const recent = receivedDonations.slice(0, 6);
   const activeCampaigns = campaigns.filter((c) => c.is_active);
 
   const levelCounts = Object.keys(GIVING_LEVELS).map((level) => ({
@@ -78,7 +79,7 @@ export default function DonorsDashboard() {
         <Stat label="Raised this year" value={formatMoney(ytd)} icon={TrendingUp} hint={`${year} to date`} />
         <Stat label="This month" value={formatMoney(thisMonth)} icon={HandCoins} hint={moment().format('MMMM')} />
         <Stat label="Donors" value={donorCount} icon={Users} hint={`${activeDonors} gave in the last 12 months`} />
-        <Stat label="All-time giving" value={formatMoney(totalRaised)} icon={Target} hint={`${donations.length} gifts recorded`} />
+        <Stat label="All-time giving" value={formatMoney(totalRaised)} icon={Target} hint={`${receivedDonations.length} gifts recorded`} />
       </div>
 
       <div className="grid lg:grid-cols-3 gap-4">

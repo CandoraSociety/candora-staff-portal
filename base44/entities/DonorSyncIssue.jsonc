@@ -1,0 +1,139 @@
+{
+  "name": "DonorSyncIssue",
+  "type": "object",
+  "description": "One unresolved donor summary synchronization problem, recorded when a summary recalculation fails or the periodic integrity check finds a donor whose stored summary no longer matches the gift records. Visible to administrators only; resolved automatically when the repair succeeds.",
+  "properties": {
+    "donor_id": {
+      "type": "string"
+    },
+    "donor_name": {
+      "type": "string"
+    },
+    "issue_type": {
+      "type": "string",
+      "enum": [
+        "recalc_failed",
+        "summary_mismatch",
+        "stale_year"
+      ],
+      "enumColors": [
+        "red",
+        "yellow",
+        "blue"
+      ]
+    },
+    "details": {
+      "type": "string",
+      "description": "Short technical detail for administrators"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "open",
+        "resolved"
+      ],
+      "enumColors": [
+        "red",
+        "green"
+      ],
+      "default": "open"
+    },
+    "detected_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "last_checked_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "resolved_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "resolved_by_name": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "issue_type",
+    "status"
+  ],
+  "rls": {
+    "read": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "super_admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "executive_director"
+          }
+        }
+      ]
+    },
+    "create": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "super_admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "executive_director"
+          }
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "super_admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "executive_director"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "super_admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "executive_director"
+          }
+        }
+      ]
+    }
+  }
+}

@@ -62,6 +62,7 @@ export const PORTAL_MODULES = [
   { id: 'archives',         label: 'Candora Archives',                route: '/archives' },
   { id: 'winter-wonderland', label: 'Winter Wonderland',              route: '/winter-wonderland' },
   { id: 'finance',           label: 'Finance',                           route: '/finance' },
+  { id: 'donors',            label: 'Donor Management',                  route: '/donors' },
 ];
 
 export const TIER_PRESETS = DEFAULT_TIER_PORTAL_ACCESS;

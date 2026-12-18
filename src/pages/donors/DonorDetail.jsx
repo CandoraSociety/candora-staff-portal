@@ -11,7 +11,8 @@ import { ArrowLeft, Plus, Pencil, Trash2, UserX, UserCheck } from 'lucide-react'
 import DonorDialog from '@/components/donors/DonorDialog';
 import DonationDialog from '@/components/donors/DonationDialog';
 import { GIVING_LEVELS, DONOR_TYPES, formatMoney, formatMoneyExact, labelFor, donorName } from '@/lib/donorConstants';
-import { recalcDonorTotals } from '@/lib/donorTotals';
+import DonorHistoricalSection from '@/components/donors/DonorHistoricalSection';
+import { donorThisYear } from '@/lib/orgDate';
 
 const GIFTS_PAGE_SIZE = 100;
 
@@ -46,10 +47,13 @@ export default function DonorDetail() {
 
   const removeGift = useMutation({
     mutationFn: async (gift) => {
-      await base44.entities.Donation.delete(gift.id);
-      await recalcDonorTotals(gift.donor_id);
+      const res = await base44.functions.invoke('donorGift', { action: 'delete', donation_id: gift.id });
+      return res.data;
     },
-    onSuccess: () => {
+    onSuccess: (data) => {
+      if (data?.summary_sync === 'failed') {
+        window.alert('The gift was deleted, but the donor summary could not be updated automatically. An administrator has been notified and the nightly check will repair it.');
+      }
       qc.invalidateQueries({ queryKey: ['donations'] });
       qc.invalidateQueries({ queryKey: ['donor', id] });
       qc.invalidateQueries({ queryKey: ['donors'] });
@@ -66,14 +70,6 @@ export default function DonorDetail() {
 
   const toggleContact = useMutation({
     mutationFn: () => base44.entities.Donor.update(id, { do_not_contact: !donor?.do_not_contact }),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['donor', id] });
-      qc.invalidateQueries({ queryKey: ['donors'] });
-    },
-  });
-
-  const markReconciled = useMutation({
-    mutationFn: () => base44.entities.Donor.update(id, { historical_status: 'reconciled' }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['donor', id] });
       qc.invalidateQueries({ queryKey: ['donors'] });
@@ -106,22 +102,20 @@ export default function DonorDetail() {
   // from an earlier donor list is shown separately and never added to it.
   const recordedTotal = Number(donor.recorded_total) || 0;
   const recordedCount = Number(donor.recorded_gift_count) || 0;
-  const recordedThisYear = donor.recorded_year === String(new Date().getFullYear())
-    ? Number(donor.recorded_this_year) || 0
-    : 0;
-  const historicalTotal = Number(donor.historical_total) || 0;
-  const historicalStatus = donor.historical_status || 'none';
-  const listFirstDate = donor.historical_first_date || '';
-  const listLastDate = donor.historical_last_date || '';
-  const hasHistorical = historicalTotal > 0 || Boolean(listFirstDate || listLastDate);
+  const recordedThisYear = donorThisYear(donor);
+  const recordedPledges = Number(donor.recorded_pledge_total) || 0;
+  const recordedInKind = Number(donor.recorded_in_kind_total) || 0;
+  const recordedRefunded = Number(donor.recorded_refunded_total) || 0;
 
   const detailStats = [
-    { label: 'Lifetime giving (all time)', value: formatMoney(recordedTotal) },
-    ...(hasHistorical ? [{ label: 'Historical imported giving (kept separate)', value: formatMoney(historicalTotal) }] : []),
+    { label: 'Lifetime giving (received gifts)', value: formatMoney(recordedTotal) },
     { label: 'Gifts recorded', value: recordedCount },
     { label: 'Giving this year', value: formatMoney(recordedThisYear) },
     { label: 'First gift', value: donor.recorded_first_date ? moment(donor.recorded_first_date).format('MMM D, YYYY') : '—' },
     { label: 'Last gift', value: donor.recorded_last_date ? moment(donor.recorded_last_date).format('MMM D, YYYY') : '—' },
+    ...(recordedPledges > 0 ? [{ label: 'Outstanding pledges (not in total)', value: formatMoney(recordedPledges) }] : []),
+    ...(recordedInKind > 0 ? [{ label: 'In-kind gifts (not in total)', value: formatMoney(recordedInKind) }] : []),
+    ...(recordedRefunded > 0 ? [{ label: 'Refunded gifts (not in total)', value: formatMoney(recordedRefunded) }] : []),
   ];
 
   return (
@@ -175,29 +169,7 @@ export default function DonorDetail() {
         ))}
       </div>
 
-      {hasHistorical && (
-        <div className="flex flex-wrap items-start justify-between gap-3 rounded-lg border px-4 py-3">
-          <div className="space-y-1">
-            <div className="text-sm font-semibold">
-              Historical giving from an imported donor list
-              {historicalStatus === 'reconciled'
-                ? <Badge className="ml-2 bg-emerald-100 text-emerald-700">Reconciled</Badge>
-                : <Badge className="ml-2 bg-amber-100 text-amber-800">Needs review</Badge>}
-            </div>
-            <p className="text-sm text-muted-foreground">
-              {formatMoney(historicalTotal)} recorded before the donor database, with gift dates from
-              {' '}{listFirstDate ? moment(listFirstDate).format('MMM D, YYYY') : '—'} to {listLastDate ? moment(listLastDate).format('MMM D, YYYY') : '—'}.
-              These amounts are shown separately and are not added to recorded giving, because some of them may already be among the recorded gifts.
-            </p>
-            {donor.historical_note && <p className="text-sm">{donor.historical_note}</p>}
-          </div>
-          {historicalStatus !== 'reconciled' && (
-            <Button variant="outline" size="sm" onClick={() => markReconciled.mutate()} disabled={markReconciled.isPending}>
-              Mark as reconciled
-            </Button>
-          )}
-        </div>
-      )}
+      <DonorHistoricalSection donor={donor} />
 
       <div className="grid lg:grid-cols-3 gap-4">
         <Card>

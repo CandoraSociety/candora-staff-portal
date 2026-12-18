@@ -6,6 +6,7 @@ import {
   ChevronLeft, ChevronRight, LogOut, Menu
 } from 'lucide-react';
 import LogoutConfirmationDialog from '@/components/auth/LogoutConfirmationDialog';
+import ModuleGate from '@/components/shared/ModuleGate';
 
 const NAV = [
   { label: 'Dashboard', icon: LayoutDashboard, path: '/donors' },
@@ -91,40 +92,42 @@ export default function DonorsLayout() {
   );
 
   return (
-    <div className="flex h-screen overflow-hidden bg-background">
-      <div className={`hidden md:flex flex-col flex-shrink-0 transition-all duration-200 bg-sidebar ${collapsed ? 'w-[72px]' : 'w-60'}`}>
-        <SidebarContent />
-        <button
-          onClick={() => setCollapsed(!collapsed)}
-          className="absolute hidden md:flex items-center justify-center w-6 h-6 rounded-full bg-background border border-border shadow-sm"
-          style={{ top: '50%', transform: 'translateY(-50%)', left: collapsed ? 60 : 228, zIndex: 20 }}
-        >
-          {collapsed ? <ChevronRight className="w-3 h-3" /> : <ChevronLeft className="w-3 h-3" />}
-        </button>
-      </div>
-
-      {mobileOpen && (
-        <div className="fixed inset-0 z-40 md:hidden">
-          <div className="absolute inset-0 bg-black/50" onClick={() => setMobileOpen(false)} />
-          <div className="relative w-60 h-full"><SidebarContent /></div>
+    <ModuleGate moduleId="donors">
+      <div className="flex h-screen overflow-hidden bg-background">
+        <div className={`hidden md:flex flex-col flex-shrink-0 transition-all duration-200 bg-sidebar ${collapsed ? 'w-[72px]' : 'w-60'}`}>
+          <SidebarContent />
+          <button
+            onClick={() => setCollapsed(!collapsed)}
+            className="absolute hidden md:flex items-center justify-center w-6 h-6 rounded-full bg-background border border-border shadow-sm"
+            style={{ top: '50%', transform: 'translateY(-50%)', left: collapsed ? 60 : 228, zIndex: 20 }}
+          >
+            {collapsed ? <ChevronRight className="w-3 h-3" /> : <ChevronLeft className="w-3 h-3" />}
+          </button>
         </div>
-      )}
 
-      <div className="flex-1 flex flex-col overflow-hidden">
-        <header className="flex items-center gap-3 px-4 py-3 border-b bg-background md:hidden">
-          <button onClick={() => setMobileOpen(true)}><Menu className="w-5 h-5" /></button>
-          <span className="font-semibold text-sm">Donor Management</span>
-        </header>
-        <main className="flex-1 overflow-y-auto">
-          <Outlet />
-        </main>
+        {mobileOpen && (
+          <div className="fixed inset-0 z-40 md:hidden">
+            <div className="absolute inset-0 bg-black/50" onClick={() => setMobileOpen(false)} />
+            <div className="relative w-60 h-full"><SidebarContent /></div>
+          </div>
+        )}
+
+        <div className="flex-1 flex flex-col overflow-hidden">
+          <header className="flex items-center gap-3 px-4 py-3 border-b bg-background md:hidden">
+            <button onClick={() => setMobileOpen(true)}><Menu className="w-5 h-5" /></button>
+            <span className="font-semibold text-sm">Donor Management</span>
+          </header>
+          <main className="flex-1 overflow-y-auto">
+            <Outlet />
+          </main>
+        </div>
+
+        <LogoutConfirmationDialog
+          open={showLogout}
+          onOpenChange={setShowLogout}
+          onConfirm={() => { setShowLogout(false); logout('/login'); }}
+        />
       </div>
-
-      <LogoutConfirmationDialog
-        open={showLogout}
-        onOpenChange={setShowLogout}
-        onConfirm={() => { setShowLogout(false); logout('/login'); }}
-      />
-    </div>
+    </ModuleGate>
   );
 }

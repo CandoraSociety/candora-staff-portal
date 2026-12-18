@@ -12,8 +12,8 @@ import { Plus, Search, CheckCircle2, Pencil, Trash2, Upload } from 'lucide-react
 import DonationDialog from '@/components/donors/DonationDialog';
 import CanadaHelpsImportDialog from '@/components/donors/CanadaHelpsImportDialog';
 import { formatMoneyExact, labelFor, DONATION_TYPES, PAYMENT_METHODS } from '@/lib/donorConstants';
-import { recalcDonorTotals } from '@/lib/donorTotals';
 import { fetchAllDonations } from '@/lib/donorDonations';
+import { sumReceivedFinancial } from '@/lib/donationMath';
 
 export default function Donations() {
   const qc = useQueryClient();
@@ -47,14 +47,17 @@ export default function Donations() {
     return matchesSearch && matchesYear && matchesCampaign;
   });
 
-  const total = filtered.reduce((sum, d) => sum + (Number(d.amount) || 0), 0);
+  const total = sumReceivedFinancial(filtered);
 
   const removeGift = useMutation({
     mutationFn: async (gift) => {
-      await base44.entities.Donation.delete(gift.id);
-      await recalcDonorTotals(gift.donor_id);
+      const res = await base44.functions.invoke('donorGift', { action: 'delete', donation_id: gift.id });
+      return res.data;
     },
-    onSuccess: () => {
+    onSuccess: (data) => {
+      if (data?.summary_sync === 'failed') {
+        window.alert('The gift was deleted, but the donor summary could not be updated automatically. An administrator has been notified and the nightly check will repair it.');
+      }
       qc.invalidateQueries({ queryKey: ['donations'] });
       qc.invalidateQueries({ queryKey: ['donors'] });
     },

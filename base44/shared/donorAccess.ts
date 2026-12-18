@@ -1,0 +1,168 @@
+// Donor management authorization, built on the app's existing portal permission
+// architecture (individual AccessPermission overrides, tier portal access and
+// the platform admin role). Used by backend functions to decide who may read or
+// change donor records, and to keep the User flags the entity access rules rely
+// on in sync with those permissions.
+
+export const DONOR_MODULE = 'donors';
+export const FINANCE_MODULE = 'finance';
+export const ADMIN_ROLES = ['admin', 'super_admin', 'executive_director'];
+
+export function isDonorAdmin(user: any) {
+  return !!user && ADMIN_ROLES.includes(user?.role);
+}
+
+function pageItems(res: any): any[] {
+  return Array.isArray(res) ? res : (res?.items || []);
+}
+
+// Works out which portal modules a user may access, following the same rules as
+// the portal access control: admin sees everything; an individual override
+// (allow or deny) decides first; otherwise the user's position type (org_tier)
+// may grant the module through OrgSettings.tier_portal_access. Deny always wins.
+export async function resolveUserModules(svc: any, user: any): Promise<Set<string>> {
+  const modules = new Set<string>();
+  if (!user) return modules;
+
+  let settings: any = {};
+  try {
+    const list = pageItems(await svc.entities.OrgSettings.list());
+    settings = list[0] || {};
+  } catch (e) {
+    console.log('donorAccess: org settings read failed', e?.message || e);
+  }
+
+  const ownerEmail = String(settings?.owner_email || '').toLowerCase();
+  if (ownerEmail && String(user.email || '').toLowerCase() === ownerEmail) {
+    return new Set(['*']);
+  }
+  if (isDonorAdmin(user)) return new Set(['*']);
+
+  const allow = new Set<string>();
+  const deny = new Set<string>();
+
+  const identifiers = [user.email, user.id].filter(Boolean);
+  if (identifiers.length) {
+    try {
+      const perms = pageItems(await svc.entities.AccessPermission.filter({
+        target_type: 'module',
+        is_active: true,
+        scope_type: 'individual',
+        scope_value: { $in: identifiers },
+      }));
+      for (const p of perms) {
+        if (!p?.target_id) continue;
+        if (p.permission === 'deny') deny.add(p.target_id);
+        else if (p.permission === 'allow') allow.add(p.target_id);
+      }
+    } catch (e) {
+      console.log('donorAccess: permission read failed', e?.message || e);
+    }
+  }
+
+  const tierAccess = new Set<string>();
+  try {
+    const emps = pageItems(await svc.entities.Employee.filter({ email: user.email }));
+    const orgTier = emps[0]?.org_tier;
+    if (orgTier) {
+      const allowed = settings?.tier_portal_access?.[orgTier] || [];
+      for (const m of allowed) tierAccess.add(m);
+    }
+  } catch (e) {
+    console.log('donorAccess: employee tier read failed', e?.message || e);
+  }
+
+  for (const m of new Set([...allow, ...tierAccess, ...deny])) {
+    if (deny.has(m)) continue;
+    if (allow.has(m) || tierAccess.has(m)) modules.add(m);
+  }
+  return modules;
+}
+
+export async function hasModuleAccess(svc: any, user: any, moduleId: string) {
+  if (!user) return false;
+  if (isDonorAdmin(user)) return true;
+  const modules = await resolveUserModules(svc, user);
+  return modules.has('*') || modules.has(moduleId);
+}
+
+export async function hasDonorAccess(svc: any, user: any) {
+  return hasModuleAccess(svc, user, DONOR_MODULE);
+}
+
+// Keeps the User flags (donor_access / finance_access) the entity access rules
+// check in step with the permission architecture. Runs with the service role;
+// the User fields are locked so users cannot change them themselves.
+export async function syncAccessFlags(svc: any) {
+  const users = pageItems(await svc.entities.User.list());
+  let updated = 0;
+  let failed = 0;
+  for (const u of users) {
+    try {
+      const modules = await resolveUserModules(svc, u);
+      const all = modules.has('*');
+      const donor_access = all || modules.has(DONOR_MODULE);
+      const finance_access = all || modules.has(FINANCE_MODULE);
+      if (!!u.donor_access !== donor_access || !!u.finance_access !== finance_access) {
+        await svc.entities.User.update(u.id, { donor_access, finance_access });
+        updated += 1;
+      }
+    } catch (e) {
+      failed += 1;
+      console.log('syncAccessFlags: failed for user', u.id, e?.message || e);
+    }
+  }
+  return { checked: users.length, updated, failed };
+}
+
+// Records (or reopens) an administrator-visible synchronization issue for a
+// donor, so a failed recalculation is never silently lost.
+export async function logSyncIssue(svc: any, { donor_id, donor_name, issue_type, details }: any) {
+  if (!donor_id) return;
+  try {
+    const existing = pageItems(await svc.entities.DonorSyncIssue.filter({
+      donor_id,
+      issue_type,
+      status: 'open',
+    }));
+    if (existing.length) {
+      await svc.entities.DonorSyncIssue.update(existing[0].id, {
+        last_checked_at: new Date().toISOString(),
+        details: String(details || '').slice(0, 500),
+      });
+      return;
+    }
+    await svc.entities.DonorSyncIssue.create({
+      donor_id,
+      donor_name: String(donor_name || '').slice(0, 200),
+      issue_type,
+      details: String(details || '').slice(0, 500),
+      status: 'open',
+      detected_at: new Date().toISOString(),
+      last_checked_at: new Date().toISOString(),
+    });
+  } catch (e) {
+    console.log('logSyncIssue failed:', e?.message || e);
+  }
+}
+
+export async function resolveSyncIssues(svc: any, donorIds: string[], byName: string) {
+  if (!donorIds?.length) return 0;
+  let resolved = 0;
+  try {
+    const open = pageItems(await svc.entities.DonorSyncIssue.filter({ status: 'open' }));
+    const ids = new Set(donorIds);
+    for (const issue of open) {
+      if (!ids.has(issue.donor_id)) continue;
+      await svc.entities.DonorSyncIssue.update(issue.id, {
+        status: 'resolved',
+        resolved_at: new Date().toISOString(),
+        resolved_by_name: byName || 'Automatic verification',
+      });
+      resolved += 1;
+    }
+  } catch (e) {
+    console.log('resolveSyncIssues failed:', e?.message || e);
+  }
+  return resolved;
+}

@@ -1,0 +1,61 @@
+{
+  "definition": {
+    "document": {
+      "dsl": "1.0.0",
+      "name": "daily_donor_integrity_check",
+      "version": "1.0",
+      "namespace": "base44"
+    },
+    "do": [
+      {
+        "sync_access": {
+          "call": "invoke_backend_function",
+          "with": {
+            "function_name": "syncDonorAccess",
+            "args": {}
+          },
+          "then": "verify_summaries",
+          "x-base44": {
+            "title": "Sync donor and finance access",
+            "description": "From current portal permissions"
+          }
+        }
+      },
+      {
+        "verify_summaries": {
+          "call": "invoke_backend_function",
+          "with": {
+            "function_name": "verifyDonorSummaries",
+            "args": {
+              "fix": true
+            }
+          },
+          "then": "end",
+          "x-base44": {
+            "title": "Verify and repair donor summaries",
+            "description": "Against the gift records"
+          }
+        }
+      }
+    ]
+  },
+  "description": "Every night, keeps donor access flags in step with portal permissions and verifies every donor's stored giving summary against the gift records, repairing mismatches and recording any unresolved problem for administrators.",
+  "trigger": {
+    "condition": null,
+    "config": {
+      "trigger_type": "scheduled",
+      "events": [],
+      "schedule_mode": "recurring",
+      "cron_expression": "30 2 * * *",
+      "one_time_date": null,
+      "timezone": "America/Edmonton",
+      "interval_value": null,
+      "interval_unit": null,
+      "interval_anchor": null,
+      "ends_type": "never",
+      "ends_on_date": null,
+      "ends_after_count": null
+    }
+  },
+  "name": "Daily Donor Integrity Check"
+}
