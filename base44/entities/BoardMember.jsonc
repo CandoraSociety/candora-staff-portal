@@ -157,7 +157,7 @@
         },
         {
           "user_condition": {
-            "data.staff_access": true
+            "data.board_only": true
           }
         }
       ]
@@ -181,7 +181,7 @@
         },
         {
           "user_condition": {
-            "data.staff_access": true
+            "data.board_only": true
           }
         }
       ]
@@ -205,7 +205,7 @@
         },
         {
           "user_condition": {
-            "data.staff_access": true
+            "data.board_only": true
           }
         }
       ]
