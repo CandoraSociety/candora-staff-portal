@@ -13,11 +13,13 @@ export default function ReportsToDialog({ open, onOpenChange, employee }) {
   const [value, setValue] = useState(employee?.manager_email || 'none');
   const [dottedValue, setDottedValue] = useState(employee?.dotted_line_manager_email || 'none');
   const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
 
   useEffect(() => {
     if (open) {
       setValue(employee?.manager_email || 'none');
       setDottedValue(employee?.dotted_line_manager_email || 'none');
+      setError('');
     }
   }, [open, employee?.manager_email, employee?.dotted_line_manager_email]);
 
@@ -33,14 +35,22 @@ export default function ReportsToDialog({ open, onOpenChange, employee }) {
 
   const handleSave = async () => {
     setSaving(true);
+    setError('');
     try {
-      await base44.entities.Employee.update(employee.id, {
-        manager_email: value === 'none' ? '' : value,
-        dotted_line_manager_email: dottedValue === 'none' ? '' : dottedValue,
+      const res = await base44.functions.invoke('manageEmployee', {
+        action: 'update',
+        id: employee.id,
+        data: {
+          manager_email: value === 'none' ? '' : value,
+          dotted_line_manager_email: dottedValue === 'none' ? '' : dottedValue,
+        },
       });
+      if (res.data?.error) throw new Error(res.data.error);
       queryClient.invalidateQueries({ queryKey: ['employee', employee.id] });
       queryClient.invalidateQueries({ queryKey: ['employees'] });
       onOpenChange(false);
+    } catch (err) {
+      setError(err?.response?.data?.error || err.message || 'Could not save reporting lines.');
     } finally {
       setSaving(false);
     }
@@ -95,6 +105,8 @@ export default function ReportsToDialog({ open, onOpenChange, employee }) {
               An indirect reporting relationship only — dotted-line managers do not receive approval requests.
             </p>
           </div>
+
+          {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
 
           <div className="flex justify-end gap-2">
             <Button variant="outline" size="sm" onClick={() => onOpenChange(false)}>Cancel</Button>

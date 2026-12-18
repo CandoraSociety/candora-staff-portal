@@ -57,7 +57,12 @@ export default function StaffAccessSyncPanel() {
       setProgress(`${emp.first_name} ${emp.last_name}`);
       try {
         await base44.users.inviteUser(emp.email.trim().toLowerCase(), 'user');
-        await base44.entities.Employee.update(emp.id, { invite_sent: true });
+        const res = await base44.functions.invoke('manageEmployee', {
+          action: 'update',
+          id: emp.id,
+          data: { invite_sent: true },
+        });
+        if (res.data?.error) throw new Error(res.data.error);
         authorized += 1;
       } catch (err) {
         failed.push(`${emp.first_name} ${emp.last_name} — ${err.message || 'could not authorize'}`);

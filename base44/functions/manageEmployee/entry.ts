@@ -5,6 +5,7 @@ import {
   isDonorAdmin,
   hasModuleAccess,
   canManageAccess,
+  syncUserAccessFlags,
 } from '../../shared/donorAccess.ts';
 
 const PROFILE_FIELDS = [
@@ -37,6 +38,14 @@ function pick(source: any, fields: string[]) {
     if (source && Object.prototype.hasOwnProperty.call(source, key)) out[key] = source[key];
   }
   return out;
+}
+
+async function syncAfterChange(svc: any, identifiers: string | string[]) {
+  try {
+    await syncUserAccessFlags(svc, identifiers);
+  } catch (e) {
+    console.log('manageEmployee: access flag sync failed', e?.message || e);
+  }
 }
 
 async function getEmployee(svc: any, id: string) {
@@ -96,6 +105,7 @@ export default async function (req: Request): Promise<Response> {
       const payload = pick(data, allowed);
       payload.email = String(payload.email || '').trim().toLowerCase();
       const employee = await svc.entities.Employee.create(payload);
+      await syncAfterChange(svc, employee.email);
       return Response.json({ success: true, employee });
     }
 
@@ -119,6 +129,11 @@ export default async function (req: Request): Promise<Response> {
       const payload = pick(data, allowed);
       if (payload.email) payload.email = String(payload.email).trim().toLowerCase();
       const updated = await svc.entities.Employee.update(employee.id, payload);
+      const accessChanged = ['email', 'org_tier', 'status', 'is_deleted'].some((field) =>
+        Object.prototype.hasOwnProperty.call(payload, field) &&
+        String(payload[field] ?? '') !== String(employee[field] ?? '')
+      );
+      if (accessChanged) await syncAfterChange(svc, [employee.email, updated.email]);
       return Response.json({ success: true, employee: updated });
     }
 
@@ -129,6 +144,9 @@ export default async function (req: Request): Promise<Response> {
       const payload = pick(data, COMP_FIELDS);
       if (!Object.keys(payload).length) return Response.json({ error: 'No compensation fields provided.' }, { status: 400 });
       const updated = await svc.entities.Employee.update(employee.id, payload);
+      if (Object.prototype.hasOwnProperty.call(payload, 'status') && String(payload.status ?? '') !== String(employee.status ?? '')) {
+        await syncAfterChange(svc, updated.email);
+      }
       return Response.json({ success: true, employee: updated });
     }
 
@@ -143,6 +161,7 @@ export default async function (req: Request): Promise<Response> {
       if (!canHr) return Response.json({ error: 'You do not have HR access to restore employees.' }, { status: 403 });
       const employee = await getEmployee(svc, body?.id);
       const updated = await svc.entities.Employee.update(employee.id, { is_deleted: false, deleted_at: null });
+      await syncAfterChange(svc, updated.email);
       return Response.json({ success: true, employee: updated });
     }
 
@@ -157,6 +176,7 @@ export default async function (req: Request): Promise<Response> {
         user_id: null,
         invite_sent: false,
       });
+      await syncAfterChange(svc, employee.email);
       return Response.json({ success: true, employee: updated });
     }
 
@@ -175,6 +195,7 @@ export default async function (req: Request): Promise<Response> {
         user_id: null,
         invite_sent: false,
       });
+      await syncAfterChange(svc, employee.email);
       return Response.json({ success: true, employee: updated });
     }
 
@@ -188,6 +209,7 @@ export default async function (req: Request): Promise<Response> {
         termination_reason_code: null,
         termination_comments: null,
       });
+      await syncAfterChange(svc, employee.email);
       return Response.json({ success: true, employee: updated });
     }
 
@@ -196,6 +218,7 @@ export default async function (req: Request): Promise<Response> {
       const employee = await getEmployee(svc, body?.id);
       await removeLinkedUser(svc, employee.user_id);
       await svc.entities.Employee.delete(employee.id);
+      await syncAfterChange(svc, employee.email);
       return Response.json({ success: true });
     }
 

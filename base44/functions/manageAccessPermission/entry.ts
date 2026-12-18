@@ -8,6 +8,8 @@ import {
   hasFeatureAccess,
   hasFileAccess,
   canManageAccess,
+  syncAccessFlags,
+  syncUserAccessFlags,
 } from '../../shared/donorAccess.ts';
 
 const TARGET_TYPES = ['portal_card', 'feature', 'module', 'file_access'];
@@ -30,6 +32,24 @@ function sameEmail(a: any, b: any) {
   const left = String(a || '').trim().toLowerCase();
   const right = String(b || '').trim().toLowerCase();
   return !!left && left === right;
+}
+
+async function syncAfterChange(svc: any, records?: any[] | any) {
+  try {
+    const list = Array.isArray(records) ? records : (records ? [records] : []);
+    const needsFullSync = list.some((record: any) => record?.scope_type && record.scope_type !== 'individual');
+    const identifiers = list
+      .filter((record: any) => record?.scope_type === 'individual')
+      .map((record: any) => record.scope_value)
+      .filter(Boolean);
+    if (needsFullSync) {
+      await syncAccessFlags(svc);
+    } else if (identifiers.length) {
+      await syncUserAccessFlags(svc, identifiers);
+    }
+  } catch (e) {
+    console.log('manageAccessPermission: access flag sync failed', e?.message || e);
+  }
 }
 
 async function findUser(svc: any, scopeValue: string) {
@@ -75,9 +95,16 @@ async function canGrantTarget(svc: any, user: any, ctx: any, targetType: string,
   if (targetType === 'portal_card') return false;
 
   if (ctx.canManage) {
-    if (targetType === 'module') return hasModuleAccess(svc, user, targetId);
+    // A delegated Manage User Access administrator can manage portal and file
+    // overrides for other employees. Finance Files remains restricted to users
+    // who already hold Finance Files access (such as the ED) and feature
+    // assignments stay limited to the delegated features they already hold.
+    if (targetType === 'module') return true;
     if (targetType === 'feature') return hasFeatureAccess(svc, user, targetId);
-    if (targetType === 'file_access') return hasFileAccess(svc, user, targetId);
+    if (targetType === 'file_access') {
+      if (targetId === 'finance') return hasFileAccess(svc, user, 'finance');
+      return true;
+    }
     return false;
   }
 
@@ -137,7 +164,10 @@ async function applySet(svc: any, user: any, ctx: any, body: any) {
       scope_value: scopeValue,
     }));
     const hasExplicitDeny = existing?.permission === 'deny' || existingForTarget.some((p: any) => p.permission === 'deny' && p.is_active !== false);
-    if (hasExplicitDeny) {
+    // HR onboarding writes deny records for every unselected portal, so a
+    // delegated permission manager must be able to turn those back on within
+    // their authority. HR-only users still cannot override an explicit denial.
+    if (hasExplicitDeny && !ctx.canManage) {
       throw new HttpError(403, 'An explicit denial is in place. Ask an administrator to review it.');
     }
 
@@ -199,9 +229,6 @@ export default async function (req: Request): Promise<Response> {
       if (!ctx.canManage && !ctx.hasHr) return Response.json({ error: 'You do not have permission management access.' }, { status: 403 });
       const email = String(body?.email || '').trim().toLowerCase();
       if (!email) return Response.json({ error: 'email is required' }, { status: 400 });
-      if (!ctx.admin && !ctx.canManage && sameEmail(email, user.email)) {
-        return Response.json({ error: 'You cannot inspect your own permissions here.' }, { status: 403 });
-      }
       const permissions = pageItems(await svc.entities.AccessPermission.filter({ scope_value: email }));
       return Response.json({ permissions });
     }
@@ -209,6 +236,7 @@ export default async function (req: Request): Promise<Response> {
     if (action === 'set') {
       if (!ctx.canManage && !ctx.hasHr) return Response.json({ error: 'You do not have permission management access.' }, { status: 403 });
       const record = await applySet(svc, user, ctx, body);
+      await syncAfterChange(svc, record);
       return Response.json({ success: true, permission: record });
     }
 
@@ -225,6 +253,7 @@ export default async function (req: Request): Promise<Response> {
           errors.push({ record, error: e?.message || 'Could not save permission' });
         }
       }
+      if (results.length) await syncAfterChange(svc, results);
       return Response.json({ success: errors.length === 0, results, errors });
     }
 
@@ -238,6 +267,7 @@ export default async function (req: Request): Promise<Response> {
         permission: existing.permission,
         is_active: false,
       });
+      await syncAfterChange(svc, record);
       return Response.json({ success: true, permission: record });
     }
 
@@ -259,6 +289,7 @@ export default async function (req: Request): Promise<Response> {
         await svc.entities.AccessPermission.update(p.id, { permission: 'deny', is_active: true });
         updated += 1;
       }
+      if (updated) await syncAfterChange(svc, { scope_type: 'individual', scope_value: email });
       return Response.json({ success: true, updated });
     }
 

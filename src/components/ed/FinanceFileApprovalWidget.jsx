@@ -30,18 +30,18 @@ export default function FinanceFileApprovalWidget() {
       p.scope_type === 'individual' && p.is_active &&
       p.scope_value?.toLowerCase() === email?.toLowerCase()
     );
-    if (existing) {
-      await base44.entities.AccessPermission.update(existing.id, { permission: 'allow', is_active: true });
-    } else {
-      await base44.entities.AccessPermission.create({
-        target_type: 'file_access',
-        target_id: 'finance',
-        scope_type: 'individual',
-        scope_value: email,
-        permission: 'allow',
-        is_active: true,
-      });
-    }
+    const res = await base44.functions.invoke('manageAccessPermission', existing
+      ? { action: 'set', id: existing.id, permission: 'allow', is_active: true }
+      : {
+          action: 'set',
+          target_type: 'file_access',
+          target_id: 'finance',
+          scope_type: 'individual',
+          scope_value: email,
+          permission: 'allow',
+          is_active: true,
+        });
+    if (res.data?.error) throw new Error(res.data.error);
   };
 
   const handleApprove = async (req) => {

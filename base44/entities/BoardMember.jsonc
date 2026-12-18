@@ -124,6 +124,11 @@
         },
         {
           "user_condition": {
+            "data.board_admin": true
+          }
+        },
+        {
+          "user_condition": {
             "data.board_only": true
           }
         },

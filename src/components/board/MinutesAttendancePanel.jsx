@@ -42,7 +42,16 @@ export default function MinutesAttendancePanel({ members, presentNames, guestNam
     if (!name || adding) return;
     setAdding(true);
     try {
-      const saved = await base44.entities.BoardMember.create({ full_name: name, role: newMember.role, is_voting: newMember.is_voting !== false, email: memberEmail(name), status: "active" });
+      const res = await base44.functions.invoke("manageBoardRoster", {
+        action: "addMinutesMember",
+        full_name: name,
+        role: newMember.role,
+        is_voting: newMember.is_voting !== false,
+        email: memberEmail(name),
+        status: "active",
+      });
+      if (res.data?.error) throw new Error(res.data.error);
+      const saved = res.data.member;
       onMemberAdded(saved);
       setNewMember({ full_name: "", role: "Director", is_voting: true });
       setShowAddMember(false);

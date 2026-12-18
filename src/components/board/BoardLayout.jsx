@@ -34,9 +34,20 @@ export default function BoardLayout() {
     async function checkAccess() {
       if (!user) return;
       // Admins always have access
-      if (user.role === 'admin' || user.role === 'super_admin') {
+      if (['admin', 'super_admin', 'executive_director'].includes(user.role)) {
         setAccessState({ checked: true, denied: false });
         return;
+      }
+      // Delegated board administrators can manage the board portal without
+      // being an active board member themselves.
+      try {
+        const caps = await base44.functions.invoke('boardPortalAccess', { action: 'getCapabilities' });
+        if (caps.data?.can_manage_roster) {
+          setAccessState({ checked: true, denied: false });
+          return;
+        }
+      } catch {
+        // Fall through to the board member check below.
       }
       // Check if user is an active board member
       try {

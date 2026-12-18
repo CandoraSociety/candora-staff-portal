@@ -64,7 +64,8 @@ export default function BrandLogoLibrary() {
   const applyRoles = async (next) => {
     if (!settings) return;
     const alternates = (next.alternates || []).filter(Boolean).slice(0, 3);
-    await base44.entities.OrgSettings.update(settings.id, {
+    const res = await base44.functions.invoke('manageBranding', {
+      action: 'updateLogos',
       brand_logo_selection: {
         primary_asset_id: next.primary?.id || '',
         long_form_asset_id: next.longForm?.id || '',
@@ -74,6 +75,7 @@ export default function BrandLogoLibrary() {
       logo_long_form_url: next.longForm?.file_url || '',
       alternate_logo_urls: alternates.map(a => a.file_url),
     });
+    if (res.data?.error) throw new Error(res.data.error);
     qc.invalidateQueries({ queryKey: ['orgSettings'] });
     toast.success('Logo branding updated');
   };
@@ -103,7 +105,8 @@ export default function BrandLogoLibrary() {
     setUploading(true);
     try {
       const { file_url } = await base44.integrations.Core.UploadFile({ file });
-      const created = await base44.entities.MarketingAsset.create({
+      const res = await base44.functions.invoke('manageBranding', {
+        action: 'createLogoAsset',
         name: file.name.replace(/\.[^.]+$/, ''),
         asset_type: 'logo',
         category: 'brand',
@@ -112,6 +115,8 @@ export default function BrandLogoLibrary() {
         file_size: file.size,
         is_active: true,
       });
+      if (res.data?.error) throw new Error(res.data.error);
+      const created = res.data.asset;
       qc.invalidateQueries({ queryKey: ['mkt-logo-assets'] });
       qc.invalidateQueries({ queryKey: ['mkt-assets-all'] });
       assign(pickerTarget, created);
@@ -123,7 +128,8 @@ export default function BrandLogoLibrary() {
   };
 
   const deleteLogo = async (asset) => {
-    await base44.entities.MarketingAsset.delete(asset.id);
+    const res = await base44.functions.invoke('manageBranding', { action: 'deleteLogoAsset', id: asset.id });
+    if (res.data?.error) throw new Error(res.data.error);
     const next = {
       primary: current.primary?.id === asset.id ? null : current.primary,
       longForm: current.longForm?.id === asset.id ? null : current.longForm,

@@ -37,13 +37,19 @@ export default function WageAdjustmentDialog({ employee, onDone, onCancel }) {
     if (!reason.trim()) { toast.error('A reason for the adjustment is required'); return; }
     setSaving(true);
     try {
-      await base44.entities.Employee.update(employee.id, {
-        ...(isHourly
-          ? { hourly_wage: parseFloat(hourlyWage) || 0 }
-          : { salary: parseFloat(salary) || 0 }),
-        pay_grade: payGrade,
-        status,
+      const res = await base44.functions.invoke('manageEmployee', {
+        action: 'updateCompensation',
+        id: employee.id,
+        data: {
+          ...(isHourly
+            ? { hourly_wage: parseFloat(hourlyWage) || 0 }
+            : { salary: parseFloat(salary) || 0 }),
+          pay_grade: payGrade,
+          status,
+          benefits_tier: benefitsTier,
+        },
       });
+      if (res.data?.error) throw new Error(res.data.error);
       toast.success('Wage adjustment saved (sign-off recorded)');
       queryClient.invalidateQueries({ queryKey: ['employees-finance'] });
       queryClient.invalidateQueries({ queryKey: ['employees-active'] });

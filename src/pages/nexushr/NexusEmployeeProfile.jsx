@@ -84,7 +84,11 @@ export default function NexusEmployeeProfile() {
 
   const { data: accessPerms = [] } = useQuery({
     queryKey: ['access-permissions', employee?.email],
-    queryFn: () => base44.entities.AccessPermission.filter({ scope_value: employee?.email }),
+    queryFn: async () => {
+      const res = await base44.functions.invoke('manageAccessPermission', { action: 'listForEmployee', email: employee.email });
+      if (res.data?.error) throw new Error(res.data.error);
+      return res.data.permissions || [];
+    },
     enabled: !!employee?.email,
   });
 
@@ -96,7 +100,11 @@ export default function NexusEmployeeProfile() {
   });
 
   const updateMutation = useMutation({
-    mutationFn: (data) => base44.entities.Employee.update(id, data),
+    mutationFn: async (data) => {
+      const res = await base44.functions.invoke('manageEmployee', { action: 'update', id, data });
+      if (res.data?.error) throw new Error(res.data.error);
+      return res.data.employee;
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['employee', id] });
       queryClient.invalidateQueries({ queryKey: ['employees'] });
@@ -105,32 +113,11 @@ export default function NexusEmployeeProfile() {
     },
   });
 
-  // Deny all module permissions for an employee by email
-  const revokeAllAccess = async (email) => {
-    const perms = await base44.entities.AccessPermission.filter({ scope_value: email });
-    await Promise.all(perms.map(p => base44.entities.AccessPermission.update(p.id, { permission: 'deny' })));
-  };
-
-  // Delete the linked platform User record to fully revoke login access
-  const revokeLoginAccess = async (userId) => {
-    if (!userId) return;
-    try {
-      await base44.entities.User.delete(userId);
-    } catch (e) {
-      // User may already be removed — not a fatal error
-    }
-  };
-
   const deleteMutation = useMutation({
     mutationFn: async () => {
-      if (employee?.email) await revokeAllAccess(employee.email);
-      if (employee?.user_id) await revokeLoginAccess(employee.user_id);
-      return base44.entities.Employee.update(id, {
-        is_deleted: true,
-        deleted_at: new Date().toISOString().split('T')[0],
-        user_id: null,
-        invite_sent: false,
-      });
+      const res = await base44.functions.invoke('manageEmployee', { action: 'delete', id });
+      if (res.data?.error) throw new Error(res.data.error);
+      return res.data;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['employees'] });
@@ -141,35 +128,25 @@ export default function NexusEmployeeProfile() {
 
   const concludeMutation = useMutation({
     mutationFn: async (data) => {
-      if (employee?.email) await revokeAllAccess(employee.email);
-      if (employee?.user_id) await revokeLoginAccess(employee.user_id);
-      return base44.entities.Employee.update(id, {
-        status: 'terminated',
-        access_disabled: true,
-        termination_date: data.termination_date,
-        termination_reason_code: data.termination_reason_code,
-        termination_comments: data.termination_comments,
-        user_id: null,
-        invite_sent: false,
-      });
+      const res = await base44.functions.invoke('manageEmployee', { action: 'conclude', id, data });
+      if (res.data?.error) throw new Error(res.data.error);
+      return res.data;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['employee', id] });
       queryClient.invalidateQueries({ queryKey: ['employees'] });
-      queryClient.invalidateQueries({ queryKey: ['access-permissions', id] });
+      queryClient.invalidateQueries({ queryKey: ['access-permissions', employee?.email] });
       setConcludeOpen(false);
       toast({ title: 'Employment concluded', description: 'Employee has been moved to Former Employees.' });
     },
   });
 
   const reactivateMutation = useMutation({
-    mutationFn: () => base44.entities.Employee.update(id, {
-      status: 'active',
-      access_disabled: false,
-      termination_date: null,
-      termination_reason_code: null,
-      termination_comments: null,
-    }),
+    mutationFn: async () => {
+      const res = await base44.functions.invoke('manageEmployee', { action: 'reactivate', id });
+      if (res.data?.error) throw new Error(res.data.error);
+      return res.data;
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['employee', id] });
       queryClient.invalidateQueries({ queryKey: ['employees'] });
@@ -179,17 +156,20 @@ export default function NexusEmployeeProfile() {
 
   const toggleAccessMutation = useMutation({
     mutationFn: async ({ perm, email, target_type, target_id, permission }) => {
-      if (perm) {
-        return base44.entities.AccessPermission.update(perm.id, { permission });
-      }
-      return base44.entities.AccessPermission.create({
-        target_type,
-        target_id,
-        scope_type: 'individual',
-        scope_value: email,
-        permission,
-        is_active: true,
-      });
+      const payload = perm
+        ? { action: 'set', id: perm.id, permission, is_active: true }
+        : {
+            action: 'set',
+            target_type,
+            target_id,
+            scope_type: 'individual',
+            scope_value: email,
+            permission,
+            is_active: true,
+          };
+      const res = await base44.functions.invoke('manageAccessPermission', payload);
+      if (res.data?.error) throw new Error(res.data.error);
+      return res.data;
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['access-permissions', employee?.email] }),
   });

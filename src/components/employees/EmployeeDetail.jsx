@@ -30,7 +30,11 @@ export default function EmployeeDetail({ employee, onEdit, onDelete }) {
   const queryClient = useQueryClient();
 
   const updateMutation = useMutation({
-    mutationFn: ({ id, data }) => base44.entities.Employee.update(id, data),
+    mutationFn: async ({ id, data }) => {
+      const res = await base44.functions.invoke('manageEmployee', { action: 'update', id, data });
+      if (res.data?.error) throw new Error(res.data.error);
+      return res.data.employee;
+    },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['employees'] }),
   });
 

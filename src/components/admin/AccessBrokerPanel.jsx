@@ -412,7 +412,7 @@ export default function AccessBrokerPanel() {
                 <div className="space-y-1.5">
                   {FEATURE_ACCESS_LEVELS.map(feature => {
                     const isGranted = empFeaturePerms.includes(feature.id);
-                    const lockedForDelegates = feature.id === 'manage_access' && !currentUserIsAdmin;
+                    const lockedForDelegates = !currentUserIsAdmin;
                     return (
                       <div
                         key={feature.id}

@@ -10,7 +10,6 @@ import BoardSelfProfileDialog from "@/components/board/BoardSelfProfileDialog";
 import { useAuth } from "@/lib/AuthContext";
 
 const ROLES = ["Chair","Vice-Chair","Treasurer","Secretary","Director","ED","Observer"];
-const ADMIN_ROLES = ["admin", "super_admin", "executive_director"];
 const EMPTY_FORM = { full_name: "", email: "", role: "Director", phone: "", occupation: "", board_start_date: "", term_start: "", term_end: "", hire_date: "", bio: "", committee: "", appointed: false, appointed_date: "" };
 
 export default function BoardMembers() {
@@ -26,8 +25,16 @@ export default function BoardMembers() {
   const [selfEditMember, setSelfEditMember] = useState(null);
   const formRef = useRef(null);
   const { user } = useAuth();
-  const isAdmin = !!user && ADMIN_ROLES.includes(user.role);
-  const canManageLogins = isAdmin;
+  const [canManageBoard, setCanManageBoard] = useState(false);
+  const canManageLogins = canManageBoard;
+
+  useEffect(() => {
+    let active = true;
+    base44.functions.invoke("boardPortalAccess", { action: "getCapabilities" })
+      .then(res => { if (active) setCanManageBoard(!!res.data?.can_manage_roster); })
+      .catch(() => { if (active) setCanManageBoard(false); });
+    return () => { active = false; };
+  }, []);
 
   useEffect(() => {
     if (!showForm) return;
@@ -47,10 +54,14 @@ export default function BoardMembers() {
         ? { ...form, term_start: "", term_end: "" }
         : { ...form, hire_date: "" };
       if (editingMember) {
-        const updated = await base44.entities.BoardMember.update(editingMember.id, payload);
+        const res = await base44.functions.invoke("manageBoardRoster", { action: "update", id: editingMember.id, ...payload });
+        if (res.data?.error) throw new Error(res.data.error);
+        const updated = res.data.member;
         setMembers(prev => prev.map(m => m.id === editingMember.id ? { ...m, ...updated } : m));
       } else {
-        const saved = await base44.entities.BoardMember.create({ ...payload, status: "active" });
+        const res = await base44.functions.invoke("manageBoardRoster", { action: "create", ...payload, status: "active" });
+        if (res.data?.error) throw new Error(res.data.error);
+        const saved = res.data.member;
         setMembers(prev => [...prev, saved]);
       }
       setEditingMember(null);
@@ -87,7 +98,8 @@ export default function BoardMembers() {
   const handleDelete = async (id) => {
     if (!confirm("Remove this board member?")) return;
     try {
-      await base44.entities.BoardMember.delete(id);
+      const res = await base44.functions.invoke("manageBoardRoster", { action: "delete", id });
+      if (res.data?.error) throw new Error(res.data.error);
     } catch (error) {
       // Already removed (e.g. deleted in another tab) — just drop it from the list.
       if (!/not found/i.test(error?.message || "")) throw error;
@@ -97,7 +109,8 @@ export default function BoardMembers() {
 
   const toggleStatus = async (member) => {
     const newStatus = member.status === "active" ? "inactive" : "active";
-    await base44.entities.BoardMember.update(member.id, { status: newStatus });
+    const res = await base44.functions.invoke("manageBoardRoster", { action: "setStatus", id: member.id, status: newStatus });
+    if (res.data?.error) throw new Error(res.data.error);
     setMembers(prev => prev.map(m => m.id === member.id ? { ...m, status: newStatus } : m));
   };
 
@@ -125,7 +138,7 @@ export default function BoardMembers() {
           <button type="button" onClick={() => setRosterOpen(true)} className="flex items-center gap-2 border border-border bg-card px-4 py-2 rounded-lg text-sm font-medium hover:bg-muted transition">
             <FileText size={16} /> Preview &amp; download
           </button>
-          {isAdmin && (
+          {canManageBoard && (
             <button type="button" onClick={() => { setEditingMember(null); setSaveError(""); setForm({ ...EMPTY_FORM }); setShowForm(true); }} className="flex items-center gap-2 bg-primary text-primary-foreground px-4 py-2 rounded-lg text-sm font-medium hover:opacity-90 transition">
               <Plus size={16} /> Add Member
             </button>
@@ -133,7 +146,7 @@ export default function BoardMembers() {
         </div>
       </div>
 
-      {!canManageLogins && <p role="status" className="mb-5 rounded-lg border border-border bg-muted p-3 text-sm text-muted-foreground">Signed in as {user?.email}. Board member records and login links are managed by an administrator or executive director.</p>}
+      {!canManageLogins && <p role="status" className="mb-5 rounded-lg border border-border bg-muted p-3 text-sm text-muted-foreground">Signed in as {user?.email}. Board member records and login links are managed by a board administrator or executive director.</p>}
 
       {showForm && (
         <form ref={formRef} tabIndex={-1} onSubmit={handleSave} aria-labelledby="board-member-form-title" className="bg-card border border-border rounded-xl p-5 mb-6 scroll-mt-12 outline-none">
@@ -201,14 +214,14 @@ export default function BoardMembers() {
                             <p className="font-semibold text-sm">{member.full_name}</p>
                             <p className="text-xs text-muted-foreground">{member.role}</p>
                             {member.occupation && <p className="text-xs text-muted-foreground">{member.occupation}</p>}
-                            <BoardMemberTerm member={member} onEdit={isAdmin ? () => handleEdit(member) : undefined} />
+                            <BoardMemberTerm member={member} onEdit={canManageBoard ? () => handleEdit(member) : undefined} />
                           </div>
                         </div>
                         <div className="flex shrink-0 items-center gap-1">
                           {canManageLogins && (
                             <button type="button" onClick={() => setLinkMember(member)} className="inline-flex items-center gap-1.5 border border-border px-2 py-1.5 text-xs font-medium hover:bg-muted rounded" aria-label={`Create a board portal login link for ${member.full_name}`}><KeyRound size={14} /> Login link</button>
                           )}
-                          {isAdmin && (
+                          {canManageBoard && (
                             <>
                               <button type="button" onClick={() => handleEdit(member)} className="inline-flex items-center gap-1.5 border border-border px-2 py-1.5 text-xs font-medium hover:bg-muted rounded" aria-label={`Edit ${member.full_name}`}><Pencil size={14} /> Edit</button>
                               <button type="button" onClick={() => toggleStatus(member)} className="p-1.5 text-muted-foreground hover:text-foreground rounded" title={member.status === "active" ? "Mark inactive" : "Mark active"}>
@@ -217,7 +230,7 @@ export default function BoardMembers() {
                               <button type="button" onClick={() => handleDelete(member.id)} className="p-1.5 text-muted-foreground hover:text-destructive rounded" title="Remove member"><Trash2 size={14} /></button>
                             </>
                           )}
-                          {!isAdmin && myMember?.id === member.id && (
+                          {!canManageBoard && myMember?.id === member.id && (
                             <button type="button" onClick={() => setSelfEditMember(member)} className="inline-flex items-center gap-1.5 border border-border px-2 py-1.5 text-xs font-medium hover:bg-muted rounded" aria-label="Edit my board profile"><Pencil size={14} /> My details</button>
                           )}
                         </div>
