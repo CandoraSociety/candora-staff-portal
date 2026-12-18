@@ -543,6 +543,59 @@
     "do_not_contact": {
       "type": "boolean",
       "default": false
+    },
+    "archived": {
+      "type": "boolean",
+      "default": false,
+      "description": "True when the donor is archived from active relationship management. Archived donors keep all giving, communication and relationship history and remain available through archive filters."
+    },
+    "archived_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "archived_by_name": {
+      "type": "string"
+    },
+    "archive_reason": {
+      "type": "string"
+    },
+    "merged_into_id": {
+      "type": "string",
+      "description": "For a donor record that was merged away, the surviving donor record id."
+    },
+    "merged_into_name": {
+      "type": "string"
+    },
+    "merged_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "communication_token": {
+      "type": "string",
+      "description": "Random token used by the scoped public donor communication preference page."
+    },
+    "last_communication_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "last_communication_channel": {
+      "type": "string",
+      "enum": [
+        "email",
+        "sms"
+      ]
+    },
+    "last_communication_subject": {
+      "type": "string"
+    },
+    "last_communication_status": {
+      "type": "string"
+    },
+    "last_communication_type": {
+      "type": "string"
+    },
+    "last_communication_bulk_id": {
+      "type": "string"
     }
   },
   "required": [

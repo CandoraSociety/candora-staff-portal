@@ -101,11 +101,11 @@ async function sendViaBrevo({ to, subject, html, fromName, replyTo, attachment }
       },
       body: JSON.stringify(body),
     });
+    const data = await res.json().catch(() => ({}));
     if (!res.ok) {
-      const data = await res.json().catch(() => ({}));
       return { ok: false, reason: data?.message || `Brevo refused the message (${res.status})` };
     }
-    return { ok: true, via: 'brevo' };
+    return { ok: true, via: 'brevo', messageId: data?.messageId || '' };
   } catch (error) {
     return { ok: false, reason: error.message };
   }

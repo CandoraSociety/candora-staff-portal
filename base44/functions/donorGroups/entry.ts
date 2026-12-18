@@ -25,6 +25,15 @@ function impossibleQuery() {
   return { id: '000000000000000000000000' };
 }
 
+function activeOnly(condition: any) {
+  return andQuery(condition, {
+    $or: [
+      { archived: { $exists: false } },
+      { archived: { $ne: true } },
+    ],
+  });
+}
+
 function searchCondition(search: string) {
   const q = String(search || '').trim();
   if (!q) return null;
@@ -64,26 +73,26 @@ async function metricsFor(svc: any, query: any) {
 async function groupQuery(svc: any, group: any) {
   if (group.system) {
     const cond = systemGroupCondition(group.key);
-    if (cond) return cond;
+    if (cond) return activeOnly(cond);
     if (group.key === 'outstanding_followups') {
       const ids = await resolveSpecialConditionIds(svc, [{ field: 'open_task_count', operator: 'gte', value: '1' }]);
-      return ids && ids.size ? { id: { $in: [...ids] } } : impossibleQuery();
+      return activeOnly(ids && ids.size ? { id: { $in: [...ids] } } : impossibleQuery());
     }
-    return impossibleQuery();
+    return activeOnly(impossibleQuery());
   }
   if (group.group_type === 'manual') {
     const members = await loadAllPages(svc, 'DonorGroupMember', { group_id: group.id }, '-created_date', 500);
     const ids = members.map((m: any) => m.donor_id).filter(Boolean);
-    return ids.length ? { id: { $in: ids } } : impossibleQuery();
+    return activeOnly(ids.length ? { id: { $in: ids } } : impossibleQuery());
   }
   const built = buildCriteriaCondition(group.criteria);
   let query = built.query || {};
   if (built.special?.length) {
     const ids = await resolveSpecialConditionIds(svc, built.special);
-    if (!ids || ids.size === 0) return impossibleQuery();
+    if (!ids || ids.size === 0) return activeOnly(impossibleQuery());
     query = andQuery(query, { id: { $in: [...ids] } });
   }
-  return query && Object.keys(query).length ? query : {};
+  return activeOnly(query && Object.keys(query).length ? query : {});
 }
 
 function serializeGroup(group: any, metrics: any) {

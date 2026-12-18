@@ -1,0 +1,191 @@
+{
+  "name": "DonorDuplicateReview",
+  "type": "object",
+  "description": "A potential duplicate donor pair with supporting evidence. Dismissed pairs remain on record and are not presented again unless the evidence changes.",
+  "properties": {
+    "donor_a_id": {
+      "type": "string"
+    },
+    "donor_a_name": {
+      "type": "string"
+    },
+    "donor_b_id": {
+      "type": "string"
+    },
+    "donor_b_name": {
+      "type": "string"
+    },
+    "strength": {
+      "type": "string",
+      "enum": [
+        "strong",
+        "possible"
+      ],
+      "enumColors": [
+        "red",
+        "yellow"
+      ],
+      "default": "possible"
+    },
+    "score": {
+      "type": "number",
+      "default": 0
+    },
+    "evidence": {
+      "type": "array",
+      "description": "Evidence items supporting the potential duplicate",
+      "items": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "value": {
+            "type": "string"
+          },
+          "weight": {
+            "type": "number"
+          }
+        }
+      }
+    },
+    "signature": {
+      "type": "string",
+      "description": "Stable fingerprint of the evidence used to avoid re-presenting dismissed matches without new evidence"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "open",
+        "dismissed",
+        "merged"
+      ],
+      "enumColors": [
+        "yellow",
+        "gray",
+        "green"
+      ],
+      "default": "open"
+    },
+    "dismissed_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "dismissed_by_name": {
+      "type": "string"
+    },
+    "dismissal_reason": {
+      "type": "string"
+    },
+    "last_scanned_at": {
+      "type": "string",
+      "format": "date-time"
+    }
+  },
+  "required": [
+    "donor_a_id",
+    "donor_b_id",
+    "signature"
+  ],
+  "rls": {
+    "read": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "super_admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "executive_director"
+          }
+        },
+        {
+          "user_condition": {
+            "data.donor_access": true
+          }
+        }
+      ]
+    },
+    "create": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "super_admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "executive_director"
+          }
+        },
+        {
+          "user_condition": {
+            "data.donor_access": true
+          }
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "super_admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "executive_director"
+          }
+        },
+        {
+          "user_condition": {
+            "data.donor_access": true
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "super_admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "executive_director"
+          }
+        },
+        {
+          "user_condition": {
+            "data.donor_access": true
+          }
+        }
+      ]
+    }
+  }
+}

@@ -12,7 +12,7 @@ import DonorGroupMembersTable from '@/components/donors/DonorGroupMembersTable';
 import DonorGroupAddMembersDialog from '@/components/donors/DonorGroupAddMembersDialog';
 import DonorExportDialog from '@/components/donors/DonorExportDialog';
 import DonorMessageDialog from '@/components/donors/DonorMessageDialog';
-import { fetchGroupPage, fetchAllGroupMembers } from '@/lib/donorGroups';
+import { fetchGroupPage } from '@/lib/donorGroups';
 import { formatMoney, donorName } from '@/lib/donorConstants';
 
 const TYPE_BADGE = {
@@ -32,7 +32,7 @@ export default function DonorGroupDetail() {
   const [addOpen, setAddOpen] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
   const [messageChannel, setMessageChannel] = useState(null);
-  const [bulkDonors, setBulkDonors] = useState([]);
+  const [bulkSelection, setBulkSelection] = useState(null);
   const [preparing, setPreparing] = useState('');
 
   useEffect(() => {
@@ -73,19 +73,14 @@ export default function DonorGroupDetail() {
   });
   const selectAllLoaded = (checked) => setSelectedIds(checked ? new Set(members.map((d) => d.id)) : new Set());
 
-  const prepareBulk = async (kind) => {
-    if (preparing) return;
-    setPreparing(kind);
-    try {
-      const chosen = selectedIds.size > 0
-        ? members.filter((d) => selectedIds.has(d.id))
-        : await fetchAllGroupMembers({ groupId, search, sort });
-      setBulkDonors(chosen);
-      if (kind === 'email' || kind === 'text') setMessageChannel(kind);
-      else setExportOpen(true);
-    } finally {
-      setPreparing('');
-    }
+  const prepareBulk = (kind) => {
+    const selected = selectedIds.size > 0;
+    const selection = selected
+      ? { type: 'selected', donor_ids: Array.from(selectedIds), description: `${selectedIds.size} selected donors` }
+      : { type: 'group', group_id: groupId, search, sort, description: group?.name || 'donor group' };
+    setBulkSelection(selection);
+    if (kind === 'email' || kind === 'text') setMessageChannel(kind);
+    else setExportOpen(true);
   };
 
   if (query.isLoading && !group) {
@@ -183,15 +178,13 @@ export default function DonorGroupDetail() {
       </Card>
 
       <DonorGroupAddMembersDialog open={addOpen} onOpenChange={setAddOpen} groupId={groupId} existingIds={members.map((d) => d.id)} />
-      <DonorExportDialog open={exportOpen} onOpenChange={setExportOpen} donors={bulkDonors} />
+      <DonorExportDialog open={exportOpen} onOpenChange={setExportOpen} selection={bulkSelection} />
       <DonorMessageDialog
         open={!!messageChannel}
         onOpenChange={(open) => { if (!open) setMessageChannel(null); }}
         channel={messageChannel || 'email'}
-        context={selectedIds.size > 0 ? `${selectedIds.size} selected` : group.name}
-        donors={bulkDonors.map((d) => ({
-          id: d.id, name: donorName(d) || d.organization || '', email: d.email, phone: d.phone, do_not_contact: d.do_not_contact,
-        }))}
+        context={bulkSelection?.description || group.name}
+        selection={bulkSelection}
       />
     </div>
   );

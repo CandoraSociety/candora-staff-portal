@@ -12,8 +12,7 @@ import DonorMessageDialog from '@/components/donors/DonorMessageDialog';
 import DonorExportDialog from '@/components/donors/DonorExportDialog';
 import DonorsTable from '@/components/donors/DonorsTable';
 import { GIVING_LEVELS, DONOR_TYPES, formatMoney, donorName } from '@/lib/donorConstants';
-import { DONORS_PAGE_SIZE, buildDonorQuery, buildDonorSort, classificationCondition, withDonorCondition } from '@/lib/donorQuery';
-import { fetchAllDonorsMatching } from '@/lib/donorDonations';
+import { DONORS_PAGE_SIZE, buildDonorQuery, buildDonorSort, classificationCondition, withDonorCondition, describeDonorView } from '@/lib/donorQuery';
 import { CLASSIFICATION_FILTERS } from '@/lib/donorClassification';
 
 const Stat = ({ label, value, icon: Icon }) => (
@@ -44,7 +43,7 @@ export default function DonorsList() {
   const [exportOpen, setExportOpen] = useState(false);
   const [editing, setEditing] = useState(null);
   const [messageChannel, setMessageChannel] = useState(null);
-  const [bulkDonors, setBulkDonors] = useState([]);
+  const [bulkSelection, setBulkSelection] = useState(null);
   const [preparing, setPreparing] = useState('');
 
   useEffect(() => {
@@ -116,8 +115,19 @@ export default function DonorsList() {
   });
 
   const toggleContact = useMutation({
-    mutationFn: (donor) => base44.entities.Donor.update(donor.id, { do_not_contact: !donor.do_not_contact }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['donors'] }),
+    mutationFn: async (donor) => {
+      const res = await base44.functions.invoke('donorAdmin', {
+        action: 'setDoNotContact',
+        donor_id: donor.id,
+        do_not_contact: !donor.do_not_contact,
+        reason: !donor.do_not_contact ? 'Set from donor list' : 'Cleared from donor list',
+      });
+      return res.data;
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['donors'] });
+      qc.invalidateQueries({ queryKey: ['donor-actions'] });
+    },
   });
 
   const onSort = (key) => setSort((prev) => (
@@ -126,21 +136,20 @@ export default function DonorsList() {
       : { key, dir: key === 'name' || key === 'type' || key === 'level' ? 'asc' : 'desc' }
   ));
 
-  // Bulk message and export act on every donor matching the current view, not
-  // only the donors loaded on screen, so the full matching set is fetched first.
-  const prepareBulk = async (kind) => {
-    if (preparing) return;
-    setPreparing(kind);
-    try {
-      const chosen = selectedIds.size > 0
-        ? donors.filter((d) => selectedIds.has(d.id))
-        : await fetchAllDonorsMatching(query, sortStr);
-      setBulkDonors(chosen);
-      if (kind === 'email' || kind === 'text') setMessageChannel(kind);
-      else setExportOpen(true);
-    } finally {
-      setPreparing('');
-    }
+  // Bulk message and export act on the complete intended selection. The
+  // selection is resolved server-side so it is not limited to the loaded page.
+  const prepareBulk = (kind) => {
+    const selected = selectedIds.size > 0;
+    const selection = selected
+      ? { type: 'selected', donor_ids: Array.from(selectedIds), description: `${selectedIds.size} selected donors` }
+      : {
+          type: 'filtered',
+          filters: { search, level, type, activity, classification },
+          description: describeDonorView({ search, level, type, activity, classification }),
+        };
+    setBulkSelection(selection);
+    if (kind === 'email' || kind === 'text') setMessageChannel(kind);
+    else setExportOpen(true);
   };
 
   const toggleSelect = (id) => setSelectedIds((prev) => {
@@ -270,19 +279,13 @@ export default function DonorsList() {
       </Card>
 
       <DonorDialog open={dialogOpen} onOpenChange={setDialogOpen} donor={editing} />
-      <DonorExportDialog open={exportOpen} onOpenChange={setExportOpen} donors={bulkDonors} />
+      <DonorExportDialog open={exportOpen} onOpenChange={setExportOpen} selection={bulkSelection} />
       <DonorMessageDialog
         open={!!messageChannel}
         onOpenChange={(open) => { if (!open) setMessageChannel(null); }}
         channel={messageChannel || 'email'}
-        context={selectedIds.size > 0 ? `${selectedIds.size} selected` : 'donors shown'}
-        donors={bulkDonors.map((d) => ({
-          id: d.id,
-          name: donorName(d) || d.organization || '',
-          email: d.email,
-          phone: d.phone,
-          do_not_contact: d.do_not_contact,
-        }))}
+        context={bulkSelection?.description || ''}
+        selection={bulkSelection}
       />
     </div>
   );

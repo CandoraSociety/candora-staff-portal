@@ -6,6 +6,7 @@ const TABS = [
   { label: 'Action Centre', path: '/donors/actions' },
   { label: 'All Donors', path: '/donors/list' },
   { label: 'Donor Groups', path: '/donors/groups' },
+  { label: 'Administration', path: '/donors/admin' },
 ];
 
 export default function DonorsSecondaryNav() {

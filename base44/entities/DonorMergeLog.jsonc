@@ -1,0 +1,175 @@
+{
+  "name": "DonorMergeLog",
+  "type": "object",
+  "description": "Audit history of a controlled donor merge. Preserves the original records, surviving record, decisions and outcome.",
+  "properties": {
+    "survivor_id": {
+      "type": "string"
+    },
+    "survivor_name": {
+      "type": "string"
+    },
+    "merged_donor_id": {
+      "type": "string"
+    },
+    "merged_donor_name": {
+      "type": "string"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "in_progress",
+        "completed",
+        "failed"
+      ],
+      "enumColors": [
+        "yellow",
+        "green",
+        "red"
+      ],
+      "default": "in_progress"
+    },
+    "decisions": {
+      "type": "object",
+      "description": "Field resolutions and merge choices made by staff"
+    },
+    "survivor_snapshot": {
+      "type": "object",
+      "description": "Survivor donor values before the merge"
+    },
+    "merged_snapshot": {
+      "type": "object",
+      "description": "Merged donor values before the merge"
+    },
+    "moved_counts": {
+      "type": "object",
+      "description": "Number of related records reassigned by type"
+    },
+    "survivor_before": {
+      "type": "object"
+    },
+    "merged_before": {
+      "type": "object"
+    },
+    "performed_by_id": {
+      "type": "string"
+    },
+    "performed_by_name": {
+      "type": "string"
+    },
+    "started_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "completed_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "error": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "survivor_id",
+    "merged_donor_id",
+    "status"
+  ],
+  "rls": {
+    "read": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "super_admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "executive_director"
+          }
+        },
+        {
+          "user_condition": {
+            "data.donor_access": true
+          }
+        }
+      ]
+    },
+    "create": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "super_admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "executive_director"
+          }
+        },
+        {
+          "user_condition": {
+            "data.donor_access": true
+          }
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "super_admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "executive_director"
+          }
+        },
+        {
+          "user_condition": {
+            "data.donor_access": true
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "super_admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "executive_director"
+          }
+        },
+        {
+          "user_condition": {
+            "data.donor_access": true
+          }
+        }
+      ]
+    }
+  }
+}

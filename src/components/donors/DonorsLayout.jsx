@@ -9,7 +9,7 @@ import LogoutConfirmationDialog from '@/components/auth/LogoutConfirmationDialog
 import ModuleGate from '@/components/shared/ModuleGate';
 import DonorsSecondaryNav from '@/components/donors/DonorsSecondaryNav';
 
-const SECONDARY_PATHS = ['/donors/overview', '/donors/actions', '/donors/list', '/donors/groups'];
+const SECONDARY_PATHS = ['/donors/overview', '/donors/actions', '/donors/list', '/donors/groups', '/donors/admin'];
 
 const NAV = [
   { label: 'Dashboard', icon: LayoutDashboard, path: '/donors' },

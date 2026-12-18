@@ -26,6 +26,7 @@ import CampaignPublicPage from '@/pages/portal/CampaignPublicPage';
 import InterviewGuide from '@/pages/portal/InterviewGuide';
 import GeneralDonationPage from '@/pages/portal/GeneralDonationPage';
 import CommunitySurvey from '@/pages/portal/CommunitySurvey';
+import DonorPreferences from '@/pages/portal/DonorPreferences';
 import GiftThankYou from '@/pages/portal/GiftThankYou';
 import CampaignGiftCardPage from '@/pages/portal/CampaignGiftCardPage';
 import CampaignCertificatePage from '@/pages/portal/CampaignCertificatePage';
@@ -264,6 +265,7 @@ import DonorsOverview from '@/pages/donors/DonorsOverview';
 import DonorActionCentre from '@/pages/donors/DonorActionCentre';
 import DonorGroups from '@/pages/donors/DonorGroups';
 import DonorGroupDetail from '@/pages/donors/DonorGroupDetail';
+import DonorAdministration from '@/pages/donors/DonorAdministration';
 
 // Candora Board
 import BoardLayout from '@/components/board/BoardLayout';
@@ -498,6 +500,7 @@ const AuthenticatedApp = () => {
     || location.startsWith('/certificate')
     || location.startsWith('/gift-shop-invite')
     || location.startsWith('/community-survey')
+    || location.startsWith('/donor-preferences')
     || location.startsWith('/interview-guide')
     || location.startsWith('/empoweru-apply');
 
@@ -547,6 +550,9 @@ const AuthenticatedApp = () => {
       {/* Public community consultation survey — no login, no app chrome */}
       <Route path="/community-survey" element={<CommunitySurvey />} />
       <Route path="/community-survey/:slug" element={<CommunitySurvey />} />
+
+      {/* Scoped public donor communication preference page — token only, no login */}
+      <Route path="/donor-preferences/:token" element={<DonorPreferences />} />
 
       {/* Public campaign page — supporters read the appeal and give online, no login */}
       <Route path="/campaign/:slug" element={<CampaignPublicPage />} />
@@ -1026,6 +1032,7 @@ const AuthenticatedApp = () => {
           <Route path="/donors/list" element={<DonorsList />} />
           <Route path="/donors/groups" element={<DonorGroups />} />
           <Route path="/donors/groups/:groupId" element={<DonorGroupDetail />} />
+          <Route path="/donors/admin" element={<DonorAdministration />} />
           <Route path="/donors/donations" element={<DonationsPage />} />
           <Route path="/donors/campaigns" element={<DonationCampaignsPage />} />
           <Route path="/donors/campaigns/:id" element={<CampaignDetail />} />

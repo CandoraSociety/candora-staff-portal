@@ -1,0 +1,310 @@
+{
+  "name": "DonorBulkCommunication",
+  "type": "object",
+  "description": "A reviewed bulk donor email or SMS operation. Holds the stable recipient snapshot and exclusions so a send is not changed by later group membership changes.",
+  "properties": {
+    "channel": {
+      "type": "string",
+      "enum": [
+        "email",
+        "sms"
+      ],
+      "enumColors": [
+        "blue",
+        "purple"
+      ],
+      "default": "email"
+    },
+    "purpose": {
+      "type": "string",
+      "enum": [
+        "transactional",
+        "relationship_stewardship",
+        "fundraising_promotional",
+        "other"
+      ],
+      "enumColors": [
+        "blue",
+        "green",
+        "yellow",
+        "gray"
+      ],
+      "default": "relationship_stewardship"
+    },
+    "subject": {
+      "type": "string"
+    },
+    "message": {
+      "type": "string"
+    },
+    "template_key": {
+      "type": "string"
+    },
+    "selection_type": {
+      "type": "string",
+      "description": "selected, filtered, group, all or archived"
+    },
+    "selection_description": {
+      "type": "string"
+    },
+    "selection": {
+      "type": "object",
+      "description": "Original selection request used to prepare the stable snapshot"
+    },
+    "recipients": {
+      "type": "array",
+      "description": "Stable snapshot of eligible recipients approved for this bulk operation",
+      "items": {
+        "type": "object",
+        "properties": {
+          "donor_id": {
+            "type": "string"
+          },
+          "donor_name": {
+            "type": "string"
+          },
+          "recipient": {
+            "type": "string"
+          },
+          "contact_id": {
+            "type": "string"
+          },
+          "consent_status": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "donor_id",
+          "recipient"
+        ]
+      }
+    },
+    "exclusions": {
+      "type": "array",
+      "description": "Donors excluded from the snapshot with the reason for exclusion",
+      "items": {
+        "type": "object",
+        "properties": {
+          "donor_id": {
+            "type": "string"
+          },
+          "donor_name": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "category": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "duplicate_recipients": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "recipient": {
+            "type": "string"
+          },
+          "donor_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "donor_names": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "total_selected": {
+      "type": "number",
+      "default": 0
+    },
+    "eligible_count": {
+      "type": "number",
+      "default": 0
+    },
+    "excluded_count": {
+      "type": "number",
+      "default": 0
+    },
+    "exclusion_summary": {
+      "type": "object",
+      "description": "Counts grouped by exclusion category"
+    },
+    "sample_rendered": {
+      "type": "string",
+      "description": "Preview of the personalized message for the first eligible recipient"
+    },
+    "can_send": {
+      "type": "boolean",
+      "default": true
+    },
+    "block_reason": {
+      "type": "string"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "prepared",
+        "sending",
+        "completed",
+        "partial",
+        "failed",
+        "cancelled"
+      ],
+      "enumColors": [
+        "yellow",
+        "blue",
+        "green",
+        "yellow",
+        "red",
+        "gray"
+      ],
+      "default": "prepared"
+    },
+    "sent_count": {
+      "type": "number",
+      "default": 0
+    },
+    "failed_count": {
+      "type": "number",
+      "default": 0
+    },
+    "created_by_id": {
+      "type": "string"
+    },
+    "created_by_name": {
+      "type": "string"
+    },
+    "started_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "completed_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "task_id": {
+      "type": "string"
+    },
+    "recommendation_id": {
+      "type": "string"
+    },
+    "campaign_id": {
+      "type": "string"
+    },
+    "campaign_name": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "channel",
+    "status"
+  ],
+  "rls": {
+    "read": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "super_admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "executive_director"
+          }
+        },
+        {
+          "user_condition": {
+            "data.donor_access": true
+          }
+        }
+      ]
+    },
+    "create": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "super_admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "executive_director"
+          }
+        },
+        {
+          "user_condition": {
+            "data.donor_access": true
+          }
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "super_admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "executive_director"
+          }
+        },
+        {
+          "user_condition": {
+            "data.donor_access": true
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "super_admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "executive_director"
+          }
+        },
+        {
+          "user_condition": {
+            "data.donor_access": true
+          }
+        }
+      ]
+    }
+  }
+}

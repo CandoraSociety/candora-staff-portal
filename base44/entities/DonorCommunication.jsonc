@@ -1,0 +1,322 @@
+{
+  "name": "DonorCommunication",
+  "type": "object",
+  "description": "One recorded donor communication \u2014 individual email or SMS, bulk recipient entry, donation acknowledgment or manually logged communication. Content is confidential to Donor Management staff.",
+  "properties": {
+    "donor_id": {
+      "type": "string",
+      "description": "Donor record this communication belongs to"
+    },
+    "donor_name": {
+      "type": "string"
+    },
+    "channel": {
+      "type": "string",
+      "enum": [
+        "email",
+        "sms",
+        "phone",
+        "mail",
+        "in_person",
+        "other"
+      ],
+      "enumColors": [
+        "blue",
+        "purple",
+        "green",
+        "yellow",
+        "pink",
+        "gray"
+      ],
+      "default": "email"
+    },
+    "direction": {
+      "type": "string",
+      "enum": [
+        "outbound",
+        "inbound"
+      ],
+      "enumColors": [
+        "blue",
+        "green"
+      ],
+      "default": "outbound"
+    },
+    "message_type": {
+      "type": "string",
+      "enum": [
+        "individual",
+        "bulk",
+        "donation_acknowledgment",
+        "donation_thank_you",
+        "annual_receipt",
+        "manual_log",
+        "other"
+      ],
+      "enumColors": [
+        "blue",
+        "purple",
+        "green",
+        "green",
+        "yellow",
+        "gray",
+        "gray"
+      ],
+      "default": "individual"
+    },
+    "purpose": {
+      "type": "string",
+      "enum": [
+        "transactional",
+        "relationship_stewardship",
+        "fundraising_promotional",
+        "other"
+      ],
+      "enumColors": [
+        "blue",
+        "green",
+        "yellow",
+        "gray"
+      ],
+      "default": "relationship_stewardship"
+    },
+    "subject": {
+      "type": "string"
+    },
+    "body": {
+      "type": "string",
+      "description": "Full message content or protected message reference. Never included in ordinary exports."
+    },
+    "body_preview": {
+      "type": "string",
+      "description": "Short preview shown in the donor timeline and communication list"
+    },
+    "sent_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When the communication was sent, submitted or logged"
+    },
+    "staff_id": {
+      "type": "string"
+    },
+    "staff_name": {
+      "type": "string",
+      "description": "Staff member or automated system that initiated the communication"
+    },
+    "recipient": {
+      "type": "string",
+      "description": "Recipient email address or telephone number"
+    },
+    "recipient_name": {
+      "type": "string"
+    },
+    "contact_id": {
+      "type": "string",
+      "description": "Donor contact record used as the recipient, when applicable"
+    },
+    "provider": {
+      "type": "string",
+      "enum": [
+        "brevo",
+        "twilio",
+        "outlook",
+        "app",
+        "manual",
+        "other"
+      ],
+      "enumColors": [
+        "blue",
+        "purple",
+        "green",
+        "gray",
+        "gray",
+        "gray"
+      ],
+      "default": "other"
+    },
+    "provider_message_id": {
+      "type": "string"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "logged",
+        "queued",
+        "submitted",
+        "sent",
+        "delivered",
+        "failed",
+        "undelivered",
+        "opted_out",
+        "invalid"
+      ],
+      "enumColors": [
+        "gray",
+        "yellow",
+        "yellow",
+        "blue",
+        "green",
+        "red",
+        "red",
+        "gray",
+        "gray"
+      ],
+      "default": "submitted"
+    },
+    "failure_reason": {
+      "type": "string"
+    },
+    "template_key": {
+      "type": "string"
+    },
+    "bulk_id": {
+      "type": "string",
+      "description": "Shared reference to the original bulk communication"
+    },
+    "campaign_id": {
+      "type": "string"
+    },
+    "campaign_name": {
+      "type": "string"
+    },
+    "task_id": {
+      "type": "string"
+    },
+    "recommendation_id": {
+      "type": "string"
+    },
+    "related_gift_id": {
+      "type": "string"
+    },
+    "related_gift_date": {
+      "type": "string",
+      "format": "date"
+    },
+    "consent_status": {
+      "type": "string",
+      "enum": [
+        "express",
+        "implied",
+        "withdrawn",
+        "unknown",
+        "transactional_exemption"
+      ],
+      "enumColors": [
+        "green",
+        "blue",
+        "red",
+        "gray",
+        "yellow"
+      ],
+      "default": "unknown"
+    },
+    "is_personal": {
+      "type": "boolean",
+      "default": false,
+      "description": "True for a personal relationship communication rather than an automated transactional message"
+    }
+  },
+  "required": [
+    "donor_id",
+    "channel",
+    "status"
+  ],
+  "rls": {
+    "read": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "super_admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "executive_director"
+          }
+        },
+        {
+          "user_condition": {
+            "data.donor_access": true
+          }
+        }
+      ]
+    },
+    "create": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "super_admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "executive_director"
+          }
+        },
+        {
+          "user_condition": {
+            "data.donor_access": true
+          }
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "super_admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "executive_director"
+          }
+        },
+        {
+          "user_condition": {
+            "data.donor_access": true
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "super_admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "executive_director"
+          }
+        },
+        {
+          "user_condition": {
+            "data.donor_access": true
+          }
+        }
+      ]
+    }
+  }
+}

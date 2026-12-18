@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { ArrowLeft, Plus, Pencil, UserX, UserCheck } from 'lucide-react';
+import { ArrowLeft, Plus, Pencil, UserX, UserCheck, Archive, RotateCcw } from 'lucide-react';
 import DonorDialog from '@/components/donors/DonorDialog';
 import DonationDialog from '@/components/donors/DonationDialog';
 import DonorClassificationBadges from '@/components/donors/DonorClassificationBadges';
@@ -18,6 +18,7 @@ import DonorInterestsSection from '@/components/donors/DonorInterestsSection';
 import DonorNotesSection from '@/components/donors/DonorNotesSection';
 import DonorTasksSection from '@/components/donors/DonorTasksSection';
 import DonorActivityTimeline from '@/components/donors/DonorActivityTimeline';
+import DonorCommunicationsSection from '@/components/donors/DonorCommunicationsSection';
 import { donorName } from '@/lib/donorConstants';
 import { receivedFinancialGiftQuery } from '@/lib/donationMath';
 
@@ -114,11 +115,41 @@ export default function DonorDetail() {
     },
   });
 
-  const toggleContact = useMutation({
-    mutationFn: () => base44.entities.Donor.update(id, { do_not_contact: !donor?.do_not_contact }),
+  const archiveToggle = useMutation({
+    mutationFn: async ({ restore, reason }) => {
+      const res = await base44.functions.invoke('donorAdmin', {
+        action: restore ? 'restore' : 'archive',
+        donor_id: id,
+        reason,
+      });
+      return res.data;
+    },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['donor', id] });
+      qc.invalidateQueries({ queryKey: ['donor', 'activity', id] });
       qc.invalidateQueries({ queryKey: ['donors'] });
+      qc.invalidateQueries({ queryKey: ['donor-actions'] });
+      qc.invalidateQueries({ queryKey: ['donor-groups'] });
+      qc.invalidateQueries({ queryKey: ['donor-admin'] });
+    },
+  });
+
+  const toggleContact = useMutation({
+    mutationFn: async () => {
+      const res = await base44.functions.invoke('donorAdmin', {
+        action: 'setDoNotContact',
+        donor_id: id,
+        do_not_contact: !donor?.do_not_contact,
+        reason: !donor?.do_not_contact ? 'Set from donor profile' : 'Cleared from donor profile',
+      });
+      return res.data;
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['donor', id] });
+      qc.invalidateQueries({ queryKey: ['donor', 'consents', id] });
+      qc.invalidateQueries({ queryKey: ['donor', 'activity', id] });
+      qc.invalidateQueries({ queryKey: ['donors'] });
+      qc.invalidateQueries({ queryKey: ['donor-actions'] });
     },
   });
 
@@ -152,6 +183,12 @@ export default function DonorDetail() {
           <h1 className="text-2xl font-bold font-display">{donorName(donor)}</h1>
           <DonorClassificationBadges donor={donor} limit={6} />
           {donor.do_not_contact && <Badge className="bg-rose-100 text-rose-700">Do not contact</Badge>}
+          {donor.archived && <Badge className="bg-slate-200 text-slate-700">Archived</Badge>}
+          {donor.merged_into_id && (
+            <Badge className="bg-muted text-muted-foreground">
+              Merged into <Link className="underline ml-1" to={`/donors/${donor.merged_into_id}`}>{donor.merged_into_name || 'surviving donor'}</Link>
+            </Badge>
+          )}
         </div>
         <div className="flex flex-wrap gap-2">
           <Button variant="outline" onClick={() => toggleContact.mutate()} disabled={toggleContact.isPending}>
@@ -160,6 +197,19 @@ export default function DonorDetail() {
               : <><UserX className="w-4 h-4 mr-2" /> Do not contact</>}
           </Button>
           <Button variant="outline" onClick={() => setDonorOpen(true)}><Pencil className="w-4 h-4 mr-2" /> Edit</Button>
+          {!donor.merged_into_id && (
+            <Button
+              variant="outline"
+              onClick={() => {
+                const restore = donor.archived === true;
+                const reason = window.prompt(restore ? 'Reason for restoring this donor (optional)' : 'Reason for archiving this donor (optional)') || (restore ? 'Restored from archive' : 'Archived from donor profile');
+                archiveToggle.mutate({ restore, reason });
+              }}
+              disabled={archiveToggle.isPending}
+            >
+              {donor.archived ? <><RotateCcw className="w-4 h-4 mr-2" /> Restore</> : <><Archive className="w-4 h-4 mr-2" /> Archive</>}
+            </Button>
+          )}
           <Button onClick={() => { setEditingGift(null); setGiftOpen(true); }}><Plus className="w-4 h-4 mr-2" /> Record gift</Button>
         </div>
       </div>
@@ -184,6 +234,7 @@ export default function DonorDetail() {
           <TabsTrigger value="giving">Giving</TabsTrigger>
           <TabsTrigger value="relationships">Relationships</TabsTrigger>
           <TabsTrigger value="notes">Notes</TabsTrigger>
+          <TabsTrigger value="communications">Communications</TabsTrigger>
           <TabsTrigger value="tasks">Tasks</TabsTrigger>
           <TabsTrigger value="activity">Activity</TabsTrigger>
         </TabsList>
@@ -211,6 +262,10 @@ export default function DonorDetail() {
 
         <TabsContent value="notes">
           <DonorNotesSection donorId={donor.id} />
+        </TabsContent>
+
+        <TabsContent value="communications">
+          <DonorCommunicationsSection donor={donor} />
         </TabsContent>
 
         <TabsContent value="tasks">

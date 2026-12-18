@@ -41,7 +41,10 @@ export async function loadDonorActionItems() {
     for (const d of (Array.isArray(res) ? res : (res?.items || []))) donors.set(d.id, d);
   }
 
-  const taskItems = tasks.map((task) => {
+  const taskItems = tasks.filter((task) => {
+    const donor = donors.get(task.donor_id);
+    return !donor?.archived && !donor?.merged_into_id;
+  }).map((task) => {
     const donor = donors.get(task.donor_id);
     const deferred = task.status === 'open' && task.snoozed_until && task.snoozed_until > today;
     return {
@@ -51,6 +54,10 @@ export async function loadDonorActionItems() {
       donor_name: task.donor_name || [donor?.first_name, donor?.last_name].filter(Boolean).join(' ') || donor?.organization || 'Donor',
       donor_lifecycle: donor?.lifecycle_status || '',
       donor_characteristics: donor?.giving_characteristics || [],
+      last_communication_at: donor?.last_communication_at || '',
+      last_communication_channel: donor?.last_communication_channel || '',
+      last_communication_type: donor?.last_communication_type || '',
+      last_communication_subject: donor?.last_communication_subject || '',
       title: task.title,
       reason: task.description || '',
       supporting_info: task.notes || '',
@@ -71,7 +78,10 @@ export async function loadDonorActionItems() {
     };
   });
 
-  const recItems = recommendations.filter((rec) => !rec.linked_task_id).map((rec) => {
+  const recItems = recommendations.filter((rec) => !rec.linked_task_id).filter((rec) => {
+    const donor = donors.get(rec.donor_id);
+    return !donor?.archived && !donor?.merged_into_id;
+  }).map((rec) => {
     const donor = donors.get(rec.donor_id);
     return {
       kind: 'recommendation',
@@ -80,6 +90,10 @@ export async function loadDonorActionItems() {
       donor_name: rec.donor_name || [donor?.first_name, donor?.last_name].filter(Boolean).join(' ') || donor?.organization || 'Donor',
       donor_lifecycle: donor?.lifecycle_status || '',
       donor_characteristics: donor?.giving_characteristics || [],
+      last_communication_at: donor?.last_communication_at || '',
+      last_communication_channel: donor?.last_communication_channel || '',
+      last_communication_type: donor?.last_communication_type || '',
+      last_communication_subject: donor?.last_communication_subject || '',
       title: rec.title,
       reason: rec.reason || '',
       supporting_info: rec.supporting_info || '',

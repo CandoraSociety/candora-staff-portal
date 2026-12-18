@@ -85,6 +85,8 @@ export default function DonorProfileSummary({ donor, openTasks = [], openTaskCou
             <div><span className="text-muted-foreground">Address: </span>{address || '—'}</div>
             <div><span className="text-muted-foreground">Preferred communication: </span>{(donor.preferred_communication || '—').replace(/_/g, ' ')}</div>
             <div><span className="text-muted-foreground">Receipts: </span>{donor.receipt_preference || 'email'}</div>
+            <div><span className="text-muted-foreground">Last communication: </span>{donor.last_communication_at ? `${moment(donor.last_communication_at).format('MMM D, YYYY')} via ${donor.last_communication_channel === 'sms' ? 'text' : 'email'}` : '—'}</div>
+            {donor.last_communication_subject && <div><span className="text-muted-foreground">Last message: </span>{donor.last_communication_subject}</div>}
             <div className="flex flex-wrap gap-2 pt-2">
               {donor.do_not_contact && <Badge className="bg-rose-100 text-rose-700">Do not contact</Badge>}
               {donor.opt_out_public_recognition && <Badge className="bg-muted text-muted-foreground">No public recognition</Badge>}

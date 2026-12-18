@@ -32,13 +32,16 @@ export default function DonorActivityTimeline({ donor, communications = [] }) {
     queryKey: ['donor', 'activity', donor?.id],
     enabled: !!donor?.id,
     queryFn: async () => {
-      const [donations, notes, tasks, contacts, relationships, interests] = await Promise.all([
+      const [donations, notes, tasks, contacts, relationships, interests, communications, consents, archiveLogs] = await Promise.all([
         base44.entities.Donation.filter({ donor_id: donor.id }, { sort: '-donation_date', limit: 100 }),
         base44.entities.DonorNote.filter({ donor_id: donor.id }, { sort: '-created_date', limit: 100 }),
         base44.entities.DonorTask.filter({ donor_id: donor.id }, { sort: '-created_date', limit: 100 }),
         base44.entities.DonorContact.filter({ donor_id: donor.id }, { sort: '-created_date', limit: 100 }),
         base44.entities.DonorRelationship.filter({ donor_id: donor.id }, { sort: '-created_date', limit: 100 }),
         base44.entities.DonorInterest.filter({ donor_id: donor.id }, { sort: '-created_date', limit: 100 }),
+        base44.entities.DonorCommunication.filter({ donor_id: donor.id }, { sort: '-sent_at', limit: 100 }),
+        base44.entities.DonorConsent.filter({ donor_id: donor.id }, { sort: '-recorded_at', limit: 100 }),
+        base44.entities.DonorArchiveLog.filter({ donor_id: donor.id }, { sort: '-performed_at', limit: 100 }),
       ]);
 
       const out = [];
@@ -76,6 +79,43 @@ export default function DonorActivityTimeline({ donor, communications = [] }) {
       interests.forEach((interest) => {
         out.push({ type: 'interest', at: interest.created_date, title: `Interest recorded: ${interest.name}`, detail: interest.interest_type?.replace(/_/g, ' ') || '' });
       });
+      communications.forEach((comm) => {
+        const isSms = comm.channel === 'sms';
+        out.push({
+          type: isSms ? 'sms' : 'email',
+          at: comm.sent_at || comm.created_date,
+          title: comm.subject || (comm.message_type === 'donation_acknowledgment' ? 'Donation acknowledgment' : isSms ? 'Text message' : 'Email'),
+          detail: [comm.body_preview, comm.recipient ? `To ${comm.recipient}` : '', comm.staff_name || ''].filter(Boolean).join(' · '),
+          badge: String(comm.status || '').replace(/_/g, ' '),
+        });
+      });
+      consents.forEach((consent) => {
+        out.push({
+          type: 'consent',
+          at: consent.recorded_at || consent.created_date,
+          title: `Communication preference: ${String(consent.status || 'unknown').replace(/_/g, ' ')}`,
+          detail: [`${consent.channel === 'all' ? 'All channels' : consent.channel}`, consent.purpose === 'all' ? 'all purposes' : String(consent.purpose || '').replace(/_/g, ' '), consent.source || '', consent.evidence || ''].filter(Boolean).join(' · '),
+          badge: 'Consent',
+        });
+      });
+      archiveLogs.forEach((log) => {
+        out.push({
+          type: 'archive',
+          at: log.performed_at || log.created_date,
+          title: log.action === 'restored' ? 'Donor restored from archive' : 'Donor archived',
+          detail: [log.reason || '', log.performed_by_name || ''].filter(Boolean).join(' · '),
+          badge: 'Administration',
+        });
+      });
+      if (donor.merged_at) {
+        out.push({
+          type: 'archive',
+          at: donor.merged_at,
+          title: `Donor record merged into ${donor.merged_into_name || 'another donor record'}`,
+          detail: 'The original identity is preserved and its related records were reassigned to the surviving donor.',
+          badge: 'Administration',
+        });
+      }
       (donor.historical_reconciliation_history || []).forEach((h) => {
         out.push({
           type: 'reconciliation',
@@ -124,7 +164,7 @@ export default function DonorActivityTimeline({ donor, communications = [] }) {
             <div className="min-w-0 flex-1 pt-1">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="text-sm font-medium">{event.title}</span>
-                <Badge className="bg-muted text-muted-foreground">Recorded</Badge>
+                <Badge className="bg-muted text-muted-foreground">{event.badge || 'Recorded'}</Badge>
               </div>
               {event.detail && <p className="mt-0.5 text-sm text-muted-foreground whitespace-pre-line line-clamp-3">{event.detail}</p>}
               <div className="mt-1 text-[11px] text-muted-foreground">

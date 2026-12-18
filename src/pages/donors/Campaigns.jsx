@@ -277,7 +277,7 @@ export default function Campaigns() {
         onOpenChange={(open) => { if (!open) setMessageTarget(null); }}
         channel={messageTarget?.channel || 'email'}
         context={messageTarget?.campaign?.name || ''}
-        donors={messageTarget ? donorsForCampaign(messageTarget.campaign.id) : []}
+        selection={messageTarget ? { type: 'campaign', campaign_id: messageTarget.campaign.id, description: messageTarget.campaign.name } : null}
       />
     </div>
   );

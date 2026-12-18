@@ -105,6 +105,12 @@ export default function DonorActionItem({ item, showDonor = false }) {
             {item.status === 'deferred' && item.deferred_until && <span>Deferred until {moment(item.deferred_until).format('MMM D, YYYY')}</span>}
             {item.status === 'completed' && item.completed_at && <span>Completed {moment(item.completed_at).format('MMM D, YYYY')}{item.completed_by_name ? ` by ${item.completed_by_name}` : ''}</span>}
             {item.status === 'dismissed' && item.dismissed_at && <span>Dismissed {moment(item.dismissed_at).format('MMM D, YYYY')}</span>}
+            {item.last_communication_at && (
+              <span>
+                Last contact: {moment(item.last_communication_at).format('MMM D, YYYY')} via {item.last_communication_channel === 'sms' ? 'text' : 'email'}
+                {item.last_communication_type ? ` (${String(item.last_communication_type).replace(/_/g, ' ')})` : ''}
+              </span>
+            )}
           </div>
           {item.dismissal_reason && <p className="text-xs text-muted-foreground">Dismissal reason: {item.dismissal_reason}</p>}
           {item.outcome_note && <p className="text-xs text-muted-foreground whitespace-pre-line">Outcome: {item.outcome_note}</p>}
