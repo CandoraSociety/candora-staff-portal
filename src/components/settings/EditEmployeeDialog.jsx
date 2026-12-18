@@ -51,11 +51,12 @@ export default function EditEmployeeDialog({ open, employeeRecord, currentUser, 
         department: dept || '',
       };
 
-      if (employeeRecord) {
-        await base44.entities.Employee.update(employeeRecord.id, payload);
-      } else {
-        await base44.entities.Employee.create({ ...payload, position: '' });
-      }
+      await base44.functions.invoke('updateMyEmployeeProfile', {
+        first_name: payload.first_name,
+        last_name: payload.last_name,
+        phone: payload.phone,
+        department: payload.department,
+      });
       onSave();
     } catch (error) {
       console.error('Error saving employee record:', error);

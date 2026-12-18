@@ -35,7 +35,10 @@ export function useOnboarding(user) {
 
       if (signed) {
         // Load employee record
-        const emps = await base44.entities.Employee.filter({ user_id: user.id });
+        let emps = await base44.entities.Employee.filter({ user_id: user.id });
+        if (!emps || emps.length === 0) {
+          emps = await base44.entities.Employee.filter({ email: user.email });
+        }
         const emp = emps[0] || null;
         setEmployee(emp);
 

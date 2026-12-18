@@ -35,6 +35,12 @@ export default async function (req) {
       return Response.json({ employee: updated });
     }
 
+    // Only an established staff account may open its own employee record.
+    const isAdmin = ['admin', 'super_admin', 'executive_director'].includes(user.role);
+    if (!isAdmin && user.staff_access !== true) {
+      return Response.json({ error: 'Your employee record has not been set up yet. Please contact an administrator.' }, { status: 403 });
+    }
+
     const created = await svc.entities.Employee.create({
       ...patch,
       email: user.email,

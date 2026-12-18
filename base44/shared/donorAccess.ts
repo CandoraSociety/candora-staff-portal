@@ -102,8 +102,7 @@ export async function syncAccessFlags(svc: any) {
   let failed = 0;
   for (const u of users) {
     try {
-      const modules = resolveUserModules(svc, u);
-      const resolved = await modules;
+      const resolved = await resolveUserModules(svc, u);
       const all = resolved.has('*');
       const donor_access = all || resolved.has(DONOR_MODULE);
       const finance_access = all || resolved.has(FINANCE_MODULE);

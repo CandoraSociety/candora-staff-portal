@@ -25,7 +25,10 @@ export default function AppLayout() {
 
   const { data: permissions = [] } = useQuery({
     queryKey: ['permissions'],
-    queryFn: () => base44.entities.AccessPermission.list(),
+    queryFn: async () => {
+      const res = await base44.functions.invoke('getMyPermissions', {});
+      return res?.data?.permissions || [];
+    },
   });
 
   const { data: employeeRecord } = useQuery({
@@ -45,7 +48,7 @@ export default function AppLayout() {
   useEffect(() => {
     if (!user?.id || !employeeRecord) return;
     if (!employeeRecord.user_id) {
-      base44.entities.Employee.update(employeeRecord.id, { user_id: user.id });
+      base44.functions.invoke('getMyPermissions', {}).catch(() => {});
     }
   }, [user?.id, employeeRecord]);
 

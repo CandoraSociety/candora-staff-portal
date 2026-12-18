@@ -117,6 +117,9 @@ export default function DonationsTable() {
     const unsubscribe = base44.entities.Donation.subscribe(() => {
       qc.invalidateQueries({ queryKey: ['finance-donation-feed'] });
       qc.invalidateQueries({ queryKey: ['finance-donation-totals'] });
+      qc.invalidateQueries({ queryKey: ['finance-donation-pledges'] });
+      qc.invalidateQueries({ queryKey: ['finance-donation-inkind'] });
+      qc.invalidateQueries({ queryKey: ['finance-donation-refunded'] });
     });
     return unsubscribe;
   }, [qc]);

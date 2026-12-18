@@ -4,10 +4,26 @@ import { base44 } from '@/api/base44Client';
 const FALLBACK_LOGO = 'https://base44.app/api/apps/6a249282cb496579542673b7/files/mp/public/6a249282cb496579542673b7/ba25bbc7f_SquareLogo_Sunflower.png';
 const FALLBACK_LONG_LOGO = 'https://base44.app/api/apps/6a249282cb496579542673b7/files/mp/public/6a249282cb496579542673b7/5625645f1_LongFormLogo.png';
 
+async function loadSettings() {
+  try {
+    const list = await base44.entities.OrgSettings.list();
+    if (list && list.length > 0) return list;
+  } catch {
+    // Not signed in as staff — fall through to the public branding endpoint.
+  }
+  try {
+    const res = await base44.functions.invoke('getPublicOrgBranding', {});
+    const branding = res?.data?.branding;
+    return branding ? [branding] : [];
+  } catch {
+    return [];
+  }
+}
+
 export function useOrgSettings() {
   const { data: list = [], isLoading } = useQuery({
     queryKey: ['orgSettings'],
-    queryFn: () => base44.entities.OrgSettings.list(),
+    queryFn: loadSettings,
     staleTime: 1000 * 60 * 5,
     gcTime: 1000 * 60 * 10,
   });

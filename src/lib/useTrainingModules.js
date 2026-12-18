@@ -9,7 +9,13 @@ import { useSupervisorAccess } from '@/lib/useSupervisorAccess';
 // supervisors) plus their saved progress — shared by the training sidebar.
 export default function useTrainingModules() {
   const { data: user } = useQuery({ queryKey: ['currentUser'], queryFn: () => base44.auth.me() });
-  const { data: permissions = [] } = useQuery({ queryKey: ['permissions'], queryFn: () => base44.entities.AccessPermission.list() });
+  const { data: permissions = [] } = useQuery({
+    queryKey: ['permissions'],
+    queryFn: async () => {
+      const res = await base44.functions.invoke('getMyPermissions', {});
+      return res?.data?.permissions || [];
+    },
+  });
   const { data: employeeRecord } = useQuery({
     queryKey: ['currentEmployee', user?.email],
     queryFn: () => base44.entities.Employee.filter({ email: user?.email }).then(e => e[0] || null),
