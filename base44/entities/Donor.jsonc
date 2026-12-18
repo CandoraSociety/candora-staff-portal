@@ -122,6 +122,33 @@
       "default": 0,
       "description": "Total of refunded or reversed gifts on record. Not included in recorded_total."
     },
+    "recorded_recurring_gift": {
+      "type": "boolean",
+      "default": false,
+      "description": "System-calculated indicator that at least one received financial gift is explicitly recorded as a monthly or annual recurring gift."
+    },
+    "recorded_recurring_gift_note": {
+      "type": "string",
+      "description": "System-generated explanation of the recorded recurring gift type."
+    },
+    "recurring_arrangement_verified": {
+      "type": "boolean",
+      "default": false,
+      "description": "Staff-confirmed verified recurring donation arrangement. Set only when the arrangement has been verified; never inferred from gift count."
+    },
+    "recurring_arrangement_note": {
+      "type": "string",
+      "description": "Evidence or details supporting a verified recurring donation arrangement."
+    },
+    "regular_giving_pattern": {
+      "type": "boolean",
+      "default": false,
+      "description": "System-calculated indicator of a reliably identifiable regular giving pattern using consistent monthly, quarterly or annual intervals. Never based on gift count alone."
+    },
+    "regular_giving_pattern_note": {
+      "type": "string",
+      "description": "System-generated explanation of the detected regular giving pattern."
+    },
     "summary_updated_at": {
       "type": "string",
       "format": "date-time",

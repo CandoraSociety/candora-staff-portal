@@ -1,9 +1,9 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import moment from 'moment';
 import { base44 } from '@/api/base44Client';
 import { Badge } from '@/components/ui/badge';
-import { HandCoins, StickyNote, ListTodo, Users, Link2, Heart, History, UserPlus } from 'lucide-react';
+import { HandCoins, StickyNote, ListTodo, Users, Link2, Heart, History, UserPlus, Mail, MessageSquare } from 'lucide-react';
 import { formatMoneyExact } from '@/lib/donorConstants';
 
 const OVERLAP_LABELS = {
@@ -23,9 +23,11 @@ const ICONS = {
   interest: Heart,
   reconciliation: History,
   donor_created: UserPlus,
+  email: Mail,
+  sms: MessageSquare,
 };
 
-export default function DonorActivityTimeline({ donor }) {
+export default function DonorActivityTimeline({ donor, communications = [] }) {
   const { data: events = [], isLoading } = useQuery({
     queryKey: ['donor', 'activity', donor?.id],
     enabled: !!donor?.id,
@@ -86,16 +88,30 @@ export default function DonorActivityTimeline({ donor }) {
     },
   });
 
+  const allEvents = useMemo(() => {
+    const extra = (Array.isArray(communications) ? communications : []).map((item) => {
+      const channel = String(item.channel || item.type || '').toLowerCase();
+      const isSms = channel === 'sms' || channel === 'text';
+      return {
+        type: isSms ? 'sms' : 'email',
+        at: item.sent_at || item.created_date || item.at,
+        title: item.subject || (isSms ? 'SMS sent' : 'Email sent'),
+        detail: item.summary || item.body || item.detail || '',
+      };
+    });
+    return [...events, ...extra].sort((a, b) => new Date(b.at || 0).getTime() - new Date(a.at || 0).getTime());
+  }, [events, communications]);
+
   if (isLoading) {
     return <div className="py-10 text-center text-sm text-muted-foreground">Loading activity…</div>;
   }
-  if (events.length === 0) {
+  if (allEvents.length === 0) {
     return <div className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">No recorded activity yet.</div>;
   }
 
   return (
     <div className="space-y-0">
-      {events.map((event, index) => {
+      {allEvents.map((event, index) => {
         const Icon = ICONS[event.type] || History;
         return (
           <div key={`${event.type}-${event.at}-${index}`} className="flex gap-3 pb-4 last:pb-0">
@@ -103,7 +119,7 @@ export default function DonorActivityTimeline({ donor }) {
               <div className="flex h-8 w-8 items-center justify-center rounded-full border bg-background">
                 <Icon className="w-3.5 h-3.5 text-muted-foreground" />
               </div>
-              {index < events.length - 1 && <div className="w-px flex-1 bg-border" />}
+              {index < allEvents.length - 1 && <div className="w-px flex-1 bg-border" />}
             </div>
             <div className="min-w-0 flex-1 pt-1">
               <div className="flex flex-wrap items-center gap-2">

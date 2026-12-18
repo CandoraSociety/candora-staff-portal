@@ -10,6 +10,11 @@
 // Characteristics (multiple allowed, never force a single label):
 //   first_time, returning, recurring, major, historical, needs_review
 //
+// Recurring is evidence-based only: a staff-verified recurring arrangement, a
+// received gift explicitly recorded as recurring, or a reliably identifiable
+// regular giving pattern calculated from gift dates. It is never inferred from
+// gift count alone.
+//
 // Thresholds are kept here so Stage 3 can move them into configuration without
 // changing every screen. They are also mirrored in base44/shared/donorSummary.ts
 // only where the server needs the same values.
@@ -19,7 +24,7 @@ export const DONOR_CLASSIFICATION_CONFIG = {
   activeWindowMonths: 12,
   lapsedWindowMonths: 24,
   newWindowMonths: 12,
-  recurringMinGifts: 2,
+  returningMinGifts: 2,
   majorLargestGift: 1000,
   majorLifetimeTotal: 5000,
 };
@@ -104,13 +109,30 @@ export function classifyDonor(donor) {
 
   const characteristics = [];
   if (count === 1 && !historical) characteristics.push('first_time');
-  if (count >= cfg.recurringMinGifts) characteristics.push('recurring');
-  if (count >= cfg.recurringMinGifts && firstMonths !== null && firstMonths > cfg.newWindowMonths) characteristics.push('returning');
+  if (donor?.recurring_arrangement_verified === true
+    || donor?.recorded_recurring_gift === true
+    || donor?.regular_giving_pattern === true) {
+    characteristics.push('recurring');
+  }
+  if (count >= cfg.returningMinGifts && firstMonths !== null && firstMonths > cfg.newWindowMonths) characteristics.push('returning');
   if (largest >= cfg.majorLargestGift || total >= cfg.majorLifetimeTotal) characteristics.push('major');
   if (historical) characteristics.push('historical');
   if (donor?.needs_review) characteristics.push('needs_review');
 
   return { lifecycle, characteristics };
+}
+
+export function recurringEvidenceLabel(donor) {
+  if (donor?.recurring_arrangement_verified) {
+    return donor.recurring_arrangement_note || 'Verified recurring arrangement';
+  }
+  if (donor?.recorded_recurring_gift) {
+    return donor.recorded_recurring_gift_note || 'Recurring gift recorded';
+  }
+  if (donor?.regular_giving_pattern) {
+    return donor.regular_giving_pattern_note || 'Regular giving pattern';
+  }
+  return '';
 }
 
 export function classificationLabels(donor) {

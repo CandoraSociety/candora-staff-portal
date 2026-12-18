@@ -7,6 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import DonorClassificationBadges from '@/components/donors/DonorClassificationBadges';
+import { recurringEvidenceLabel } from '@/lib/donorClassification';
 import { donorThisYear } from '@/lib/orgDate';
 import { formatMoney } from '@/lib/donorConstants';
 
@@ -38,8 +39,13 @@ export default function DonorProfileSummary({ donor, openTasks = [], openTaskCou
           <CardContent className="space-y-3">
             <DonorClassificationBadges donor={donor} limit={10} />
             <p className="text-xs text-muted-foreground">
-              Calculated automatically from recorded gifts, historical giving and relationship flags. No manual classification is required.
+              Calculated automatically from recorded gifts, historical giving and relationship flags. Recurring status requires a verified arrangement, a recorded recurring gift, or a reliable regular giving pattern.
             </p>
+            {recurringEvidenceLabel(donor) && (
+              <div className="rounded-md bg-muted/60 px-3 py-2 text-xs">
+                <span className="text-muted-foreground">Recurring evidence: </span>{recurringEvidenceLabel(donor)}
+              </div>
+            )}
             <div className="grid grid-cols-2 gap-3 pt-2 border-t text-sm">
               <div><span className="text-muted-foreground">Lifetime recorded: </span><strong>{formatMoney(donor.recorded_total)}</strong></div>
               <div><span className="text-muted-foreground">This year: </span><strong>{formatMoney(donorThisYear(donor))}</strong></div>

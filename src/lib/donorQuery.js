@@ -66,12 +66,24 @@ export function classificationCondition(classification) {
     case 'returning':
       return {
         $and: [
-          { recorded_gift_count: { $gte: cfg.recurringMinGifts } },
-          { recorded_first_date: { $lt: newCutoff } },
+          { recorded_gift_count: { $gte: cfg.returningMinGifts } },
+          {
+            $or: [
+              { recorded_first_date: { $lt: newCutoff } },
+              { imported_first_date: { $lt: newCutoff } },
+              { historical_first_date: { $lt: newCutoff } },
+            ],
+          },
         ],
       };
     case 'recurring':
-      return { recorded_gift_count: { $gte: cfg.recurringMinGifts } };
+      return {
+        $or: [
+          { recurring_arrangement_verified: true },
+          { recorded_recurring_gift: true },
+          { regular_giving_pattern: true },
+        ],
+      };
     case 'active':
       return {
         $or: [

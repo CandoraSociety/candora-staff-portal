@@ -57,10 +57,45 @@ export function emptySummary() {
     pledgeTotal: 0,
     inKindTotal: 0,
     refundedTotal: 0,
+    dates: [],
+    recurringArrangement: false,
+    recurringTypes: [],
+    recurringGiftNote: '',
+    regularPattern: false,
+    regularPatternNote: '',
   };
 }
 
 const round2 = (n: any) => Math.round((Number(n) || 0) * 100) / 100;
+
+function dayNumber(dateStr: string) {
+  const [y, m, d] = String(dateStr || '').slice(0, 10).split('-').map(Number);
+  if (!y || !m || !d) return NaN;
+  return Math.floor(Date.UTC(y, m - 1, d) / 86400000);
+}
+
+// Detects only a clearly regular cadence. Two unrelated gifts are never enough.
+function detectRegularGivingPattern(dates: string[]) {
+  const unique = Array.from(new Set((dates || []).filter(Boolean))).sort();
+  if (unique.length < 3) return { detected: false, note: '' };
+  const days = unique.map(dayNumber).filter(Number.isFinite);
+  if (days.length < 3) return { detected: false, note: '' };
+  const intervals: number[] = [];
+  for (let i = 1; i < days.length; i++) intervals.push(days[i] - days[i - 1]);
+  const span = days[days.length - 1] - days[0];
+  const allBetween = (min: number, max: number) => intervals.length > 0 && intervals.every((d) => d >= min && d <= max);
+
+  if (days.length >= 4 && intervals.length >= 3 && span >= 75 && allBetween(25, 35)) {
+    return { detected: true, note: `${days.length} gifts at approximately monthly intervals` };
+  }
+  if (days.length >= 3 && intervals.length >= 2 && span >= 160 && allBetween(80, 100)) {
+    return { detected: true, note: `${days.length} gifts at approximately quarterly intervals` };
+  }
+  if (days.length >= 3 && intervals.length >= 2 && span >= 700 && allBetween(350, 380)) {
+    return { detected: true, note: `${days.length} gifts at approximately annual intervals` };
+  }
+  return { detected: false, note: '' };
+}
 
 export function isReceivedFinancialGift(gift: any) {
   if (!gift) return false;
@@ -110,8 +145,14 @@ export async function loadGiftSummaries(entities: any, donorIds: string[], year 
         s.count += 1;
         s.total += amount;
         if (amount > s.largest) s.largest = amount;
+        if (gift.donation_type === 'recurring_monthly' || gift.donation_type === 'recurring_annual') {
+          s.recurringArrangement = true;
+          const recurringType = gift.donation_type === 'recurring_monthly' ? 'monthly' : 'annual';
+          if (!s.recurringTypes.includes(recurringType)) s.recurringTypes.push(recurringType);
+        }
         const date = String(gift.donation_date || '').slice(0, 10);
         if (date) {
+          s.dates.push(date);
           if (date.slice(0, 4) === year) s.thisYear += amount;
           if (!s.firstDate || date < s.firstDate) s.firstDate = date;
           if (!s.lastDate || date > s.lastDate) {
@@ -123,6 +164,14 @@ export async function loadGiftSummaries(entities: any, donorIds: string[], year 
       cursor = page?.next_cursor;
       if (!cursor || !page?.has_more) break;
     }
+  }
+  for (const s of map.values()) {
+    const pattern = detectRegularGivingPattern(s.dates);
+    s.regularPattern = pattern.detected;
+    s.regularPatternNote = pattern.note;
+    s.recurringGiftNote = s.recurringTypes.length
+      ? `Received financial gift recorded as ${s.recurringTypes.join('/')} recurring giving`
+      : '';
   }
   return map;
 }
@@ -158,6 +207,10 @@ function buildPatch(donor: any, s: any, now: string, year: string) {
     recorded_pledge_total: round2(s.pledgeTotal),
     recorded_in_kind_total: round2(s.inKindTotal),
     recorded_refunded_total: round2(s.refundedTotal),
+    recorded_recurring_gift: s.recurringArrangement === true,
+    recorded_recurring_gift_note: s.recurringGiftNote || '',
+    regular_giving_pattern: s.regularPattern === true,
+    regular_giving_pattern_note: s.regularPatternNote || '',
     summary_updated_at: now,
   };
   // First-time giver moves prospect -> new, but only when no imported or
@@ -245,6 +298,10 @@ export async function verifyDonorSummaries(entities: any, { fix = true } = {}) {
         || (donor.recorded_first_date || '') !== s.firstDate
         || (donor.recorded_last_date || '') !== s.lastDate
         || (Number(donor.recorded_largest) || 0) !== round2(s.largest)
+        || (donor.recorded_recurring_gift === true) !== (s.recurringArrangement === true)
+        || (donor.recorded_recurring_gift_note || '') !== (s.recurringGiftNote || '')
+        || (donor.regular_giving_pattern === true) !== (s.regularPattern === true)
+        || (donor.regular_giving_pattern_note || '') !== (s.regularPatternNote || '')
         || (staleYear && (Number(donor.recorded_this_year) || 0) !== round2(s.thisYear));
       if (bad) mismatched.push(donor.id);
     }
