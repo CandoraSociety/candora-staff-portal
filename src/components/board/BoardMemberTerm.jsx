@@ -12,7 +12,9 @@ export default function BoardMemberTerm({ member, onEdit }) {
   }
   const start = member.term_start ? parseISO(member.term_start) : null;
   if (!start || !isValid(start)) {
-    return <button type="button" onClick={onEdit} className={`${badge} bg-muted text-muted-foreground underline underline-offset-2`} aria-label={`Set the current term start date for ${member.full_name}`}>Term year: add start date</button>;
+    return onEdit
+      ? <button type="button" onClick={onEdit} className={`${badge} bg-muted text-muted-foreground underline underline-offset-2`} aria-label={`Set the current term start date for ${member.full_name}`}>Term year: add start date</button>
+      : <span className={`${badge} bg-muted text-muted-foreground`}>Term year: add start date</span>;
   }
   const years = OFFICER_ROLES.includes(member.role) ? 2 : 1;
   const today = startOfDay(new Date());

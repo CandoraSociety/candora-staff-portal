@@ -522,7 +522,7 @@ const AuthenticatedApp = () => {
 
   // A board member who signed in through their portal link stays in the board
   // portal in that tab: no staff home page, no other portals.
-  if (user && !isPublicRoute && !location.startsWith('/board') && isBoardPortalTab()) {
+  if (user && !isPublicRoute && !location.startsWith('/board') && (user.board_only || isBoardPortalTab())) {
     return <Navigate to="/board" replace />;
   }
 

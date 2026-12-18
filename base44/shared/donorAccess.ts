@@ -96,7 +96,6 @@ export async function hasDonorAccess(svc: any, user: any) {
 export async function syncAccessFlags(svc: any) {
   const users = pageItems(await svc.entities.User.list());
   const employees = pageItems(await svc.entities.Employee.list('-created_date', 1000)).filter((e) => !e.is_deleted);
-  const boardMembers = pageItems(await svc.entities.BoardMember.list());
   const permissions = pageItems(await svc.entities.AccessPermission.list());
   let updated = 0;
   let failed = 0;
@@ -110,12 +109,15 @@ export async function syncAccessFlags(svc: any) {
       const hasEmployee = !!email && employees.some((e) =>
         String(e.email || '').trim().toLowerCase() === email || (e.user_id && e.user_id === u.id)
       );
-      const hasBoardSeat = !!email && boardMembers.some((b) => String(b.email || '').trim().toLowerCase() === email);
       const hasPermissionRecord = permissions.some((p) =>
         p.is_active !== false && p.scope_type === 'individual' &&
         (String(p.scope_value || '').trim().toLowerCase() === email || p.scope_value === u.id)
       );
-      const staff_access = isDonorAdmin(u) || all || hasEmployee || hasBoardSeat || hasPermissionRecord;
+      // A board-only account is a board portal account, not a staff account.
+      // It must not inherit staff database reads (employees, org settings,
+      // departments, portal cards, board roster).
+      const isBoardOnly = u.board_only === true && !isDonorAdmin(u);
+      const staff_access = !isBoardOnly && (isDonorAdmin(u) || all || hasEmployee || hasPermissionRecord);
       if (!!u.donor_access !== donor_access || !!u.finance_access !== finance_access || !!u.staff_access !== staff_access) {
         await svc.entities.User.update(u.id, { donor_access, finance_access, staff_access });
         updated += 1;

@@ -6,10 +6,11 @@ import BoardMemberTerm from "@/components/board/BoardMemberTerm";
 import { formatPhone } from "@/lib/formatPhone";
 import BoardMemberRosterDialog from "@/components/board/BoardMemberRosterDialog";
 import BoardMemberLoginLinkDialog from "@/components/board/BoardMemberLoginLinkDialog";
+import BoardSelfProfileDialog from "@/components/board/BoardSelfProfileDialog";
 import { useAuth } from "@/lib/AuthContext";
-import { useOrgSettings } from "@/lib/useOrgSettings";
 
 const ROLES = ["Chair","Vice-Chair","Treasurer","Secretary","Director","ED","Observer"];
+const ADMIN_ROLES = ["admin", "super_admin", "executive_director"];
 const EMPTY_FORM = { full_name: "", email: "", role: "Director", phone: "", occupation: "", board_start_date: "", term_start: "", term_end: "", hire_date: "", bio: "", committee: "", appointed: false, appointed_date: "" };
 
 export default function BoardMembers() {
@@ -22,14 +23,11 @@ export default function BoardMembers() {
   const [saveError, setSaveError] = useState("");
   const [rosterOpen, setRosterOpen] = useState(false);
   const [linkMember, setLinkMember] = useState(null);
+  const [selfEditMember, setSelfEditMember] = useState(null);
   const formRef = useRef(null);
   const { user } = useAuth();
-  const { ownerEmail } = useOrgSettings();
-  // Any signed-in staff member can create a login link, in the published app as
-  // well as the preview. Board member accounts cannot — the link is what lets
-  // someone else into the board portal. The site owner always can.
-  const isOwner = !!ownerEmail && user?.email?.toLowerCase() === ownerEmail.toLowerCase();
-  const canManageLogins = !!user && (isOwner || (!user.board_only && user.role !== "board"));
+  const isAdmin = !!user && ADMIN_ROLES.includes(user.role);
+  const canManageLogins = isAdmin;
 
   useEffect(() => {
     if (!showForm) return;
@@ -112,6 +110,9 @@ export default function BoardMembers() {
   };
   const active = members.filter(m => m.status === "active").sort(byRole);
   const inactive = members.filter(m => m.status !== "active").sort(byRole);
+  const myMember = user?.email
+    ? members.find(m => m.email?.toLowerCase() === user.email.toLowerCase())
+    : null;
 
   return (
     <div className="p-6 max-w-4xl mx-auto">
@@ -124,13 +125,15 @@ export default function BoardMembers() {
           <button type="button" onClick={() => setRosterOpen(true)} className="flex items-center gap-2 border border-border bg-card px-4 py-2 rounded-lg text-sm font-medium hover:bg-muted transition">
             <FileText size={16} /> Preview &amp; download
           </button>
-          <button type="button" onClick={() => { setEditingMember(null); setSaveError(""); setForm({ ...EMPTY_FORM }); setShowForm(true); }} className="flex items-center gap-2 bg-primary text-primary-foreground px-4 py-2 rounded-lg text-sm font-medium hover:opacity-90 transition">
-            <Plus size={16} /> Add Member
-          </button>
+          {isAdmin && (
+            <button type="button" onClick={() => { setEditingMember(null); setSaveError(""); setForm({ ...EMPTY_FORM }); setShowForm(true); }} className="flex items-center gap-2 bg-primary text-primary-foreground px-4 py-2 rounded-lg text-sm font-medium hover:opacity-90 transition">
+              <Plus size={16} /> Add Member
+            </button>
+          )}
         </div>
       </div>
 
-      {!canManageLogins && <p role="status" className="mb-5 rounded-lg border border-border bg-muted p-3 text-sm text-muted-foreground">Signed in as {user?.email}. Login links are created from a staff account — a board member account cannot create them.</p>}
+      {!canManageLogins && <p role="status" className="mb-5 rounded-lg border border-border bg-muted p-3 text-sm text-muted-foreground">Signed in as {user?.email}. Board member records and login links are managed by an administrator or executive director.</p>}
 
       {showForm && (
         <form ref={formRef} tabIndex={-1} onSubmit={handleSave} aria-labelledby="board-member-form-title" className="bg-card border border-border rounded-xl p-5 mb-6 scroll-mt-12 outline-none">
@@ -198,18 +201,25 @@ export default function BoardMembers() {
                             <p className="font-semibold text-sm">{member.full_name}</p>
                             <p className="text-xs text-muted-foreground">{member.role}</p>
                             {member.occupation && <p className="text-xs text-muted-foreground">{member.occupation}</p>}
-                            <BoardMemberTerm member={member} onEdit={() => handleEdit(member)} />
+                            <BoardMemberTerm member={member} onEdit={isAdmin ? () => handleEdit(member) : undefined} />
                           </div>
                         </div>
                         <div className="flex shrink-0 items-center gap-1">
                           {canManageLogins && (
                             <button type="button" onClick={() => setLinkMember(member)} className="inline-flex items-center gap-1.5 border border-border px-2 py-1.5 text-xs font-medium hover:bg-muted rounded" aria-label={`Create a board portal login link for ${member.full_name}`}><KeyRound size={14} /> Login link</button>
                           )}
-                          <button type="button" onClick={() => handleEdit(member)} className="inline-flex items-center gap-1.5 border border-border px-2 py-1.5 text-xs font-medium hover:bg-muted rounded" aria-label={`Edit ${member.full_name}`}><Pencil size={14} /> Edit</button>
-                          <button type="button" onClick={() => toggleStatus(member)} className="p-1.5 text-muted-foreground hover:text-foreground rounded" title={member.status === "active" ? "Mark inactive" : "Mark active"}>
-                            {member.status === "active" ? <CheckCircle size={14} className="text-green-600" /> : <Circle size={14} />}
-                          </button>
-                          <button type="button" onClick={() => handleDelete(member.id)} className="p-1.5 text-muted-foreground hover:text-destructive rounded" title="Remove member"><Trash2 size={14} /></button>
+                          {isAdmin && (
+                            <>
+                              <button type="button" onClick={() => handleEdit(member)} className="inline-flex items-center gap-1.5 border border-border px-2 py-1.5 text-xs font-medium hover:bg-muted rounded" aria-label={`Edit ${member.full_name}`}><Pencil size={14} /> Edit</button>
+                              <button type="button" onClick={() => toggleStatus(member)} className="p-1.5 text-muted-foreground hover:text-foreground rounded" title={member.status === "active" ? "Mark inactive" : "Mark active"}>
+                                {member.status === "active" ? <CheckCircle size={14} className="text-green-600" /> : <Circle size={14} />}
+                              </button>
+                              <button type="button" onClick={() => handleDelete(member.id)} className="p-1.5 text-muted-foreground hover:text-destructive rounded" title="Remove member"><Trash2 size={14} /></button>
+                            </>
+                          )}
+                          {!isAdmin && myMember?.id === member.id && (
+                            <button type="button" onClick={() => setSelfEditMember(member)} className="inline-flex items-center gap-1.5 border border-border px-2 py-1.5 text-xs font-medium hover:bg-muted rounded" aria-label="Edit my board profile"><Pencil size={14} /> My details</button>
+                          )}
                         </div>
                       </div>
                       <div className="mt-3 space-y-1">
@@ -240,6 +250,18 @@ export default function BoardMembers() {
 
       {linkMember && (
         <BoardMemberLoginLinkDialog open={!!linkMember} onClose={() => setLinkMember(null)} member={linkMember} />
+      )}
+
+      {selfEditMember && (
+        <BoardSelfProfileDialog
+          open={!!selfEditMember}
+          member={selfEditMember}
+          onClose={() => setSelfEditMember(null)}
+          onSaved={(updated) => {
+            setMembers(prev => prev.map(m => m.id === updated.id ? { ...m, ...updated } : m));
+            setSelfEditMember(null);
+          }}
+        />
       )}
     </div>
   );

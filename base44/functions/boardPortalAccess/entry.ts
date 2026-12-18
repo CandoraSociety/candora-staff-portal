@@ -1,7 +1,7 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
 
 // Board portal access:
-//  - generateLink    (admin)     creates the copyable first-time login link
+//  - generateLink    (admin/ED)  creates the copyable first-time login link
 //  - checkToken      (public)    validates a link and returns the member it belongs to
 //  - completeSetup   (signed in) marks the account board-only once the member signs in
 
@@ -21,6 +21,10 @@ function first(record) {
   return record.items?.[0] || null;
 }
 
+function isAdmin(user) {
+  return ADMIN_ROLES.includes(user?.role);
+}
+
 export default async function (req) {
   try {
     const base44 = createClientFromRequest(req);
@@ -30,20 +34,13 @@ export default async function (req) {
     if (action === 'generateLink') {
       const user = await base44.auth.me().catch((e) => (e.status === 401 ? null : Promise.reject(e)));
       if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
-      // Any staff account may create the link (in the published app too). A board
-      // member account may not, since the link admits someone to the portal —
-      // except the site owner, who always can.
-      if (user.board_only || user.role === 'board') {
-        const settings = first(await base44.asServiceRole.entities.OrgSettings.list());
-        const ownerEmail = String(settings?.owner_email || '').trim().toLowerCase();
-        const userEmail = String(user.email || '').trim().toLowerCase();
-        if (!ownerEmail || userEmail !== ownerEmail) {
-          return Response.json({ error: 'A board member account cannot create login links. Sign in with a staff account.' }, { status: 403 });
-        }
+      if (!isAdmin(user)) {
+        return Response.json({ error: 'Only an administrator or executive director can create board portal login links.' }, { status: 403 });
       }
       if (!body.member_id) return Response.json({ error: 'member_id is required' }, { status: 400 });
 
-      const member = await base44.asServiceRole.entities.BoardMember
+      const svc = base44.asServiceRole;
+      const member = await svc.entities.BoardMember
         .get(body.member_id)
         .catch((e) => (e.status === 404 ? null : Promise.reject(e)));
       if (!member) return Response.json({ error: 'Board member not found' }, { status: 404 });
@@ -51,11 +48,25 @@ export default async function (req) {
 
       const token = makeToken();
       const expires = new Date(Date.now() + TOKEN_DAYS * 86400000).toISOString();
-      await base44.asServiceRole.entities.BoardMember.update(member.id, {
-        portal_token: token,
-        portal_token_expires: expires,
-        portal_invited_at: new Date().toISOString(),
-      });
+      const invitedAt = new Date().toISOString();
+
+      const existing = await svc.entities.BoardPortalInvite.filter({ member_id: member.id });
+      const invite = first(existing);
+      if (invite) {
+        await svc.entities.BoardPortalInvite.update(invite.id, {
+          token,
+          expires_at: expires,
+          invited_at: invitedAt,
+          used_at: '',
+        });
+      } else {
+        await svc.entities.BoardPortalInvite.create({
+          member_id: member.id,
+          token,
+          expires_at: expires,
+          invited_at: invitedAt,
+        });
+      }
 
       return Response.json({
         success: true,
@@ -71,15 +82,21 @@ export default async function (req) {
       const token = String(body.token || '').trim();
       if (!token) return Response.json({ valid: false, reason: 'missing' });
 
-      const member = first(await base44.asServiceRole.entities.BoardMember.filter({ portal_token: token }));
-      if (!member) return Response.json({ valid: false, reason: 'missing' });
-      if (member.portal_token_expires && new Date(member.portal_token_expires).getTime() < Date.now()) {
+      const svc = base44.asServiceRole;
+      const invite = first(await svc.entities.BoardPortalInvite.filter({ token }));
+      if (!invite || !invite.token) return Response.json({ valid: false, reason: 'missing' });
+      if (invite.expires_at && new Date(invite.expires_at).getTime() < Date.now()) {
         return Response.json({ valid: false, reason: 'expired' });
       }
 
+      const member = await svc.entities.BoardMember
+        .get(invite.member_id)
+        .catch((e) => (e.status === 404 ? null : Promise.reject(e)));
+      if (!member) return Response.json({ valid: false, reason: 'missing' });
+
       // This lookup is available only to the holder of the member's valid,
       // unexpired invitation. An existing verified account needs sign-in, not OTP.
-      const account = first(await base44.asServiceRole.entities.User.filter({
+      const account = first(await svc.entities.User.filter({
         email: String(member.email).trim().toLowerCase(),
       }));
       return Response.json({
@@ -96,27 +113,46 @@ export default async function (req) {
       const user = await base44.auth.me().catch((e) => (e.status === 401 ? null : Promise.reject(e)));
       if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
 
+      const svc = base44.asServiceRole;
       const userEmail = String(user.email || '').trim().toLowerCase();
       const token = String(body.token || '').trim();
 
-      let member = token ? first(await base44.asServiceRole.entities.BoardMember.filter({ portal_token: token })) : null;
-      if (!member) {
-        const byEmail = await base44.asServiceRole.entities.BoardMember.filter({ email: user.email });
-        member = first(byEmail) || first(await base44.asServiceRole.entities.BoardMember.filter({ email: userEmail }));
+      let member = null;
+      let invite = null;
+      if (token) {
+        invite = first(await svc.entities.BoardPortalInvite.filter({ token }));
+        if (!invite || !invite.token) {
+          return Response.json({ error: 'This invitation link is no longer valid. Ask your board contact for a new one.' }, { status: 403 });
+        }
+        if (invite.expires_at && new Date(invite.expires_at).getTime() < Date.now()) {
+          return Response.json({ error: 'This invitation link has expired. Ask your board contact for a new one.' }, { status: 403 });
+        }
+        member = await svc.entities.BoardMember
+          .get(invite.member_id)
+          .catch((e) => (e.status === 404 ? null : Promise.reject(e)));
+      } else {
+        member = first(await svc.entities.BoardMember.filter({ email: user.email }))
+          || first(await svc.entities.BoardMember.filter({ email: userEmail }));
       }
+
       if (!member || String(member.email || '').trim().toLowerCase() !== userEmail) {
         return Response.json({ error: 'This email is not on the board member list.' }, { status: 403 });
       }
 
-      // A staff administrator who also sits on the board keeps their staff access.
-      if (!ADMIN_ROLES.includes(user.role)) {
-        await base44.asServiceRole.entities.User.update(user.id, { board_only: true, staff_access: true });
+      // Board portal accounts are deliberately not staff accounts: they keep
+      // only board portal access and do not inherit general staff database reads.
+      if (!isAdmin(user)) {
+        await svc.entities.User.update(user.id, { board_only: true, staff_access: false });
       }
-      await base44.asServiceRole.entities.BoardMember.update(member.id, {
+      await svc.entities.BoardMember.update(member.id, {
         portal_activated_at: member.portal_activated_at || new Date().toISOString(),
-        portal_token: '',
-        portal_token_expires: '',
       });
+      if (invite?.id) {
+        await svc.entities.BoardPortalInvite.update(invite.id, {
+          token: '',
+          used_at: new Date().toISOString(),
+        });
+      }
 
       return Response.json({ success: true, member_name: member.full_name });
     }

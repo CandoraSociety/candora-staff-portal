@@ -1,0 +1,112 @@
+{
+  "name": "BoardPortalInvite",
+  "type": "object",
+  "description": "One-time board portal invitation token. Kept separate from BoardMember so tokens are never returned by ordinary board roster queries. Only administrators and executive directors can read or change these records through the app; board portal sign-in validates them on the server with the service role.",
+  "properties": {
+    "member_id": {
+      "type": "string",
+      "description": "BoardMember record the invitation belongs to"
+    },
+    "token": {
+      "type": "string",
+      "description": "Unguessable one-time invitation code. Cleared after the member completes setup."
+    },
+    "expires_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Moment the invitation link stops working"
+    },
+    "invited_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When the current invitation link was created"
+    },
+    "used_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When the member completed setup using this invitation"
+    }
+  },
+  "required": [
+    "member_id",
+    "token"
+  ],
+  "rls": {
+    "read": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "super_admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "executive_director"
+          }
+        }
+      ]
+    },
+    "create": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "super_admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "executive_director"
+          }
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "super_admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "executive_director"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "super_admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "executive_director"
+          }
+        }
+      ]
+    }
+  }
+}
