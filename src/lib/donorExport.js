@@ -1,6 +1,7 @@
 import moment from 'moment';
 import { downloadStyledXlsx, XLSX_STYLE } from '@/lib/xlsxWriter';
 import { GIVING_LEVELS, DONOR_TYPES, labelFor } from '@/lib/donorConstants';
+import { donorClassificationSummary } from '@/lib/donorClassification';
 
 const dateText = (value) => (value ? moment(value).format('YYYY-MM-DD') : '');
 
@@ -12,6 +13,7 @@ export const DONOR_EXPORT_FIELDS = [
   { key: 'organization', label: 'Organization', value: (d) => d.organization || '' },
   { key: 'type', label: 'Donor type', value: (d) => labelFor(DONOR_TYPES, d.donor_type) },
   { key: 'level', label: 'Giving level', value: (d) => (GIVING_LEVELS[d.giving_level] || GIVING_LEVELS.prospect).label },
+  { key: 'classification', label: 'Donor classification', value: (d) => donorClassificationSummary(d) },
   // Contact details of a do-not-contact donor are never included in an export.
   { key: 'email', label: 'Email', value: (d) => (d.do_not_contact ? '' : (d.email || '')) },
   { key: 'phone', label: 'Phone', value: (d) => (d.do_not_contact ? '' : (d.phone || '')) },
@@ -40,7 +42,7 @@ export const DONOR_EXPORT_FIELDS = [
 ];
 
 export const DEFAULT_DONOR_EXPORT_FIELDS = [
-  'name', 'organization', 'type', 'level', 'email', 'phone',
+  'name', 'organization', 'type', 'level', 'classification', 'email', 'phone',
   'gifts', 'total', 'thisYear', 'last',
 ];
 

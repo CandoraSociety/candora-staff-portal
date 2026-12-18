@@ -1,0 +1,142 @@
+{
+  "name": "DonorContact",
+  "type": "object",
+  "description": "A contact person or organizational affiliation connected to a donor record. Organizational donors can have multiple contacts, with one marked primary.",
+  "properties": {
+    "donor_id": {
+      "type": "string",
+      "description": "Donor record this contact belongs to"
+    },
+    "full_name": {
+      "type": "string",
+      "description": "Contact person's full name"
+    },
+    "position": {
+      "type": "string",
+      "description": "Job title or role"
+    },
+    "email": {
+      "type": "string"
+    },
+    "phone": {
+      "type": "string"
+    },
+    "organization": {
+      "type": "string",
+      "description": "Organization the contact belongs to, or an affiliation recorded for an individual donor"
+    },
+    "is_primary": {
+      "type": "boolean",
+      "default": false,
+      "description": "Whether this is the donor's primary contact"
+    },
+    "notes": {
+      "type": "string"
+    },
+    "created_by_name": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "donor_id",
+    "full_name"
+  ],
+  "rls": {
+    "read": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "super_admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "executive_director"
+          }
+        },
+        {
+          "user_condition": {
+            "data.donor_access": true
+          }
+        }
+      ]
+    },
+    "create": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "super_admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "executive_director"
+          }
+        },
+        {
+          "user_condition": {
+            "data.donor_access": true
+          }
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "super_admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "executive_director"
+          }
+        },
+        {
+          "user_condition": {
+            "data.donor_access": true
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "super_admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "executive_director"
+          }
+        },
+        {
+          "user_condition": {
+            "data.donor_access": true
+          }
+        }
+      ]
+    }
+  }
+}

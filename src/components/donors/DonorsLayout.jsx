@@ -7,10 +7,13 @@ import {
 } from 'lucide-react';
 import LogoutConfirmationDialog from '@/components/auth/LogoutConfirmationDialog';
 import ModuleGate from '@/components/shared/ModuleGate';
+import DonorsSecondaryNav from '@/components/donors/DonorsSecondaryNav';
+
+const SECONDARY_PATHS = ['/donors/overview', '/donors/actions', '/donors/list', '/donors/groups'];
 
 const NAV = [
   { label: 'Dashboard', icon: LayoutDashboard, path: '/donors' },
-  { label: 'Donors', icon: Users, path: '/donors/list' },
+  { label: 'Donors', icon: Users, path: '/donors/overview' },
   { label: 'Gifts', icon: HandCoins, path: '/donors/donations' },
   { label: 'Campaigns', icon: Target, path: '/donors/campaigns' },
   { label: 'Donation products', icon: Package, path: '/donors/donation-products' },
@@ -26,9 +29,10 @@ export default function DonorsLayout() {
 
   const isActive = (path) => {
     if (path === '/donors') return location.pathname === '/donors';
-    if (path === '/donors/list') {
-      return location.pathname === '/donors/list' || /^\/donors\/[^/]+$/.test(location.pathname)
-        && !['donations', 'campaigns', 'reports', 'donation-products'].includes(location.pathname.split('/')[2]);
+    if (path === '/donors/overview') {
+      return SECONDARY_PATHS.includes(location.pathname)
+        || (/^\/donors\/[^/]+$/.test(location.pathname)
+          && !['donations', 'campaigns', 'reports', 'donation-products'].includes(location.pathname.split('/')[2]));
     }
     return location.pathname === path || location.pathname.startsWith(path + '/');
   };
@@ -118,6 +122,7 @@ export default function DonorsLayout() {
             <span className="font-semibold text-sm">Donor Management</span>
           </header>
           <main className="flex-1 overflow-y-auto">
+            {SECONDARY_PATHS.includes(location.pathname) && <DonorsSecondaryNav />}
             <Outlet />
           </main>
         </div>

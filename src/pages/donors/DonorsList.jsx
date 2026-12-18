@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useInfiniteQuery, useQuery, useQueryClient, useMutation } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
 import { Button } from '@/components/ui/button';
@@ -11,8 +12,9 @@ import DonorMessageDialog from '@/components/donors/DonorMessageDialog';
 import DonorExportDialog from '@/components/donors/DonorExportDialog';
 import DonorsTable from '@/components/donors/DonorsTable';
 import { GIVING_LEVELS, DONOR_TYPES, formatMoney, donorName } from '@/lib/donorConstants';
-import { DONORS_PAGE_SIZE, buildDonorQuery, buildDonorSort, donorActiveCutoff, withDonorCondition } from '@/lib/donorQuery';
+import { DONORS_PAGE_SIZE, buildDonorQuery, buildDonorSort, classificationCondition, withDonorCondition } from '@/lib/donorQuery';
 import { fetchAllDonorsMatching } from '@/lib/donorDonations';
+import { CLASSIFICATION_FILTERS } from '@/lib/donorClassification';
 
 const Stat = ({ label, value, icon: Icon }) => (
   <Card>
@@ -27,11 +29,16 @@ const Stat = ({ label, value, icon: Icon }) => (
 );
 
 export default function DonorsList() {
-  const [searchInput, setSearchInput] = useState('');
-  const [search, setSearch] = useState('');
+  const [searchParams] = useSearchParams();
+  const initialSearch = searchParams.get('search') || '';
+  const initialClassification = searchParams.get('classification') || 'all';
+  const [searchInput, setSearchInput] = useState(initialSearch);
+  const [search, setSearch] = useState(initialSearch);
   const [level, setLevel] = useState('all');
   const [type, setType] = useState('all');
   const [activity, setActivity] = useState('all');
+  const [classification, setClassification] = useState(initialClassification);
+  const [selectedIds, setSelectedIds] = useState(new Set());
   const [sort, setSort] = useState({ key: 'total', dir: 'desc' });
   const [dialogOpen, setDialogOpen] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
@@ -50,7 +57,10 @@ export default function DonorsList() {
   // Year-rollover refresh is handled by the scheduled Daily Donor Integrity
   // Check workflow, so opening the list never triggers a database-wide recalculation.
 
-  const query = useMemo(() => buildDonorQuery({ search, level, type, activity }), [search, level, type, activity]);
+  const query = useMemo(
+    () => buildDonorQuery({ search, level, type, activity, classification }),
+    [search, level, type, activity, classification]
+  );
   const sortStr = useMemo(() => buildDonorSort(sort), [sort]);
 
   const listQuery = useInfiniteQuery({
@@ -71,20 +81,35 @@ export default function DonorsList() {
 
   // Summary cards describe the whole filtered set, not just the loaded page.
   const statsQuery = useQuery({
-    queryKey: ['donors', 'stats', query],
+    queryKey: ['donors', 'stats', search, level, type, activity, classification],
     queryFn: async () => {
-      const cutoff = donorActiveCutoff();
       const [shown, agg, active, recurring] = await Promise.all([
         base44.entities.Donor.count(query),
         base44.entities.Donor.aggregate({ query, sum: ['recorded_total'] }),
-        base44.entities.Donor.count(withDonorCondition(query, { recorded_last_date: { $gte: cutoff } })),
-        base44.entities.Donor.count(withDonorCondition(query, { giving_level: 'recurring' })),
+        base44.entities.Donor.count(withDonorCondition(query, classificationCondition('active'))),
+        base44.entities.Donor.count(withDonorCondition(query, classificationCondition('recurring'))),
       ]);
       const row = agg?.rows?.[0] || {};
       return { shown, lifetime: Number(row.sum_recorded_total) || 0, active, recurring };
     },
   });
   const totals = statsQuery.data || { shown: 0, lifetime: 0, active: 0, recurring: 0 };
+
+  const donorIds = useMemo(() => donors.map((d) => d.id), [donors]);
+  const { data: openTaskCounts = {} } = useQuery({
+    queryKey: ['donor', 'open-task-counts', donorIds.join(',')],
+    enabled: donorIds.length > 0,
+    queryFn: async () => {
+      const tasks = await base44.entities.DonorTask.filter(
+        { donor_id: { $in: donorIds }, status: 'open' },
+        { limit: 500 }
+      );
+      return (tasks || []).reduce((acc, task) => {
+        acc[task.donor_id] = (acc[task.donor_id] || 0) + 1;
+        return acc;
+      }, {});
+    },
+  });
 
   const toggleContact = useMutation({
     mutationFn: (donor) => base44.entities.Donor.update(donor.id, { do_not_contact: !donor.do_not_contact }),
@@ -103,14 +128,23 @@ export default function DonorsList() {
     if (preparing) return;
     setPreparing(kind);
     try {
-      const all = await fetchAllDonorsMatching(query, sortStr);
-      setBulkDonors(all);
+      const chosen = selectedIds.size > 0
+        ? donors.filter((d) => selectedIds.has(d.id))
+        : await fetchAllDonorsMatching(query, sortStr);
+      setBulkDonors(chosen);
       if (kind === 'email' || kind === 'text') setMessageChannel(kind);
       else setExportOpen(true);
     } finally {
       setPreparing('');
     }
   };
+
+  const toggleSelect = (id) => setSelectedIds((prev) => {
+    const next = new Set(prev);
+    if (next.has(id)) next.delete(id); else next.add(id);
+    return next;
+  });
+  const selectAllLoaded = (checked) => setSelectedIds(checked ? new Set(donors.map((d) => d.id)) : new Set());
 
   return (
     <div className="p-6 space-y-5">
@@ -175,6 +209,19 @@ export default function DonorsList() {
             <SelectItem value="needs_review">Needs review</SelectItem>
           </SelectContent>
         </Select>
+        <Select value={classification} onValueChange={setClassification}>
+          <SelectTrigger className="w-48"><SelectValue /></SelectTrigger>
+          <SelectContent>
+            {CLASSIFICATION_FILTERS.map((option) => (
+              <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        {selectedIds.size > 0 && (
+          <Button variant="ghost" size="sm" onClick={() => setSelectedIds(new Set())}>
+            Clear selection ({selectedIds.size})
+          </Button>
+        )}
       </div>
 
       <Card>
@@ -193,6 +240,10 @@ export default function DonorsList() {
                 onSort={onSort}
                 onEdit={(donor) => { setEditing(donor); setDialogOpen(true); }}
                 onToggleContact={(donor) => toggleContact.mutate(donor)}
+                openTaskCounts={openTaskCounts}
+                selectedIds={selectedIds}
+                onToggleSelect={toggleSelect}
+                onSelectAll={selectAllLoaded}
               />
               <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 border-t text-xs text-muted-foreground">
                 <span>

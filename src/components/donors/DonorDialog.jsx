@@ -15,13 +15,14 @@ const EMPTY = {
   giving_level: 'prospect', preferred_communication: 'email',
   receipt_preference: 'email', do_not_contact: false, notes: '',
   is_business: false, opt_out_public_recognition: false, needs_review: false,
+  tags: [],
 };
 
 const EDITABLE = [
   'first_name', 'last_name', 'organization', 'donor_type', 'email', 'phone',
   'address', 'city', 'province', 'postal_code', 'giving_level', 'receipt_preference',
   'preferred_communication', 'notes', 'needs_review', 'do_not_contact', 'is_business',
-  'opt_out_public_recognition',
+  'opt_out_public_recognition', 'tags',
 ];
 
 const FIELD_LABELS = {
@@ -30,9 +31,14 @@ const FIELD_LABELS = {
   postal_code: 'Postal code', giving_level: 'Giving level', receipt_preference: 'Receipts',
   preferred_communication: 'Preferred communication', notes: 'Notes', needs_review: 'Needs review',
   do_not_contact: 'Do not contact', is_business: 'Business donor', opt_out_public_recognition: 'Opt out of recognition',
+  tags: 'Tags',
 };
 
-const norm = (v) => (v === undefined || v === null ? '' : typeof v === 'string' ? v.trim() : v);
+const norm = (v) => {
+  if (v === undefined || v === null) return '';
+  if (Array.isArray(v)) return v.map((item) => String(item).trim()).filter(Boolean).join('|');
+  return typeof v === 'string' ? v.trim() : v;
+};
 
 export default function DonorDialog({ open, onOpenChange, donor }) {
   const qc = useQueryClient();
@@ -158,6 +164,29 @@ export default function DonorDialog({ open, onOpenChange, donor }) {
                 </SelectContent>
               </Select>
             </div>
+          </div>
+          <div>
+            <Label>Preferred communication</Label>
+            <Select value={form.preferred_communication || 'email'} onValueChange={(v) => setForm({ ...form, preferred_communication: v })}>
+              <SelectTrigger><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="email">Email</SelectItem>
+                <SelectItem value="phone">Phone</SelectItem>
+                <SelectItem value="mail">Mail</SelectItem>
+                <SelectItem value="none">No preference</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+          <div>
+            <Label>Tags (comma separated)</Label>
+            <Input
+              value={(form.tags || []).join(', ')}
+              onChange={(e) => setForm({
+                ...form,
+                tags: e.target.value.split(',').map((tag) => tag.trim()).filter(Boolean),
+              })}
+              placeholder="e.g. Christmas campaign, volunteer, board connection"
+            />
           </div>
           <div>
             <Label>Notes</Label>

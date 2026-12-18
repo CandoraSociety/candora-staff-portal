@@ -1,0 +1,155 @@
+{
+  "name": "DonorRelationship",
+  "type": "object",
+  "description": "A relationship between a donor and another donor or organization, recorded without duplicating donor records.",
+  "properties": {
+    "donor_id": {
+      "type": "string",
+      "description": "Donor record this relationship belongs to"
+    },
+    "related_donor_id": {
+      "type": "string",
+      "description": "Optional linked donor record"
+    },
+    "related_name": {
+      "type": "string",
+      "description": "Name of the related person or organization"
+    },
+    "relationship_type": {
+      "type": "string",
+      "enum": [
+        "spouse",
+        "family",
+        "friend",
+        "colleague",
+        "employer",
+        "employee",
+        "board",
+        "volunteer",
+        "organization",
+        "other"
+      ],
+      "enumColors": [
+        "pink",
+        "blue",
+        "green",
+        "purple",
+        "yellow",
+        "gray",
+        "gray",
+        "gray",
+        "blue",
+        "gray"
+      ],
+      "default": "other"
+    },
+    "notes": {
+      "type": "string"
+    },
+    "created_by_name": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "donor_id",
+    "related_name"
+  ],
+  "rls": {
+    "read": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "super_admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "executive_director"
+          }
+        },
+        {
+          "user_condition": {
+            "data.donor_access": true
+          }
+        }
+      ]
+    },
+    "create": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "super_admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "executive_director"
+          }
+        },
+        {
+          "user_condition": {
+            "data.donor_access": true
+          }
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "super_admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "executive_director"
+          }
+        },
+        {
+          "user_condition": {
+            "data.donor_access": true
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "super_admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "executive_director"
+          }
+        },
+        {
+          "user_condition": {
+            "data.donor_access": true
+          }
+        }
+      ]
+    }
+  }
+}

@@ -1,24 +1,31 @@
 import React, { useState } from 'react';
 import { useInfiniteQuery, useQuery, useQueryClient, useMutation } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
-import moment from 'moment';
 import { base44 } from '@/api/base44Client';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { ArrowLeft, Plus, Pencil, Trash2, UserX, UserCheck } from 'lucide-react';
+import { Card, CardContent } from '@/components/ui/card';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { ArrowLeft, Plus, Pencil, UserX, UserCheck } from 'lucide-react';
 import DonorDialog from '@/components/donors/DonorDialog';
 import DonationDialog from '@/components/donors/DonationDialog';
-import { GIVING_LEVELS, DONOR_TYPES, formatMoney, formatMoneyExact, labelFor, donorName } from '@/lib/donorConstants';
-import DonorHistoricalSection from '@/components/donors/DonorHistoricalSection';
-import { donorThisYear } from '@/lib/orgDate';
+import DonorClassificationBadges from '@/components/donors/DonorClassificationBadges';
+import DonorProfileSummary from '@/components/donors/DonorProfileSummary';
+import DonorGivingSection from '@/components/donors/DonorGivingSection';
+import DonorContactsSection from '@/components/donors/DonorContactsSection';
+import DonorRelationshipsSection from '@/components/donors/DonorRelationshipsSection';
+import DonorInterestsSection from '@/components/donors/DonorInterestsSection';
+import DonorNotesSection from '@/components/donors/DonorNotesSection';
+import DonorTasksSection from '@/components/donors/DonorTasksSection';
+import DonorActivityTimeline from '@/components/donors/DonorActivityTimeline';
+import { donorName } from '@/lib/donorConstants';
 
 const GIFTS_PAGE_SIZE = 100;
 
 export default function DonorDetail() {
   const { id } = useParams();
   const qc = useQueryClient();
+  const [tab, setTab] = useState('summary');
   const [donorOpen, setDonorOpen] = useState(false);
   const [giftOpen, setGiftOpen] = useState(false);
   const [editingGift, setEditingGift] = useState(null);
@@ -28,6 +35,7 @@ export default function DonorDetail() {
     queryFn: () => base44.entities.Donor.get(id),
     enabled: !!id,
   });
+
   const giftsQuery = useInfiniteQuery({
     queryKey: ['donations', 'donor', id],
     queryFn: ({ pageParam }) => base44.entities.Donation.filter(
@@ -43,6 +51,41 @@ export default function DonorDetail() {
   const { data: campaigns = [] } = useQuery({
     queryKey: ['donation-campaigns'],
     queryFn: () => base44.entities.DonationCampaign.list('-created_date'),
+  });
+
+  const { data: openTasks = [] } = useQuery({
+    queryKey: ['donor', 'open-tasks', id],
+    queryFn: () => base44.entities.DonorTask.filter({ donor_id: id, status: 'open' }, { sort: 'due_date', limit: 20 }),
+    enabled: !!id,
+  });
+
+  const { data: openTaskCount = 0 } = useQuery({
+    queryKey: ['donor', 'open-task-count', id],
+    queryFn: () => base44.entities.DonorTask.count({ donor_id: id, status: 'open' }),
+    enabled: !!id,
+  });
+
+  const { data: campaignRows = [] } = useQuery({
+    queryKey: ['donor', 'campaign-participation', id],
+    enabled: !!id,
+    queryFn: async () => {
+      const agg = await base44.entities.Donation.aggregate({
+        query: {
+          donor_id: id,
+          status: 'received',
+          donation_type: { $nin: ['in_kind', 'pledge'] },
+        },
+        groupBy: 'campaign_name',
+        sum: ['amount'],
+      });
+      return (agg?.rows || [])
+        .map((row) => ({
+          campaign_name: row.campaign_name || 'General giving',
+          total: Number(row.sum_amount) || 0,
+        }))
+        .filter((row) => row.total > 0)
+        .sort((a, b) => b.total - a.total);
+    },
   });
 
   const removeGift = useMutation({
@@ -95,43 +138,17 @@ export default function DonorDetail() {
     );
   }
 
-  const level = GIVING_LEVELS[donor.giving_level] || GIVING_LEVELS.prospect;
-
-  // Recorded giving comes from the summary kept in sync with the gift records,
-  // so it reflects the donor's complete history. Historical giving imported
-  // from an earlier donor list is shown separately and never added to it.
-  const recordedTotal = Number(donor.recorded_total) || 0;
-  const recordedCount = Number(donor.recorded_gift_count) || 0;
-  const recordedThisYear = donorThisYear(donor);
-  const recordedPledges = Number(donor.recorded_pledge_total) || 0;
-  const recordedInKind = Number(donor.recorded_in_kind_total) || 0;
-  const recordedRefunded = Number(donor.recorded_refunded_total) || 0;
-
-  const detailStats = [
-    { label: 'Lifetime giving (received gifts)', value: formatMoney(recordedTotal) },
-    { label: 'Gifts recorded', value: recordedCount },
-    { label: 'Giving this year', value: formatMoney(recordedThisYear) },
-    { label: 'First gift', value: donor.recorded_first_date ? moment(donor.recorded_first_date).format('MMM D, YYYY') : '—' },
-    { label: 'Last gift', value: donor.recorded_last_date ? moment(donor.recorded_last_date).format('MMM D, YYYY') : '—' },
-    ...(recordedPledges > 0 ? [{ label: 'Outstanding pledges (not in total)', value: formatMoney(recordedPledges) }] : []),
-    ...(recordedInKind > 0 ? [{ label: 'In-kind gifts (not in total)', value: formatMoney(recordedInKind) }] : []),
-    ...(recordedRefunded > 0 ? [{ label: 'Refunded gifts (not in total)', value: formatMoney(recordedRefunded) }] : []),
-  ];
-
   return (
     <div className="p-6 space-y-5">
       <Link to="/donors/list" className="text-sm text-muted-foreground hover:text-foreground flex items-center gap-1">
-        <ArrowLeft className="w-4 h-4" /> Back to donors
+        <ArrowLeft className="w-4 h-4" /> Back to all donors
       </Link>
 
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
+        <div className="space-y-2">
           <h1 className="text-2xl font-bold font-display">{donorName(donor)}</h1>
-          <div className="flex items-center gap-2 mt-1">
-            <Badge className={level.className}>{level.label}</Badge>
-            <span className="text-sm text-muted-foreground">{labelFor(DONOR_TYPES, donor.donor_type)}</span>
-            {donor.do_not_contact && <Badge className="bg-rose-100 text-rose-700">Do not contact</Badge>}
-          </div>
+          <DonorClassificationBadges donor={donor} limit={6} />
+          {donor.do_not_contact && <Badge className="bg-rose-100 text-rose-700">Do not contact</Badge>}
         </div>
         <div className="flex flex-wrap gap-2">
           <Button variant="outline" onClick={() => toggleContact.mutate()} disabled={toggleContact.isPending}>
@@ -158,120 +175,49 @@ export default function DonorDetail() {
         </div>
       )}
 
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        {detailStats.map((stat) => (
-          <Card key={stat.label}>
-            <CardContent className="p-4">
-              <div className="text-xs uppercase tracking-wide text-muted-foreground">{stat.label}</div>
-              <div className="text-lg font-semibold mt-1">{stat.value}</div>
-            </CardContent>
-          </Card>
-        ))}
-      </div>
+      <Tabs value={tab} onValueChange={setTab} className="space-y-4">
+        <TabsList className="flex w-full justify-start overflow-x-auto">
+          <TabsTrigger value="summary">Summary</TabsTrigger>
+          <TabsTrigger value="giving">Giving</TabsTrigger>
+          <TabsTrigger value="relationships">Relationships</TabsTrigger>
+          <TabsTrigger value="notes">Notes</TabsTrigger>
+          <TabsTrigger value="tasks">Tasks</TabsTrigger>
+          <TabsTrigger value="activity">Activity</TabsTrigger>
+        </TabsList>
 
-      <DonorHistoricalSection donor={donor} />
+        <TabsContent value="summary">
+          <DonorProfileSummary donor={donor} openTasks={openTasks} openTaskCount={openTaskCount} />
+        </TabsContent>
 
-      <div className="grid lg:grid-cols-3 gap-4">
-        <Card>
-          <CardHeader><CardTitle className="text-base">Contact</CardTitle></CardHeader>
-          <CardContent className="space-y-2 text-sm">
-            <div>
-              <span className="text-muted-foreground">Email: </span>{donor.email || '—'}
-              {!donor.email && (
-                <span className="ml-1.5 inline-block rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-amber-700">
-                  No email
-                </span>
-              )}
-            </div>
-            <div><span className="text-muted-foreground">Phone: </span>{donor.phone || '—'}</div>
-            <div>
-              <span className="text-muted-foreground">Address: </span>
-              {[donor.address, donor.city, donor.province, donor.postal_code].filter(Boolean).join(', ') || '—'}
-            </div>
-            <div><span className="text-muted-foreground">Receipts: </span>{donor.receipt_preference || 'email'}</div>
-            {donor.notes && (
-              <div className="pt-2 border-t">
-                <div className="text-muted-foreground mb-1">Notes</div>
-                <p className="whitespace-pre-line">{donor.notes}</p>
-              </div>
-            )}
-          </CardContent>
-        </Card>
+        <TabsContent value="giving">
+          <DonorGivingSection
+            donor={donor}
+            gifts={gifts}
+            giftsQuery={giftsQuery}
+            campaignRows={campaignRows}
+            onEditGift={(gift) => { setEditingGift(gift); setGiftOpen(true); }}
+            onDeleteGift={(gift) => { if (window.confirm('Delete this gift?')) removeGift.mutate(gift); }}
+          />
+        </TabsContent>
 
-        <Card className="lg:col-span-2">
-          <CardHeader><CardTitle className="text-base">Gift history</CardTitle></CardHeader>
-          <CardContent className="p-0">
-            {giftsQuery.isLoading ? (
-              <div className="flex justify-center py-10">
-                <div className="w-6 h-6 border-4 border-border border-t-primary rounded-full animate-spin" />
-              </div>
-            ) : gifts.length === 0 ? (
-              <p className="px-6 pb-6 text-sm text-muted-foreground">No gifts recorded for this donor yet.</p>
-            ) : (
-              <>
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Date</TableHead>
-                      <TableHead>Campaign</TableHead>
-                      <TableHead>Type</TableHead>
-                      <TableHead className="text-right">Amount</TableHead>
-                      <TableHead className="w-16" />
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {gifts.map((gift) => (
-                      <TableRow key={gift.id}>
-                        <TableCell className="text-sm">{gift.donation_date ? moment(gift.donation_date).format('MMM D, YYYY') : '—'}</TableCell>
-                        <TableCell className="text-sm">
-                          {gift.campaign_name || 'General'}
-                          {gift.source === 'canadahelps' && (
-                            <span className="ml-1.5 inline-block rounded bg-violet-100 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-violet-700">
-                              CanadaHelps
-                            </span>
-                          )}
-                        </TableCell>
-                        <TableCell className="text-sm capitalize">{(gift.donation_type || '').replace(/_/g, ' ')}</TableCell>
-                        <TableCell className="text-right font-medium">{formatMoneyExact(gift.amount)}</TableCell>
-                        <TableCell>
-                          <div className="flex justify-end gap-1">
-                            <button
-                              className="p-1 rounded hover:bg-muted"
-                              onClick={() => { setEditingGift(gift); setGiftOpen(true); }}
-                              title="Edit gift"
-                            >
-                              <Pencil className="w-3.5 h-3.5" />
-                            </button>
-                            <button
-                              className="p-1 rounded hover:bg-muted text-destructive"
-                              onClick={() => { if (window.confirm('Delete this gift?')) removeGift.mutate(gift); }}
-                              title="Delete gift"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
-                          </div>
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-                {giftsQuery.hasNextPage && (
-                  <div className="flex justify-center px-4 py-3 border-t">
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => giftsQuery.fetchNextPage()}
-                      disabled={giftsQuery.isFetchingNextPage}
-                    >
-                      {giftsQuery.isFetchingNextPage ? 'Loading…' : `Load more gifts (${recordedCount - gifts.length} remaining)`}
-                    </Button>
-                  </div>
-                )}
-              </>
-            )}
-          </CardContent>
-        </Card>
-      </div>
+        <TabsContent value="relationships" className="space-y-6">
+          <DonorContactsSection donorId={donor.id} />
+          <DonorRelationshipsSection donorId={donor.id} />
+          <DonorInterestsSection donorId={donor.id} inferred={campaignRows} />
+        </TabsContent>
+
+        <TabsContent value="notes">
+          <DonorNotesSection donorId={donor.id} />
+        </TabsContent>
+
+        <TabsContent value="tasks">
+          <DonorTasksSection donorId={donor.id} donorName={donorName(donor)} />
+        </TabsContent>
+
+        <TabsContent value="activity">
+          <DonorActivityTimeline donor={donor} />
+        </TabsContent>
+      </Tabs>
 
       <DonorDialog open={donorOpen} onOpenChange={setDonorOpen} donor={donor} />
       <DonationDialog

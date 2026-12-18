@@ -260,6 +260,9 @@ import DonationCampaignsPage from '@/pages/donors/Campaigns';
 import DonorReports from '@/pages/donors/DonorReports';
 import CampaignDetail from '@/pages/donors/CampaignDetail';
 import DonationProducts from '@/pages/donors/DonationProducts';
+import DonorsOverview from '@/pages/donors/DonorsOverview';
+import DonorActionCentre from '@/pages/donors/DonorActionCentre';
+import DonorGroups from '@/pages/donors/DonorGroups';
 
 // Candora Board
 import BoardLayout from '@/components/board/BoardLayout';
@@ -1017,7 +1020,10 @@ const AuthenticatedApp = () => {
         {/* Donor Management - standalone layout */}
         <Route element={<DonorsLayout />}>
           <Route path="/donors" element={<DonorsDashboard />} />
+          <Route path="/donors/overview" element={<DonorsOverview />} />
+          <Route path="/donors/actions" element={<DonorActionCentre />} />
           <Route path="/donors/list" element={<DonorsList />} />
+          <Route path="/donors/groups" element={<DonorGroups />} />
           <Route path="/donors/donations" element={<DonationsPage />} />
           <Route path="/donors/campaigns" element={<DonationCampaignsPage />} />
           <Route path="/donors/campaigns/:id" element={<CampaignDetail />} />

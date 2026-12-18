@@ -2,19 +2,22 @@ import React from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import moment from 'moment';
 import { Badge } from '@/components/ui/badge';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { ArrowUp, ArrowDown, ArrowUpDown, Pencil, Eye, UserX, UserCheck } from 'lucide-react';
-import { GIVING_LEVELS, DONOR_TYPES, formatMoney, labelFor } from '@/lib/donorConstants';
+import { DONOR_TYPES, formatMoney, labelFor } from '@/lib/donorConstants';
 import { donorThisYear } from '@/lib/orgDate';
+import DonorClassificationBadges from '@/components/donors/DonorClassificationBadges';
 
 const COLUMNS = [
   { key: 'name', label: 'Donor', align: 'left' },
   { key: 'type', label: 'Type', align: 'left' },
-  { key: 'level', label: 'Level', align: 'left' },
+  { key: 'classification', label: 'Classification', align: 'left', sortable: false },
   { key: 'count', label: 'Gifts', align: 'right' },
-  { key: 'total', label: 'Lifetime (all time)', align: 'right' },
+  { key: 'total', label: 'Lifetime', align: 'right' },
   { key: 'thisYear', label: 'This year', align: 'right' },
   { key: 'lastDate', label: 'Last gift', align: 'left' },
+  { key: 'followUp', label: 'Follow-up', align: 'left', sortable: false },
 ];
 
 function SortHeader({ column, sort, onSort }) {
@@ -22,24 +25,34 @@ function SortHeader({ column, sort, onSort }) {
   const Icon = !active ? ArrowUpDown : sort.dir === 'asc' ? ArrowUp : ArrowDown;
   return (
     <TableHead className={column.align === 'right' ? 'text-right' : ''}>
-      <button
-        type="button"
-        onClick={() => onSort(column.key)}
-        className={`inline-flex items-center gap-1 hover:text-foreground ${active ? 'text-foreground' : ''} ${column.align === 'right' ? 'flex-row-reverse' : ''}`}
-      >
-        {column.label}
-        <Icon className="w-3 h-3" />
-      </button>
+      {column.sortable === false ? (
+        <span>{column.label}</span>
+      ) : (
+        <button
+          type="button"
+          onClick={() => onSort(column.key)}
+          className={`inline-flex items-center gap-1 hover:text-foreground ${active ? 'text-foreground' : ''} ${column.align === 'right' ? 'flex-row-reverse' : ''}`}
+        >
+          {column.label}
+          <Icon className="w-3 h-3" />
+        </button>
+      )}
     </TableHead>
   );
 }
 
-export default function DonorsTable({ donors, sort, onSort, onEdit, onToggleContact }) {
+export default function DonorsTable({
+  donors, sort, onSort, onEdit, onToggleContact, openTaskCounts = {}, selectedIds, onToggleSelect, onSelectAll,
+}) {
   const navigate = useNavigate();
+  const allSelected = donors.length > 0 && donors.every((d) => selectedIds?.has(d.id));
   return (
     <Table>
       <TableHeader>
         <TableRow>
+          <TableHead className="w-8">
+            <Checkbox checked={allSelected} onCheckedChange={(checked) => onSelectAll?.(!!checked)} aria-label="Select all donors on this page" />
+          </TableHead>
           {COLUMNS.map((column) => (
             <SortHeader key={column.key} column={column} sort={sort} onSort={onSort} />
           ))}
@@ -48,18 +61,25 @@ export default function DonorsTable({ donors, sort, onSort, onEdit, onToggleCont
       </TableHeader>
       <TableBody>
         {donors.map((donor) => {
-          const level = GIVING_LEVELS[donor.giving_level] || GIVING_LEVELS.prospect;
           const lifetime = Number(donor.recorded_total) || 0;
           const giftCount = Number(donor.recorded_gift_count) || 0;
           const thisYear = donorThisYear(donor);
           const lastDate = donor.recorded_last_date || '';
           const historical = Number(donor.imported_total ?? donor.historical_total) || 0;
+          const openTasks = openTaskCounts[donor.id] || 0;
           return (
             <TableRow
               key={donor.id}
               className={`cursor-pointer ${donor.needs_review ? 'bg-amber-50 hover:bg-amber-100' : ''}`}
               onClick={() => navigate(`/donors/${donor.id}`)}
             >
+              <TableCell onClick={(e) => e.stopPropagation()}>
+                <Checkbox
+                  checked={selectedIds?.has(donor.id) || false}
+                  onCheckedChange={() => onToggleSelect?.(donor.id)}
+                  aria-label={`Select ${[donor.first_name, donor.last_name].filter(Boolean).join(' ') || donor.organization}`}
+                />
+              </TableCell>
               <TableCell className={donor.needs_review ? 'border-l-4 border-l-amber-400' : ''}>
                 <Link
                   to={`/donors/${donor.id}`}
@@ -90,7 +110,7 @@ export default function DonorsTable({ donors, sort, onSort, onEdit, onToggleCont
               </TableCell>
               <TableCell className="text-sm">{labelFor(DONOR_TYPES, donor.donor_type)}</TableCell>
               <TableCell>
-                <Badge className={level.className}>{level.label}</Badge>
+                <DonorClassificationBadges donor={donor} limit={2} />
               </TableCell>
               <TableCell className="text-right text-sm">{giftCount || '—'}</TableCell>
               <TableCell className="text-right font-medium">
@@ -107,6 +127,13 @@ export default function DonorsTable({ donors, sort, onSort, onEdit, onToggleCont
               <TableCell className="text-right text-sm text-muted-foreground">{thisYear ? formatMoney(thisYear) : '—'}</TableCell>
               <TableCell className="text-sm text-muted-foreground whitespace-nowrap">
                 {lastDate ? moment(lastDate).format('MMM D, YYYY') : '—'}
+              </TableCell>
+              <TableCell>
+                {openTasks > 0 ? (
+                  <Badge className="bg-amber-100 text-amber-800">{openTasks} open</Badge>
+                ) : (
+                  <span className="text-xs text-muted-foreground">—</span>
+                )}
               </TableCell>
               <TableCell>
                 <div className="flex justify-end gap-1">

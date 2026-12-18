@@ -1,0 +1,158 @@
+{
+  "name": "DonorInterest",
+  "type": "object",
+  "description": "An explicitly recorded donor interest or area of affinity. Interests inferred from gifts or campaign participation are calculated separately and are never stored here.",
+  "properties": {
+    "donor_id": {
+      "type": "string",
+      "description": "Donor record this interest belongs to"
+    },
+    "interest_type": {
+      "type": "string",
+      "enum": [
+        "program",
+        "service",
+        "community_initiative",
+        "campaign",
+        "event",
+        "cause",
+        "other"
+      ],
+      "enumColors": [
+        "blue",
+        "green",
+        "pink",
+        "yellow",
+        "purple",
+        "gray",
+        "gray"
+      ],
+      "default": "other"
+    },
+    "name": {
+      "type": "string",
+      "description": "Program, service, initiative, campaign, event, cause or other interest"
+    },
+    "notes": {
+      "type": "string"
+    },
+    "source": {
+      "type": "string",
+      "enum": [
+        "recorded",
+        "inferred"
+      ],
+      "enumColors": [
+        "green",
+        "gray"
+      ],
+      "default": "recorded",
+      "description": "recorded = entered by staff; inferred = calculated from giving activity (not stored in this entity)"
+    },
+    "created_by_name": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "donor_id",
+    "name"
+  ],
+  "rls": {
+    "read": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "super_admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "executive_director"
+          }
+        },
+        {
+          "user_condition": {
+            "data.donor_access": true
+          }
+        }
+      ]
+    },
+    "create": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "super_admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "executive_director"
+          }
+        },
+        {
+          "user_condition": {
+            "data.donor_access": true
+          }
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "super_admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "executive_director"
+          }
+        },
+        {
+          "user_condition": {
+            "data.donor_access": true
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "super_admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "executive_director"
+          }
+        },
+        {
+          "user_condition": {
+            "data.donor_access": true
+          }
+        }
+      ]
+    }
+  }
+}

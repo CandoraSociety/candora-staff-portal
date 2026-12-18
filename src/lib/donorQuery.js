@@ -2,15 +2,166 @@
 // across the whole donor database using the summary fields stored on each donor
 // record, so it never loads every donor or every gift into the browser.
 
-import { oneYearAgoOrgDate } from '@/lib/orgDate';
+import { orgDateMonthsAgo } from '@/lib/orgDate';
+import { DONOR_CLASSIFICATION_CONFIG } from '@/lib/donorClassification';
 
 export const DONORS_PAGE_SIZE = 50;
 
 export function donorActiveCutoff() {
-  return oneYearAgoOrgDate();
+  return orgDateMonthsAgo(DONOR_CLASSIFICATION_CONFIG.activeWindowMonths);
 }
 
-export function buildDonorQuery({ search = '', level = 'all', type = 'all', activity = 'all' } = {}) {
+export function donorLapsedCutoff() {
+  return orgDateMonthsAgo(DONOR_CLASSIFICATION_CONFIG.lapsedWindowMonths);
+}
+
+export function donorNewCutoff() {
+  return orgDateMonthsAgo(DONOR_CLASSIFICATION_CONFIG.newWindowMonths);
+}
+
+function missingOrZero(field) {
+  return {
+    $or: [
+      { [field]: { $exists: false } },
+      { [field]: { $lte: 0 } },
+    ],
+  };
+}
+
+function noHistoricalGiving() {
+  return {
+    $and: [
+      missingOrZero('imported_total'),
+      missingOrZero('historical_total'),
+      missingOrZero('confirmed_historical_total'),
+      missingOrZero('historical_estimated_total'),
+    ],
+  };
+}
+
+function noRecordedGifts() {
+  return missingOrZero('recorded_gift_count');
+}
+
+export function classificationCondition(classification) {
+  if (!classification || classification === 'all') return null;
+  const activeCutoff = donorActiveCutoff();
+  const lapsedCutoff = donorLapsedCutoff();
+  const newCutoff = donorNewCutoff();
+  const cfg = DONOR_CLASSIFICATION_CONFIG;
+
+  switch (classification) {
+    case 'prospect':
+      return { $and: [noRecordedGifts(), noHistoricalGiving()] };
+    case 'new':
+      return {
+        $and: [
+          { recorded_gift_count: { $gt: 0 } },
+          { recorded_first_date: { $gte: newCutoff } },
+          noHistoricalGiving(),
+        ],
+      };
+    case 'first_time':
+      return { $and: [{ recorded_gift_count: 1 }, noHistoricalGiving()] };
+    case 'returning':
+      return {
+        $and: [
+          { recorded_gift_count: { $gte: cfg.recurringMinGifts } },
+          { recorded_first_date: { $lt: newCutoff } },
+        ],
+      };
+    case 'recurring':
+      return { recorded_gift_count: { $gte: cfg.recurringMinGifts } };
+    case 'active':
+      return {
+        $or: [
+          { recorded_last_date: { $gte: activeCutoff } },
+          {
+            $and: [
+              noRecordedGifts(),
+              {
+                $or: [
+                  { imported_last_date: { $gte: activeCutoff } },
+                  { historical_last_date: { $gte: activeCutoff } },
+                ],
+              },
+            ],
+          },
+        ],
+      };
+    case 'lapsed':
+      return {
+        $or: [
+          {
+            $and: [
+              { recorded_last_date: { $lt: activeCutoff } },
+              { recorded_last_date: { $gte: lapsedCutoff } },
+            ],
+          },
+          {
+            $and: [
+              noRecordedGifts(),
+              {
+                $or: [
+                  {
+                    $and: [
+                      { imported_last_date: { $lt: activeCutoff } },
+                      { imported_last_date: { $gte: lapsedCutoff } },
+                    ],
+                  },
+                  {
+                    $and: [
+                      { historical_last_date: { $lt: activeCutoff } },
+                      { historical_last_date: { $gte: lapsedCutoff } },
+                    ],
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      };
+    case 'inactive':
+      return {
+        $or: [
+          { recorded_last_date: { $lt: lapsedCutoff } },
+          {
+            $and: [
+              noRecordedGifts(),
+              {
+                $or: [
+                  { imported_last_date: { $lt: lapsedCutoff } },
+                  { historical_last_date: { $lt: lapsedCutoff } },
+                ],
+              },
+            ],
+          },
+        ],
+      };
+    case 'major':
+      return {
+        $or: [
+          { recorded_largest: { $gte: cfg.majorLargestGift } },
+          { recorded_total: { $gte: cfg.majorLifetimeTotal } },
+        ],
+      };
+    case 'historical':
+      return {
+        $or: [
+          { imported_total: { $gt: 0 } },
+          { historical_total: { $gt: 0 } },
+          { confirmed_historical_total: { $gt: 0 } },
+          { historical_estimated_total: { $gt: 0 } },
+        ],
+      };
+    case 'needs_review':
+      return { needs_review: true };
+    default:
+      return null;
+  }
+}
+
+export function buildDonorQuery({ search = '', level = 'all', type = 'all', activity = 'all', classification = 'all' } = {}) {
   const and = [];
   const q = String(search || '').trim();
   if (q) {
@@ -48,6 +199,9 @@ export function buildDonorQuery({ search = '', level = 'all', type = 'all', acti
     and.push({ needs_review: true });
   }
 
+  const classCondition = classificationCondition(classification);
+  if (classCondition) and.push(classCondition);
+
   if (and.length === 0) return {};
   if (and.length === 1) return and[0];
   return { $and: and };
@@ -77,11 +231,12 @@ export function withDonorCondition(query, condition) {
 }
 
 // Human-readable summary of the current filters, for dialog titles and labels.
-export function describeDonorView({ search, level, type, activity }) {
+export function describeDonorView({ search, level, type, activity, classification }) {
   const bits = [];
   if (search?.trim()) bits.push(`search “${search.trim()}”`);
   if (level !== 'all') bits.push(`${level} level`);
   if (type !== 'all') bits.push(`${type} type`);
   if (activity !== 'all') bits.push(activity === 'needs_review' ? 'needs review' : activity);
+  if (classification && classification !== 'all') bits.push(`${classification.replace(/_/g, ' ')} classification`);
   return bits.length ? bits.join(', ') : 'all donors';
 }

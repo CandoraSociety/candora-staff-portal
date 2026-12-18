@@ -31,3 +31,11 @@ export function oneYearAgoOrgDate() {
   const year = Number(today.slice(0, 4)) - 1;
   return `${year}${today.slice(4)}`;
 }
+
+// A date N months before today's organization date (YYYY-MM-DD).
+export function orgDateMonthsAgo(months) {
+  const today = orgToday();
+  const [year, month, day] = today.split('-').map(Number);
+  const d = new Date(Date.UTC(year, month - 1 - months, day));
+  return d.toISOString().slice(0, 10);
+}
