@@ -19,6 +19,7 @@ import DonorNotesSection from '@/components/donors/DonorNotesSection';
 import DonorTasksSection from '@/components/donors/DonorTasksSection';
 import DonorActivityTimeline from '@/components/donors/DonorActivityTimeline';
 import { donorName } from '@/lib/donorConstants';
+import { receivedFinancialGiftQuery } from '@/lib/donationMath';
 
 const GIFTS_PAGE_SIZE = 100;
 
@@ -70,11 +71,7 @@ export default function DonorDetail() {
     enabled: !!id,
     queryFn: async () => {
       const agg = await base44.entities.Donation.aggregate({
-        query: {
-          donor_id: id,
-          status: 'received',
-          donation_type: { $nin: ['in_kind', 'pledge'] },
-        },
+        query: receivedFinancialGiftQuery({ donor_id: id }),
         groupBy: 'campaign_name',
         sum: ['amount'],
       });
@@ -99,6 +96,8 @@ export default function DonorDetail() {
       }
       qc.invalidateQueries({ queryKey: ['donations'] });
       qc.invalidateQueries({ queryKey: ['donor', id] });
+      qc.invalidateQueries({ queryKey: ['donor', 'activity', id] });
+      qc.invalidateQueries({ queryKey: ['donor', 'campaign-participation', id] });
       qc.invalidateQueries({ queryKey: ['donors'] });
     },
   });

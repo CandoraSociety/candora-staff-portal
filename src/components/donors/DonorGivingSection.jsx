@@ -10,6 +10,7 @@ import { Pencil, Trash2 } from 'lucide-react';
 import DonorHistoricalSection from '@/components/donors/DonorHistoricalSection';
 import { formatMoneyExact, labelFor, DONATION_TYPES } from '@/lib/donorConstants';
 import { donorThisYear, orgYear } from '@/lib/orgDate';
+import { receivedFinancialGiftQuery } from '@/lib/donationMath';
 
 export default function DonorGivingSection({
   donor, gifts = [], giftsQuery, campaignRows = [], onEditGift, onDeleteGift,
@@ -23,12 +24,10 @@ export default function DonorGivingSection({
     enabled: !!donor.id,
     queryFn: async () => {
       const agg = await base44.entities.Donation.aggregate({
-        query: {
+        query: receivedFinancialGiftQuery({
           donor_id: donor.id,
-          status: 'received',
-          donation_type: { $nin: ['in_kind', 'pledge'] },
           donation_date: { $gte: prevStart, $lte: prevEnd },
-        },
+        }),
         sum: ['amount'],
       });
       return Number(agg?.rows?.[0]?.sum_amount) || 0;

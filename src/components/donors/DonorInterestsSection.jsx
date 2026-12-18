@@ -27,6 +27,7 @@ export default function DonorInterestsSection({ donorId, inferred = [] }) {
     mutationFn: (interest) => base44.entities.DonorInterest.delete(interest.id),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['donor', 'interests', donorId] });
+      qc.invalidateQueries({ queryKey: ['donor', 'activity', donorId] });
       qc.invalidateQueries({ queryKey: ['donor', donorId] });
     },
   });
@@ -88,11 +89,15 @@ export default function DonorInterestsSection({ donorId, inferred = [] }) {
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
-            {inferred.map((item) => (
-              <Badge key={item.name} className="bg-blue-100 text-blue-700">
-                {item.name}{item.amount ? ` · ${formatMoneyExact(item.amount)}` : ''}
-              </Badge>
-            ))}
+            {inferred.map((item) => {
+              const label = item.name || item.campaign_name || 'General giving';
+              const amount = Number(item.amount ?? item.total) || 0;
+              return (
+                <Badge key={label} className="bg-blue-100 text-blue-700">
+                  {label}{amount ? ` · ${formatMoneyExact(amount)}` : ''}
+                </Badge>
+              );
+            })}
           </div>
         </div>
       )}

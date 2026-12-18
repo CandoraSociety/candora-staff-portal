@@ -50,6 +50,7 @@ export default function DonorInterestDialog({ open, onOpenChange, donorId, inter
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['donor', 'interests', donorId] });
+      qc.invalidateQueries({ queryKey: ['donor', 'activity', donorId] });
       qc.invalidateQueries({ queryKey: ['donor', donorId] });
       onOpenChange(false);
     },

@@ -42,6 +42,8 @@ export default function DonorActionCentre() {
       qc.invalidateQueries({ queryKey: ['donor-tasks'] });
       qc.invalidateQueries({ queryKey: ['donor', 'tasks'] });
       qc.invalidateQueries({ queryKey: ['donor', 'open-tasks'] });
+      qc.invalidateQueries({ queryKey: ['donor', 'open-task-count'] });
+      qc.invalidateQueries({ queryKey: ['donor', 'open-task-counts'] });
     },
   });
 

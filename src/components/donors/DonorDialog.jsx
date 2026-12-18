@@ -71,6 +71,7 @@ export default function DonorDialog({ open, onOpenChange, donor }) {
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['donors'] });
+      qc.invalidateQueries({ queryKey: ['donor', 'groups'] });
       if (donor?.id) qc.invalidateQueries({ queryKey: ['donor', donor.id] });
       onOpenChange(false);
     },

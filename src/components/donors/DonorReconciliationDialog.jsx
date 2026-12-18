@@ -45,6 +45,7 @@ export default function DonorReconciliationDialog({ open, onOpenChange, donor })
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['donor', donor.id] });
+      qc.invalidateQueries({ queryKey: ['donor', 'activity', donor.id] });
       qc.invalidateQueries({ queryKey: ['donors'] });
       onOpenChange(false);
     },

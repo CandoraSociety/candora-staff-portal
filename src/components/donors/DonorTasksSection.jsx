@@ -22,6 +22,8 @@ export default function DonorTasksSection({ donorId, donorName }) {
   const invalidate = () => {
     qc.invalidateQueries({ queryKey: ['donor', 'tasks', donorId] });
     qc.invalidateQueries({ queryKey: ['donor', 'activity', donorId] });
+    qc.invalidateQueries({ queryKey: ['donor', 'open-tasks', donorId] });
+    qc.invalidateQueries({ queryKey: ['donor', 'open-task-count', donorId] });
     qc.invalidateQueries({ queryKey: ['donor-tasks'] });
   };
 

@@ -95,6 +95,16 @@ export default function DonorProfileSummary({ donor, openTasks = [], openTaskCou
               {donor.historical_status === 'unreconciled' && <Badge className="bg-amber-100 text-amber-800">History needs reconciliation</Badge>}
               {donor.historical_status === 'reconciled' && <Badge className="bg-emerald-100 text-emerald-700">History reconciled</Badge>}
             </div>
+            {Array.isArray(donor.tags) && donor.tags.length > 0 && (
+              <div className="pt-2 border-t">
+                <div className="text-muted-foreground mb-1">Tags</div>
+                <div className="flex flex-wrap gap-1">
+                  {donor.tags.map((tag) => (
+                    <Badge key={tag} className="bg-secondary text-secondary-foreground">{tag}</Badge>
+                  ))}
+                </div>
+              </div>
+            )}
             {donor.notes && (
               <div className="pt-2 border-t">
                 <div className="text-muted-foreground mb-1">Legacy donor note</div>

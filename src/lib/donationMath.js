@@ -9,6 +9,19 @@ export function isReceivedFinancialGift(gift) {
   return true;
 }
 
+// Server query fragment matching the same received financial gift rule.
+export function receivedFinancialGiftQuery(extra = {}) {
+  const { $and = [], ...rest } = extra;
+  return {
+    ...rest,
+    $and: [
+      ...$and,
+      { $or: [{ status: 'received' }, { status: { $exists: false } }, { status: '' }] },
+      { donation_type: { $nin: ['in_kind', 'pledge'] } },
+    ],
+  };
+}
+
 export function sumReceivedFinancial(gifts = []) {
   return gifts
     .filter(isReceivedFinancialGift)

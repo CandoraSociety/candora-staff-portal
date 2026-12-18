@@ -5,7 +5,7 @@ import moment from 'moment';
 import { base44 } from '@/api/base44Client';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { Users, UserPlus, ClipboardList, AlertTriangle, ArrowRight, StickyNote } from 'lucide-react';
+import { Users, UserPlus, ClipboardList, ArrowRight, StickyNote } from 'lucide-react';
 import { DONOR_TYPES, labelFor } from '@/lib/donorConstants';
 import { buildDonorQuery } from '@/lib/donorQuery';
 import { CLASSIFICATION_FILTERS } from '@/lib/donorClassification';

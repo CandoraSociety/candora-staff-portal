@@ -51,6 +51,8 @@ export default function DonorTaskDialog({ open, onOpenChange, donorId, donorName
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['donor', 'tasks', donorId] });
       qc.invalidateQueries({ queryKey: ['donor', 'activity', donorId] });
+      qc.invalidateQueries({ queryKey: ['donor', 'open-tasks', donorId] });
+      qc.invalidateQueries({ queryKey: ['donor', 'open-task-count', donorId] });
       qc.invalidateQueries({ queryKey: ['donor-tasks'] });
       onOpenChange(false);
     },

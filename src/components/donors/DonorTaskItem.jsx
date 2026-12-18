@@ -4,6 +4,7 @@ import moment from 'moment';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { CheckCircle2, Pencil, Trash2, RotateCcw } from 'lucide-react';
+import { orgToday } from '@/lib/orgDate';
 
 const PRIORITY = {
   low: { label: 'Low', className: 'bg-muted text-muted-foreground' },
@@ -20,7 +21,7 @@ const STATUS = {
 export default function DonorTaskItem({ task, onEdit, onComplete, onReopen, onDelete, showDonor = false }) {
   const priority = PRIORITY[task.priority] || PRIORITY.medium;
   const status = STATUS[task.status] || STATUS.open;
-  const overdue = task.status === 'open' && task.due_date && task.due_date < new Date().toISOString().slice(0, 10);
+  const overdue = task.status === 'open' && task.due_date && task.due_date < orgToday();
   return (
     <div className="flex flex-wrap items-start justify-between gap-3 rounded-lg border p-3">
       <div className="min-w-0 space-y-1">

@@ -21,6 +21,7 @@ export default function DonorContactsSection({ donorId }) {
     mutationFn: (contact) => base44.entities.DonorContact.delete(contact.id),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['donor', 'contacts', donorId] });
+      qc.invalidateQueries({ queryKey: ['donor', 'activity', donorId] });
       qc.invalidateQueries({ queryKey: ['donor', donorId] });
     },
   });

@@ -52,6 +52,10 @@ export default function DonorsList() {
     return () => clearTimeout(t);
   }, [searchInput]);
 
+  useEffect(() => {
+    setSelectedIds(new Set());
+  }, [search, level, type, activity, classification]);
+
   const qc = useQueryClient();
 
   // Year-rollover refresh is handled by the scheduled Daily Donor Integrity
@@ -271,7 +275,7 @@ export default function DonorsList() {
         open={!!messageChannel}
         onOpenChange={(open) => { if (!open) setMessageChannel(null); }}
         channel={messageChannel || 'email'}
-        context="donors shown"
+        context={selectedIds.size > 0 ? `${selectedIds.size} selected` : 'donors shown'}
         donors={bulkDonors.map((d) => ({
           id: d.id,
           name: donorName(d) || d.organization || '',
