@@ -1,6 +1,7 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.44';
 import { getGraphToken, listCrtFiles, formatDateForCrt } from '../../shared/crtWorkbook.ts';
 import { patchClientRows } from '../../shared/crtRowPatch.ts';
+import { hasModuleAccess } from '../../shared/donorAccess.ts';
 
 // Writes selected placement/follow-up cells into the matched client's row
 // across OPEN workbooks, preserving every other column. WD placement values
@@ -37,7 +38,11 @@ const DATE_KEYS = new Set(['day30_outcome_date', 'day60_outcome_date', 'day90_ou
 export default async function(req: Request): Promise<Response> {
   try {
     const base44 = createClientFromRequest(req);
-    try { await base44.auth.me(); } catch { /* service-role fallback */ }
+    const user = await base44.auth.me().catch((e) => (e.status === 401 ? null : Promise.reject(e)));
+    if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
+    if (!(await hasModuleAccess(base44.asServiceRole, user, 'pathways'))) {
+      return Response.json({ error: 'You do not have Pathways access.' }, { status: 403 });
+    }
 
     const payload = await req.json().catch(() => ({}));
     const hsid = String(payload.hsid || '').trim();

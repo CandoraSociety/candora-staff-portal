@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
+import { hasStaffResponsibilities } from '../../shared/donorAccess.ts';
 
 // Board portal access:
 //  - generateLink    (admin/ED)  creates the copyable first-time login link
@@ -23,6 +24,14 @@ function first(record) {
 
 function isAdmin(user) {
   return ADMIN_ROLES.includes(user?.role);
+}
+
+async function isActiveBoardMember(svc, user) {
+  const email = String(user?.email || '').trim().toLowerCase();
+  if (!email) return false;
+  const listed = await svc.entities.BoardMember.list();
+  const members = Array.isArray(listed) ? listed : (listed?.items || []);
+  return members.some((m) => m.status !== 'inactive' && String(m.email || '').trim().toLowerCase() === email);
 }
 
 export default async function (req) {
@@ -76,6 +85,31 @@ export default async function (req) {
         member_email: member.email,
         activated: !!member.portal_activated_at,
       });
+    }
+
+    if (action === 'generateFillableLink') {
+      const user = await base44.auth.me().catch((e) => (e.status === 401 ? null : Promise.reject(e)));
+      if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
+
+      const svc = base44.asServiceRole;
+      if (!isAdmin(user) && !(await isActiveBoardMember(svc, user))) {
+        return Response.json({ error: 'Only board portal users can create a fillable minutes link.' }, { status: 403 });
+      }
+      if (!body.meeting_id) return Response.json({ error: 'meeting_id is required' }, { status: 400 });
+
+      const meeting = await svc.entities.Meeting
+        .get(body.meeting_id)
+        .catch((e) => (e.status === 404 ? null : Promise.reject(e)));
+      if (!meeting) return Response.json({ error: 'Meeting not found' }, { status: 404 });
+
+      const existing = first(await svc.entities.FillableMinutesShare.filter({ meeting_id: meeting.id }));
+      const token = existing?.token || makeToken();
+      if (existing) {
+        await svc.entities.FillableMinutesShare.update(existing.id, { token });
+      } else {
+        await svc.entities.FillableMinutesShare.create({ meeting_id: meeting.id, token });
+      }
+      return Response.json({ success: true, token });
     }
 
     if (action === 'checkToken') {
@@ -139,10 +173,13 @@ export default async function (req) {
         return Response.json({ error: 'This email is not on the board member list.' }, { status: 403 });
       }
 
-      // Board portal accounts are deliberately not staff accounts: they keep
-      // only board portal access and do not inherit general staff database reads.
+      // Only an exclusive board account becomes board_only. A staff member who
+      // also serves on the board keeps their staff access and staff routing.
       if (!isAdmin(user)) {
-        await svc.entities.User.update(user.id, { board_only: true, staff_access: false });
+        const hasStaff = await hasStaffResponsibilities(svc, user);
+        await svc.entities.User.update(user.id, hasStaff
+          ? { board_only: false, staff_access: true }
+          : { board_only: true, staff_access: false });
       }
       await svc.entities.BoardMember.update(member.id, {
         portal_activated_at: member.portal_activated_at || new Date().toISOString(),

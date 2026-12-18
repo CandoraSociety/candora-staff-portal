@@ -1,10 +1,16 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.31';
 import { base44 } from 'npm:@base44/sdk@0.8.31';
+import { ADMIN_ROLES } from '../../shared/donorAccess.ts';
 
 Deno.serve(async (req) => {
   try {
     const base44 = createClientFromRequest(req);
-    
+    const user = await base44.auth.me().catch((e) => (e.status === 401 ? null : Promise.reject(e)));
+    if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
+    if (!ADMIN_ROLES.includes(user.role)) {
+      return Response.json({ error: 'Only an administrator or workflow can run this reminder.' }, { status: 403 });
+    }
+
     // Service role - check all clients
     const clients = await base44.asServiceRole.entities.Client.list('-followup_90day_date', 1000);
     

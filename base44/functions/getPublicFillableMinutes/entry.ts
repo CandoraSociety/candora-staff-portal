@@ -8,15 +8,24 @@ export default async function(req) {
     const base44 = createClientFromRequest(req);
     const data = await req.json().catch(() => ({}));
     const meetingId = data?.meeting_id;
+    const token = String(data?.token || '').trim();
     if (!meetingId) return Response.json({ error: 'meeting_id is required' }, { status: 400 });
+    if (!token) return Response.json({ error: 'A valid fillable minutes link is required.' }, { status: 403 });
 
-    const meetings = await base44.asServiceRole.entities.Meeting.filter({ id: meetingId });
+    const svc = base44.asServiceRole;
+    const shares = await svc.entities.FillableMinutesShare.filter({ token });
+    const share = Array.isArray(shares) ? shares[0] : shares?.items?.[0];
+    if (!share || share.meeting_id !== meetingId) {
+      return Response.json({ error: 'This fillable minutes link is invalid or no longer available.' }, { status: 403 });
+    }
+
+    const meetings = await svc.entities.Meeting.filter({ id: meetingId });
     const meeting = meetings[0];
     if (!meeting) return Response.json({ error: 'Not found' }, { status: 404 });
 
     const [items, members] = await Promise.all([
-      base44.asServiceRole.entities.AgendaItem.filter({ meeting_id: meetingId }),
-      base44.asServiceRole.entities.BoardMember.filter({ status: 'active' }),
+      svc.entities.AgendaItem.filter({ meeting_id: meetingId }),
+      svc.entities.BoardMember.filter({ status: 'active' }),
     ]);
 
     return Response.json({

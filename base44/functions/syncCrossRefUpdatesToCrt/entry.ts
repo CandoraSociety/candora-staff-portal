@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.40';
+import { hasModuleAccess } from '../../shared/donorAccess.ts';
 import {
   getGraphToken, listCrtFiles, mapClientToCrtRow, parseCrtDate, NUM_COLUMNS
 } from '../../shared/crtWorkbook.ts';
@@ -202,8 +203,11 @@ function applyCrossRefToClient(client, cf) {
 export default async function(req: Request): Promise<Response> {
   try {
     const base44 = createClientFromRequest(req);
-    let user = null;
-    try { user = await base44.auth.me(); } catch { /* service-role fallback */ }
+    const user = await base44.auth.me().catch((e) => (e.status === 401 ? null : Promise.reject(e)));
+    if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
+    if (!(await hasModuleAccess(base44.asServiceRole, user, 'pathways'))) {
+      return Response.json({ error: 'You do not have Pathways access.' }, { status: 403 });
+    }
 
     const payload = await req.json().catch(() => ({}));
     const updates = Array.isArray(payload.updates) ? payload.updates : (payload.update ? [payload.update] : []);

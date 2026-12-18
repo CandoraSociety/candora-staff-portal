@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
+import { ADMIN_ROLES } from '../../shared/donorAccess.ts';
 
 // Saves a completed fillable board-minutes form back into the Board Portal:
 // attendance, minute entries, motions, in-camera notes and the final minutes
@@ -11,7 +12,30 @@ export default async function(req) {
     const meetingId = body?.meeting_id;
     if (!meetingId) return Response.json({ error: 'meeting_id is required' }, { status: 400 });
 
-    const meetings = await base44.asServiceRole.entities.Meeting.filter({ id: meetingId });
+    const svc = base44.asServiceRole;
+    const user = await base44.auth.me().catch((e) => (e.status === 401 ? null : Promise.reject(e)));
+    let authorized = false;
+    if (user) {
+      if (ADMIN_ROLES.includes(user.role)) {
+        authorized = true;
+      } else {
+        const listed = await svc.entities.BoardMember.list();
+        const members = Array.isArray(listed) ? listed : (listed?.items || []);
+        const email = String(user.email || '').trim().toLowerCase();
+        authorized = members.some((m) => m.status !== 'inactive' && String(m.email || '').trim().toLowerCase() === email);
+      }
+    }
+    if (!authorized) {
+      const token = String(body.share_token || '').trim();
+      if (!token) return Response.json({ error: 'Unauthorized' }, { status: 401 });
+      const shares = await svc.entities.FillableMinutesShare.filter({ token });
+      const share = Array.isArray(shares) ? shares[0] : shares?.items?.[0];
+      if (!share || share.meeting_id !== meetingId) {
+        return Response.json({ error: 'This fillable minutes link is invalid or no longer available.' }, { status: 403 });
+      }
+    }
+
+    const meetings = await svc.entities.Meeting.filter({ id: meetingId });
     const meeting = meetings[0];
     if (!meeting) return Response.json({ error: 'Meeting not found' }, { status: 404 });
 

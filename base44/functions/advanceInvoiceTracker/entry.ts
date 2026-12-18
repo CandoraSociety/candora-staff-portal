@@ -5,6 +5,7 @@ import {
 } from '../../shared/invoiceTracker.ts';
 import { refreshBillingCounts } from '../../shared/invoiceTrackerCounts.ts';
 import { AB_TIME_ZONE } from '../../shared/abTimeZone.ts';
+import { ADMIN_ROLES } from '../../shared/donorAccess.ts';
 
 // Advances the monthly columns of the Invoice Tracker sheet inside the active
 // CRT workbook up to and including the current reporting month:
@@ -66,6 +67,13 @@ function parseWorkbookMonth(fileName) {
 
 export default async function(req: Request): Promise<Response> {
   try {
+    const base44 = createClientFromRequest(req);
+    const user = await base44.auth.me().catch((e) => (e.status === 401 ? null : Promise.reject(e)));
+    if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
+    if (!ADMIN_ROLES.includes(user.role)) {
+      return Response.json({ error: 'Only an administrator or workflow can advance the invoice tracker.' }, { status: 403 });
+    }
+
     const accessToken = await getGraphToken();
     const allFiles = await listCrtFiles(accessToken);
     if (!allFiles || allFiles.length === 0) {

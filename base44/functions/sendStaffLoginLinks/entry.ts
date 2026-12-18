@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
+import { ADMIN_ROLES } from '../../shared/donorAccess.ts';
 
 // One-off broadcast: emails every staff account the new sign-in link after the
 // portal moved to a new address. Safe to run again — it simply resends.
@@ -12,6 +13,11 @@ function firstNameOf(user) {
 Deno.serve(async (req) => {
   try {
     const base44 = createClientFromRequest(req);
+    const user = await base44.auth.me().catch((e) => (e.status === 401 ? null : Promise.reject(e)));
+    if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
+    if (!ADMIN_ROLES.includes(user.role)) {
+      return Response.json({ error: 'Only an administrator can send staff login links.' }, { status: 403 });
+    }
 
     const listed = await base44.asServiceRole.entities.User.list('-created_date', 500);
     const users = (Array.isArray(listed) ? listed : listed?.items || []).filter((u) => u.email);

@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.40';
+import { ADMIN_ROLES } from '../../shared/donorAccess.ts';
 
 // Entity automation: fires when a PurchaseRequest is updated. If it's an
 // exposure_course that was just approved with payment details and not yet
@@ -14,6 +15,13 @@ import { createClientFromRequest } from 'npm:@base44/sdk@0.8.40';
 
 export default async function(req: Request): Promise<Response> {
   try {
+    const base44 = createClientFromRequest(req);
+    const user = await base44.auth.me().catch((e) => (e.status === 401 ? null : Promise.reject(e)));
+    if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
+    if (!ADMIN_ROLES.includes(user.role)) {
+      return Response.json({ error: 'Only an administrator or workflow can run this sync.' }, { status: 403 });
+    }
+
     let payload: any = {};
     try { payload = await req.json(); } catch {}
     const data = payload?.data;
@@ -29,7 +37,6 @@ export default async function(req: Request): Promise<Response> {
       return Response.json({ status: 'skipped', reason: 'missing payment details' });
     }
 
-    const base44 = createClientFromRequest(req);
     const amt = Number(data.amount_without_tax) || 0;
     const tx = Number(data.tax) || 0;
     const tot = Number(data.total) || (amt + tx);

@@ -5,14 +5,24 @@ Deno.serve(async (req) => {
     const base44 = createClientFromRequest(req);
     const { volunteer_id, changes, volunteer_email } = await req.json();
 
-    if (!volunteer_id || !changes) {
+    if (!volunteer_id || !changes || !volunteer_email) {
       return Response.json({ error: 'Missing required fields' }, { status: 400 });
+    }
+    const ALLOWED_FIELDS = new Set([
+      'phone', 'address', 'city', 'emergency_contact_name', 'emergency_contact_phone',
+      'availability', 'skills', 'allergies', 'food_restriction',
+    ]);
+    if (Object.keys(changes).some((key) => !ALLOWED_FIELDS.has(key))) {
+      return Response.json({ error: 'One or more requested fields cannot be changed here.' }, { status: 400 });
     }
 
     // Get current volunteer data
     const volunteer = await base44.entities.Volunteer.get(volunteer_id);
     if (!volunteer) {
       return Response.json({ error: 'Volunteer not found' }, { status: 404 });
+    }
+    if (String(volunteer.email || '').trim().toLowerCase() !== String(volunteer_email || '').trim().toLowerCase()) {
+      return Response.json({ error: 'The volunteer email does not match this profile.' }, { status: 403 });
     }
 
     // Build change summary

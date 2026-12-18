@@ -1,6 +1,7 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.49';
 import { base44 } from 'npm:@base44/sdk@0.8.49';
 import { AB_TIME_ZONE } from '../../shared/abTimeZone.ts';
+import { hasModuleAccess } from '../../shared/donorAccess.ts';
 
 // Monthly billing — runs on the 1st of each month. For every InvoiceCustomer
 // with monthly_billing enabled, creates this month's FinanceInvoice using the
@@ -9,6 +10,11 @@ import { AB_TIME_ZONE } from '../../shared/abTimeZone.ts';
 Deno.serve(async (req) => {
   try {
     const base44 = createClientFromRequest(req);
+    const user = await base44.auth.me().catch((e) => (e.status === 401 ? null : Promise.reject(e)));
+    if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
+    if (!(await hasModuleAccess(base44.asServiceRole, user, 'finance'))) {
+      return Response.json({ error: 'You do not have Finance access.' }, { status: 403 });
+    }
 
     // The month being billed: the current month for the scheduled run, or a
     // month named by staff when a past invoice has to be generated.

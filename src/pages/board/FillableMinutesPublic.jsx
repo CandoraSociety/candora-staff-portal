@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useParams } from "react-router-dom";
+import { useParams, useSearchParams } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
 import MinutesFillableOverlay from "@/components/board/MinutesFillableOverlay";
 
@@ -9,16 +9,18 @@ import MinutesFillableOverlay from "@/components/board/MinutesFillableOverlay";
  */
 export default function FillableMinutesPublic() {
   const { id } = useParams();
+  const [searchParams] = useSearchParams();
+  const token = searchParams.get("token") || "";
   const [loading, setLoading] = useState(true);
   const [data, setData] = useState(null);
   const [closed, setClosed] = useState(false);
 
   useEffect(() => {
-    base44.functions.invoke("getPublicFillableMinutes", { meeting_id: id })
+    base44.functions.invoke("getPublicFillableMinutes", { meeting_id: id, token })
       .then((res) => setData(res.data))
       .catch(() => setData(null))
       .finally(() => setLoading(false));
-  }, [id]);
+  }, [id, token]);
 
   if (loading) {
     return <div className="flex justify-center py-20"><div className="w-6 h-6 border-2 border-slate-300 border-t-[#1e2f4d] rounded-full animate-spin" /></div>;
@@ -47,6 +49,7 @@ export default function FillableMinutesPublic() {
       meeting={data.meeting}
       items={data.items || []}
       members={data.members || []}
+      shareToken={token}
       onClose={() => setClosed(true)}
     />
   );

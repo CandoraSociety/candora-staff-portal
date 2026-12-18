@@ -18,7 +18,7 @@
     "board_only": {
       "type": "boolean",
       "default": false,
-      "description": "True for a board member who signed in through the board portal link. They are taken straight to the board portal and never see the staff portals or the staff home page.",
+      "description": "True only for an exclusive board portal account with no staff responsibilities. They are taken straight to the board portal and never see the staff portals or the staff home page. A staff member who also serves on the board keeps staff access and board_only stays false.",
       "rls": {
         "update": {
           "$or": [
@@ -172,7 +172,7 @@
     "staff_access": {
       "type": "boolean",
       "default": false,
-      "description": "True for accounts that belong to the organization \u2014 admins, the owner, anyone with an Employee record, board member, or an individual access permission. Lets staff read org settings, employees, departments, portal cards and board members. Maintained only by the server \u2014 never editable by users.",
+      "description": "True for staff accounts: admins, the owner, anyone with an Employee record, or anyone with an active individual permission. Exclusive board-only accounts with no staff responsibilities are excluded. Lets staff read org settings, employees, departments, portal cards and board members. Maintained only by the server \u2014 never editable by users.",
       "rls": {
         "update": {
           "$or": [

@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.31';
+import { ADMIN_ROLES } from '../../shared/donorAccess.ts';
 
 const DRIVE_ID = 'b!hxKx8kC6-E-Lnj84eAg_LC-uIFP5HdVPkWTwcDFuP1P7ca7jYKZ5Ra_M7gnd5aOy';
 
@@ -33,6 +34,11 @@ async function getAccessToken() {
 Deno.serve(async (req) => {
   try {
     const base44 = createClientFromRequest(req);
+    const user = await base44.auth.me().catch((e) => (e.status === 401 ? null : Promise.reject(e)));
+    if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
+    if (!ADMIN_ROLES.includes(user.role)) {
+      return Response.json({ error: 'Only an administrator or workflow can create employee folders.' }, { status: 403 });
+    }
 
     const body = await req.json();
     // Support both direct calls { email } and entity-automation calls { data: { email } }

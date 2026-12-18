@@ -90,6 +90,44 @@ export async function hasDonorAccess(svc: any, user: any) {
   return hasModuleAccess(svc, user, DONOR_MODULE);
 }
 
+// A user with any staff responsibility keeps staff access even when they also
+// serve on the board. Only an account with no employee record, no module
+// access and no individual permission is an exclusive board account.
+export async function hasStaffResponsibilities(svc: any, user: any) {
+  if (!user) return false;
+  if (isDonorAdmin(user)) return true;
+
+  try {
+    const modules = await resolveUserModules(svc, user);
+    if (modules.size > 0) return true;
+  } catch (e) {
+    console.log('donorAccess: module resolution failed', e?.message || e);
+  }
+
+  try {
+    const emps = pageItems(await svc.entities.Employee.filter({ email: user.email }));
+    if (emps.some((e) => !e.is_deleted)) return true;
+  } catch (e) {
+    console.log('donorAccess: employee check failed', e?.message || e);
+  }
+
+  const identifiers = [user.email, user.id].filter(Boolean);
+  if (identifiers.length) {
+    try {
+      const perms = pageItems(await svc.entities.AccessPermission.filter({
+        scope_type: 'individual',
+        scope_value: { $in: identifiers },
+        is_active: true,
+      }));
+      if (perms.length > 0) return true;
+    } catch (e) {
+      console.log('donorAccess: individual permission check failed', e?.message || e);
+    }
+  }
+
+  return false;
+}
+
 // Keeps the User flags (donor_access / finance_access) the entity access rules
 // check in step with the permission architecture. Runs with the service role;
 // the User fields are locked so users cannot change them themselves.
@@ -113,13 +151,14 @@ export async function syncAccessFlags(svc: any) {
         p.is_active !== false && p.scope_type === 'individual' &&
         (String(p.scope_value || '').trim().toLowerCase() === email || p.scope_value === u.id)
       );
-      // A board-only account is a board portal account, not a staff account.
-      // It must not inherit staff database reads (employees, org settings,
-      // departments, portal cards, board roster).
-      const isBoardOnly = u.board_only === true && !isDonorAdmin(u);
-      const staff_access = !isBoardOnly && (isDonorAdmin(u) || all || hasEmployee || hasPermissionRecord);
-      if (!!u.donor_access !== donor_access || !!u.finance_access !== finance_access || !!u.staff_access !== staff_access) {
-        await svc.entities.User.update(u.id, { donor_access, finance_access, staff_access });
+      // A user with any staff responsibility keeps staff access, even if they
+      // also serve on the board. Only an exclusive board account stays
+      // board_only and loses general staff reads.
+      const hasStaff = isDonorAdmin(u) || all || hasEmployee || hasPermissionRecord;
+      const board_only = u.board_only === true ? !hasStaff : false;
+      const staff_access = hasStaff;
+      if (!!u.donor_access !== donor_access || !!u.finance_access !== finance_access || !!u.staff_access !== staff_access || !!u.board_only !== board_only) {
+        await svc.entities.User.update(u.id, { donor_access, finance_access, staff_access, board_only });
         updated += 1;
       }
     } catch (e) {

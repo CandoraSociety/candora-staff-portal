@@ -118,7 +118,7 @@ function EntryBlock({ entry, types, fixedType, voterNames, onPatch, onRemove, mi
   );
 }
 
-export default function MinutesFillableOverlay({ meeting, orgName, items, members, onClose }) {
+export default function MinutesFillableOverlay({ meeting, orgName, items, members, onClose, shareToken }) {
   const org = orgName || "Candora Society of Edmonton";
   const active = (members || []).filter((m) => m.status !== "inactive");
   const voting = active.filter((m) => m.is_voting !== false);
@@ -153,6 +153,7 @@ export default function MinutesFillableOverlay({ meeting, orgName, items, member
   const [agendaApproved, setAgendaApproved] = useState(false);
   const [showFinal, setShowFinal] = useState(false);
   const [finalizing, setFinalizing] = useState(false);
+  const [activeShareToken, setActiveShareToken] = useState(shareToken || "");
 
   const allPresent = active.length > 0 && active.every((m) => present.includes(m.full_name));
 
@@ -163,8 +164,26 @@ export default function MinutesFillableOverlay({ meeting, orgName, items, member
   const removeEntry = (containerId, entryId) =>
     setEntries((prev) => ({ ...prev, [containerId]: (prev[containerId] || []).filter((e) => e.id !== entryId) }));
 
-  const copyLink = () => {
-    const url = `${window.location.origin}/fillable-minutes/${meeting?.id}`;
+  const copyLink = async () => {
+    let token = activeShareToken || shareToken || "";
+    if (!token && meeting?.id) {
+      try {
+        const res = await base44.functions.invoke("boardPortalAccess", {
+          action: "generateFillableLink",
+          meeting_id: meeting.id,
+        });
+        token = res.data?.token || "";
+        if (token) setActiveShareToken(token);
+      } catch (err) {
+        toast.error("Could not create a fillable minutes link", { description: err?.message || "Please try again." });
+        return;
+      }
+    }
+    if (!token) {
+      toast.error("Could not create a fillable minutes link");
+      return;
+    }
+    const url = `${window.location.origin}/fillable-minutes/${meeting?.id}?token=${encodeURIComponent(token)}`;
     navigator.clipboard.writeText(url).then(() => toast.success("Link copied — anyone with the link can open and fill in the minutes, no login needed."));
   };
 
@@ -310,6 +329,7 @@ export default function MinutesFillableOverlay({ meeting, orgName, items, member
       });
     const payload = {
       meeting_id: meeting?.id,
+      share_token: activeShareToken || shareToken || "",
       attendance: { present_names: present, guest_names: guests },
       new_items: newItems.map((n) => ({ temp_id: n.id, title: n.title, section: n.sectionKey })),
       minute_entries,
