@@ -1,3 +1,5 @@
+import { recalcDonorSummaries } from './donorSummary.ts';
+
 // Donor and gift bookkeeping for online campaign gifts. Shared by the checkout
 // (which opens the payment) and the Stripe webhook (which records the gift once
 // Stripe confirms the money arrived), so a gift is only ever written from a
@@ -36,32 +38,6 @@ async function findOrCreateDonor(base44, { name, email, anonymous }) {
     receipt_preference: 'email',
     notes: 'Created from an online campaign gift.',
   });
-}
-
-async function recalcDonorTotals(base44, donorId) {
-  if (!donorId) return;
-  const { items } = await base44.asServiceRole.entities.Donation.filter(
-    { donor_id: donorId },
-    { limit: 500 }
-  );
-  const gifts = items || [];
-  const total = gifts.reduce((sum, gift) => sum + (Number(gift.amount) || 0), 0);
-  const dates = gifts.map((gift) => gift.donation_date).filter(Boolean).sort();
-
-  const donor = await base44.asServiceRole.entities.Donor
-    .get(donorId)
-    .catch((e) => (e.status === 404 ? null : Promise.reject(e)));
-  if (!donor) return;
-
-  const patch = {
-    total_donated: total,
-    first_donation_date: dates[0] || '',
-    last_donation_date: dates[dates.length - 1] || '',
-  };
-  if (total > 0 && (!donor.giving_level || donor.giving_level === 'prospect')) {
-    patch.giving_level = 'new';
-  }
-  await base44.asServiceRole.entities.Donor.update(donorId, patch);
 }
 
 // Writes the gift itself: the supporter's donor record, the donation, and their
@@ -109,6 +85,6 @@ export async function recordCampaignGift(base44, {
       : 'Paid online on the campaign page.',
   });
 
-  await recalcDonorTotals(base44, donor.id);
+  await recalcDonorSummaries(base44.asServiceRole.entities, [donor.id]);
   return donation;
 }

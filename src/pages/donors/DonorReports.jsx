@@ -187,7 +187,7 @@ export default function DonorReports() {
                     </TableCell>
                     <TableCell className="text-sm">{labelFor(DONOR_TYPES, donor.donor_type)}</TableCell>
                     <TableCell className="text-right text-sm font-medium">{formatMoney(donor.yearTotal)}</TableCell>
-                    <TableCell className="text-right text-sm text-muted-foreground">{formatMoney(donor.total_donated)}</TableCell>
+                    <TableCell className="text-right text-sm text-muted-foreground">{formatMoney(donor.recorded_total)}</TableCell>
                   </TableRow>
                 ))}
               </TableBody>

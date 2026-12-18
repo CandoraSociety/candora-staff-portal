@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { useQuery, useQueryClient, useMutation } from '@tanstack/react-query';
+import { useInfiniteQuery, useQuery, useQueryClient, useMutation } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
 import moment from 'moment';
 import { base44 } from '@/api/base44Client';
@@ -13,6 +13,8 @@ import DonationDialog from '@/components/donors/DonationDialog';
 import { GIVING_LEVELS, DONOR_TYPES, formatMoney, formatMoneyExact, labelFor, donorName } from '@/lib/donorConstants';
 import { recalcDonorTotals } from '@/lib/donorTotals';
 
+const GIFTS_PAGE_SIZE = 100;
+
 export default function DonorDetail() {
   const { id } = useParams();
   const qc = useQueryClient();
@@ -25,17 +27,22 @@ export default function DonorDetail() {
     queryFn: () => base44.entities.Donor.get(id),
     enabled: !!id,
   });
-  const { data: giftsPage } = useQuery({
+  const giftsQuery = useInfiniteQuery({
     queryKey: ['donations', 'donor', id],
-    queryFn: () => base44.entities.Donation.filter({ donor_id: id }, { sort: '-donation_date', limit: 200 }),
+    queryFn: ({ pageParam }) => base44.entities.Donation.filter(
+      { donor_id: id },
+      { sort: '-donation_date', limit: GIFTS_PAGE_SIZE, ...(pageParam ? { cursor: pageParam } : {}) }
+    ),
+    initialPageParam: undefined,
+    getNextPageParam: (last) => (last?.has_more && last?.next_cursor ? last.next_cursor : undefined),
     enabled: !!id,
   });
+  const gifts = (giftsQuery.data?.pages || []).flatMap((p) => (Array.isArray(p) ? p : (p.items || [])));
+
   const { data: campaigns = [] } = useQuery({
     queryKey: ['donation-campaigns'],
     queryFn: () => base44.entities.DonationCampaign.list('-created_date'),
   });
-
-  const gifts = giftsPage?.items || [];
 
   const removeGift = useMutation({
     mutationFn: async (gift) => {
@@ -45,6 +52,7 @@ export default function DonorDetail() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['donations'] });
       qc.invalidateQueries({ queryKey: ['donor', id] });
+      qc.invalidateQueries({ queryKey: ['donors'] });
     },
   });
 
@@ -58,6 +66,14 @@ export default function DonorDetail() {
 
   const toggleContact = useMutation({
     mutationFn: () => base44.entities.Donor.update(id, { do_not_contact: !donor?.do_not_contact }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['donor', id] });
+      qc.invalidateQueries({ queryKey: ['donors'] });
+    },
+  });
+
+  const markReconciled = useMutation({
+    mutationFn: () => base44.entities.Donor.update(id, { historical_status: 'reconciled' }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['donor', id] });
       qc.invalidateQueries({ queryKey: ['donors'] });
@@ -85,36 +101,27 @@ export default function DonorDetail() {
 
   const level = GIVING_LEVELS[donor.giving_level] || GIVING_LEVELS.prospect;
 
-  // Recorded gifts drive "First gift" / "Last gift". Dates that came over from an
-  // uploaded donor list are shown separately, without calling them last gifts.
-  const giftDates = gifts.map((g) => g.donation_date).filter(Boolean).sort();
-  const firstGiftDate = giftDates[0] || '';
-  const lastGiftDate = giftDates[giftDates.length - 1] || '';
-  const listFirstDate = donor.first_donation_date || '';
-  const listLastDate = donor.last_donation_date || '';
-  const showListDates = gifts.length === 0 && Boolean(listFirstDate || listLastDate);
-  // Lifetime giving counts recorded gifts only. An amount carried over from the
-  // uploaded donor list is shown separately, since those gifts date to 2024 or earlier.
-  const recordedTotal = gifts.reduce((sum, g) => sum + (Number(g.amount) || 0), 0);
-  const listTotal = gifts.length === 0 ? Number(donor.total_donated) || 0 : 0;
+  // Recorded giving comes from the summary kept in sync with the gift records,
+  // so it reflects the donor's complete history. Historical giving imported
+  // from an earlier donor list is shown separately and never added to it.
+  const recordedTotal = Number(donor.recorded_total) || 0;
+  const recordedCount = Number(donor.recorded_gift_count) || 0;
+  const recordedThisYear = donor.recorded_year === String(new Date().getFullYear())
+    ? Number(donor.recorded_this_year) || 0
+    : 0;
+  const historicalTotal = Number(donor.historical_total) || 0;
+  const historicalStatus = donor.historical_status || 'none';
+  const listFirstDate = donor.historical_first_date || '';
+  const listLastDate = donor.historical_last_date || '';
+  const hasHistorical = historicalTotal > 0 || Boolean(listFirstDate || listLastDate);
+
   const detailStats = [
     { label: 'Lifetime giving (all time)', value: formatMoney(recordedTotal) },
-    ...(listTotal > 0 ? [{ label: 'Total on uploaded list (gifts up to 2024)', value: formatMoney(listTotal) }] : []),
-    { label: 'Gifts recorded', value: gifts.length },
-    ...(gifts.length > 0
-      ? [
-          { label: 'First gift', value: firstGiftDate ? moment(firstGiftDate).format('MMM D, YYYY') : '—' },
-          { label: 'Last gift', value: lastGiftDate ? moment(lastGiftDate).format('MMM D, YYYY') : '—' },
-        ]
-      : showListDates
-        ? [
-            { label: 'Earliest gift on uploaded list', value: listFirstDate ? moment(listFirstDate).format('MMM D, YYYY') : '—' },
-            { label: 'Most recent gift on uploaded list', value: listLastDate ? moment(listLastDate).format('MMM D, YYYY') : '—' },
-          ]
-        : [
-            { label: 'First gift', value: '—' },
-            { label: 'Last gift', value: '—' },
-          ]),
+    ...(hasHistorical ? [{ label: 'Historical imported giving (kept separate)', value: formatMoney(historicalTotal) }] : []),
+    { label: 'Gifts recorded', value: recordedCount },
+    { label: 'Giving this year', value: formatMoney(recordedThisYear) },
+    { label: 'First gift', value: donor.recorded_first_date ? moment(donor.recorded_first_date).format('MMM D, YYYY') : '—' },
+    { label: 'Last gift', value: donor.recorded_last_date ? moment(donor.recorded_last_date).format('MMM D, YYYY') : '—' },
   ];
 
   return (
@@ -167,10 +174,29 @@ export default function DonorDetail() {
           </Card>
         ))}
       </div>
-      {showListDates && (
-        <p className="text-xs text-muted-foreground -mt-2">
-          The earliest and most recent gift dates come from the uploaded donor list. The individual gifts behind them were not imported, so no gift records are listed below.
-        </p>
+
+      {hasHistorical && (
+        <div className="flex flex-wrap items-start justify-between gap-3 rounded-lg border px-4 py-3">
+          <div className="space-y-1">
+            <div className="text-sm font-semibold">
+              Historical giving from an imported donor list
+              {historicalStatus === 'reconciled'
+                ? <Badge className="ml-2 bg-emerald-100 text-emerald-700">Reconciled</Badge>
+                : <Badge className="ml-2 bg-amber-100 text-amber-800">Needs review</Badge>}
+            </div>
+            <p className="text-sm text-muted-foreground">
+              {formatMoney(historicalTotal)} recorded before the donor database, with gift dates from
+              {' '}{listFirstDate ? moment(listFirstDate).format('MMM D, YYYY') : '—'} to {listLastDate ? moment(listLastDate).format('MMM D, YYYY') : '—'}.
+              These amounts are shown separately and are not added to recorded giving, because some of them may already be among the recorded gifts.
+            </p>
+            {donor.historical_note && <p className="text-sm">{donor.historical_note}</p>}
+          </div>
+          {historicalStatus !== 'reconciled' && (
+            <Button variant="outline" size="sm" onClick={() => markReconciled.mutate()} disabled={markReconciled.isPending}>
+              Mark as reconciled
+            </Button>
+          )}
+        </div>
       )}
 
       <div className="grid lg:grid-cols-3 gap-4">
@@ -203,55 +229,73 @@ export default function DonorDetail() {
         <Card className="lg:col-span-2">
           <CardHeader><CardTitle className="text-base">Gift history</CardTitle></CardHeader>
           <CardContent className="p-0">
-            {gifts.length === 0 ? (
+            {giftsQuery.isLoading ? (
+              <div className="flex justify-center py-10">
+                <div className="w-6 h-6 border-4 border-border border-t-primary rounded-full animate-spin" />
+              </div>
+            ) : gifts.length === 0 ? (
               <p className="px-6 pb-6 text-sm text-muted-foreground">No gifts recorded for this donor yet.</p>
             ) : (
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Date</TableHead>
-                    <TableHead>Campaign</TableHead>
-                    <TableHead>Type</TableHead>
-                    <TableHead className="text-right">Amount</TableHead>
-                    <TableHead className="w-16" />
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {gifts.map((gift) => (
-                    <TableRow key={gift.id}>
-                      <TableCell className="text-sm">{gift.donation_date ? moment(gift.donation_date).format('MMM D, YYYY') : '—'}</TableCell>
-                      <TableCell className="text-sm">
-                        {gift.campaign_name || 'General'}
-                        {gift.source === 'canadahelps' && (
-                          <span className="ml-1.5 inline-block rounded bg-violet-100 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-violet-700">
-                            CanadaHelps
-                          </span>
-                        )}
-                      </TableCell>
-                      <TableCell className="text-sm capitalize">{(gift.donation_type || '').replace(/_/g, ' ')}</TableCell>
-                      <TableCell className="text-right font-medium">{formatMoneyExact(gift.amount)}</TableCell>
-                      <TableCell>
-                        <div className="flex justify-end gap-1">
-                          <button
-                            className="p-1 rounded hover:bg-muted"
-                            onClick={() => { setEditingGift(gift); setGiftOpen(true); }}
-                            title="Edit gift"
-                          >
-                            <Pencil className="w-3.5 h-3.5" />
-                          </button>
-                          <button
-                            className="p-1 rounded hover:bg-muted text-destructive"
-                            onClick={() => { if (window.confirm('Delete this gift?')) removeGift.mutate(gift); }}
-                            title="Delete gift"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
-                      </TableCell>
+              <>
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Date</TableHead>
+                      <TableHead>Campaign</TableHead>
+                      <TableHead>Type</TableHead>
+                      <TableHead className="text-right">Amount</TableHead>
+                      <TableHead className="w-16" />
                     </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
+                  </TableHeader>
+                  <TableBody>
+                    {gifts.map((gift) => (
+                      <TableRow key={gift.id}>
+                        <TableCell className="text-sm">{gift.donation_date ? moment(gift.donation_date).format('MMM D, YYYY') : '—'}</TableCell>
+                        <TableCell className="text-sm">
+                          {gift.campaign_name || 'General'}
+                          {gift.source === 'canadahelps' && (
+                            <span className="ml-1.5 inline-block rounded bg-violet-100 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-violet-700">
+                              CanadaHelps
+                            </span>
+                          )}
+                        </TableCell>
+                        <TableCell className="text-sm capitalize">{(gift.donation_type || '').replace(/_/g, ' ')}</TableCell>
+                        <TableCell className="text-right font-medium">{formatMoneyExact(gift.amount)}</TableCell>
+                        <TableCell>
+                          <div className="flex justify-end gap-1">
+                            <button
+                              className="p-1 rounded hover:bg-muted"
+                              onClick={() => { setEditingGift(gift); setGiftOpen(true); }}
+                              title="Edit gift"
+                            >
+                              <Pencil className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              className="p-1 rounded hover:bg-muted text-destructive"
+                              onClick={() => { if (window.confirm('Delete this gift?')) removeGift.mutate(gift); }}
+                              title="Delete gift"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+                {giftsQuery.hasNextPage && (
+                  <div className="flex justify-center px-4 py-3 border-t">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => giftsQuery.fetchNextPage()}
+                      disabled={giftsQuery.isFetchingNextPage}
+                    >
+                      {giftsQuery.isFetchingNextPage ? 'Loading…' : `Load more gifts (${recordedCount - gifts.length} remaining)`}
+                    </Button>
+                  </div>
+                )}
+              </>
             )}
           </CardContent>
         </Card>

@@ -5,6 +5,8 @@ import { GIVING_LEVELS, DONOR_TYPES, labelFor } from '@/lib/donorConstants';
 const dateText = (value) => (value ? moment(value).format('YYYY-MM-DD') : '');
 
 // Every piece of donor information that can be included in the downloaded list.
+// Giving figures come from the donor's recorded summary fields; historical
+// imported giving is exported in its own columns and never combined with them.
 export const DONOR_EXPORT_FIELDS = [
   { key: 'name', label: 'Donor name', value: (d) => [d.first_name, d.last_name].filter(Boolean).join(' ') },
   { key: 'organization', label: 'Organization', value: (d) => d.organization || '' },
@@ -17,13 +19,15 @@ export const DONOR_EXPORT_FIELDS = [
   { key: 'city', label: 'City', value: (d) => d.city || '' },
   { key: 'province', label: 'Province', value: (d) => d.province || '' },
   { key: 'postal_code', label: 'Postal code', value: (d) => d.postal_code || '' },
-  { key: 'gifts', label: 'Gifts recorded', numeric: true, value: (d, s) => Number(s?.count) || 0 },
-  { key: 'total', label: 'Lifetime giving (all time)', numeric: true, value: (d, s) => Number(s?.total) || 0 },
+  { key: 'gifts', label: 'Gifts recorded', numeric: true, value: (d) => Number(d.recorded_gift_count) || 0 },
+  { key: 'total', label: 'Lifetime giving (all time)', numeric: true, value: (d) => Number(d.recorded_total) || 0 },
   { key: 'needs_review', label: 'Needs review', value: (d) => (d.needs_review ? 'Yes' : 'No') },
-  { key: 'thisYear', label: 'Giving this year', numeric: true, value: (d, s) => Number(s?.thisYear) || 0 },
-  { key: 'first', label: 'First gift', value: (d, s) => dateText(s?.firstDate) },
-  { key: 'last', label: 'Last gift', value: (d, s) => dateText(s?.lastDate) },
-  { key: 'list_dates', label: 'Gift dates on uploaded list', value: (d, s) => (s?.count ? '' : [dateText(d.first_donation_date), dateText(d.last_donation_date)].filter(Boolean).join(' to ')) },
+  { key: 'thisYear', label: 'Giving this year', numeric: true, value: (d) => Number(d.recorded_this_year) || 0 },
+  { key: 'first', label: 'First gift', value: (d) => dateText(d.recorded_first_date) },
+  { key: 'last', label: 'Last gift', value: (d) => dateText(d.recorded_last_date) },
+  { key: 'historical_total', label: 'Historical imported giving', numeric: true, value: (d) => Number(d.historical_total) || 0 },
+  { key: 'historical_dates', label: 'Historical gift dates', value: (d) => [dateText(d.historical_first_date), dateText(d.historical_last_date)].filter(Boolean).join(' to ') },
+  { key: 'historical_status', label: 'Historical reconciliation', value: (d) => (d.historical_status || 'none') },
   { key: 'preferred_communication', label: 'Preferred communication', value: (d) => d.preferred_communication || '' },
   { key: 'receipt_preference', label: 'Receipt preference', value: (d) => d.receipt_preference || '' },
   { key: 'do_not_contact', label: 'Do not contact', value: (d) => (d.do_not_contact ? 'Yes' : 'No') },
@@ -40,7 +44,7 @@ export const DEFAULT_DONOR_EXPORT_FIELDS = [
   'gifts', 'total', 'thisYear', 'last',
 ];
 
-export async function downloadDonorsXlsx({ donors, stats, fieldKeys }) {
+export async function downloadDonorsXlsx({ donors, fieldKeys }) {
   const fields = DONOR_EXPORT_FIELDS.filter((f) => fieldKeys.includes(f.key));
   const rows = [
     {
@@ -50,7 +54,7 @@ export async function downloadDonorsXlsx({ donors, stats, fieldKeys }) {
     ...donors.map((d) => ({
       height: 18,
       cells: fields.map((f) => {
-        const value = f.value(d, stats[d.id]);
+        const value = f.value(d);
         return { value, style: XLSX_STYLE.CELL };
       }),
     })),

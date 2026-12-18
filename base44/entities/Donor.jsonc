@@ -51,19 +51,100 @@
         "lapsed",
         "inactive"
       ],
-      "default": "prospect"
+      "default": "prospect",
+      "description": "Legacy single classification. Kept and staff-editable until the separate donor status and giving characteristics replace it."
     },
     "total_donated": {
       "type": "number",
-      "default": 0
+      "default": 0,
+      "description": "Legacy stored total. Recorded gift totals are kept in recorded_total; historical imported totals are kept in historical_total."
     },
     "first_donation_date": {
       "type": "string",
-      "format": "date"
+      "format": "date",
+      "description": "Legacy stored date. Recorded dates are kept in recorded_first_date; historical imported dates are kept in historical_first_date."
     },
     "last_donation_date": {
       "type": "string",
-      "format": "date"
+      "format": "date",
+      "description": "Legacy stored date. Recorded dates are kept in recorded_last_date; historical imported dates are kept in historical_last_date."
+    },
+    "recorded_total": {
+      "type": "number",
+      "default": 0,
+      "description": "Lifetime total of individually recorded gifts, calculated from the gift records and kept in sync whenever a gift is saved or deleted."
+    },
+    "recorded_gift_count": {
+      "type": "number",
+      "default": 0,
+      "description": "Number of individually recorded gifts"
+    },
+    "recorded_first_date": {
+      "type": "string",
+      "format": "date",
+      "description": "Date of the donor's earliest recorded gift"
+    },
+    "recorded_last_date": {
+      "type": "string",
+      "format": "date",
+      "description": "Date of the donor's most recent recorded gift"
+    },
+    "recorded_this_year": {
+      "type": "number",
+      "default": 0,
+      "description": "Total of recorded gifts dated in recorded_year"
+    },
+    "recorded_year": {
+      "type": "string",
+      "description": "Calendar year recorded_this_year was calculated for"
+    },
+    "recorded_largest": {
+      "type": "number",
+      "default": 0,
+      "description": "Largest single recorded gift"
+    },
+    "recorded_last_campaign": {
+      "type": "string",
+      "description": "Campaign of the most recent recorded gift, or General giving"
+    },
+    "summary_updated_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When the recorded giving summary was last recalculated from the gift records"
+    },
+    "historical_total": {
+      "type": "number",
+      "default": 0,
+      "description": "Lifetime total carried over from an imported donor list. Never overwritten by recorded gifts and never added to recorded_total automatically."
+    },
+    "historical_first_date": {
+      "type": "string",
+      "format": "date",
+      "description": "Earliest gift date carried over from an imported donor list"
+    },
+    "historical_last_date": {
+      "type": "string",
+      "format": "date",
+      "description": "Most recent gift date carried over from an imported donor list"
+    },
+    "historical_status": {
+      "type": "string",
+      "enum": [
+        "none",
+        "unreconciled",
+        "reconciled"
+      ],
+      "enumColors": [
+        "gray",
+        "yellow",
+        "green"
+      ],
+      "default": "none",
+      "description": "Whether imported historical giving exists and whether staff have confirmed it does not overlap the recorded gifts"
+    },
+    "historical_note": {
+      "type": "string",
+      "description": "Staff note explaining how historical imported giving was reconciled"
     },
     "preferred_communication": {
       "type": "string",
@@ -128,5 +209,63 @@
   },
   "required": [
     "last_name"
-  ]
+  ],
+  "rls": {
+    "read": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "user"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "create": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "user"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "user"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "user"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    }
+  }
 }

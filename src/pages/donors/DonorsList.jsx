@@ -1,18 +1,18 @@
-import React, { useMemo, useState } from 'react';
-import { useQuery, useQueryClient, useMutation } from '@tanstack/react-query';
+import React, { useEffect, useMemo, useState } from 'react';
+import { useInfiniteQuery, useQuery, useQueryClient, useMutation } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent } from '@/components/ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Plus, Search, Users, HandCoins, TrendingUp, Repeat, Download, Mail, MessageSquare } from 'lucide-react';
+import { Plus, Search, Users, HandCoins, TrendingUp, Repeat, Download, Mail, MessageSquare, Loader2 } from 'lucide-react';
 import DonorDialog from '@/components/donors/DonorDialog';
 import DonorMessageDialog from '@/components/donors/DonorMessageDialog';
 import DonorExportDialog from '@/components/donors/DonorExportDialog';
 import DonorsTable from '@/components/donors/DonorsTable';
 import { GIVING_LEVELS, DONOR_TYPES, formatMoney, donorName } from '@/lib/donorConstants';
-import { buildGivingStats, donorIsActive } from '@/lib/donorGivingStats';
-import { fetchAllDonations } from '@/lib/donorDonations';
+import { DONORS_PAGE_SIZE, buildDonorQuery, buildDonorSort, donorActiveCutoff, withDonorCondition } from '@/lib/donorQuery';
+import { fetchAllDonorsMatching } from '@/lib/donorDonations';
 
 const Stat = ({ label, value, icon: Icon }) => (
   <Card>
@@ -27,6 +27,7 @@ const Stat = ({ label, value, icon: Icon }) => (
 );
 
 export default function DonorsList() {
+  const [searchInput, setSearchInput] = useState('');
   const [search, setSearch] = useState('');
   const [level, setLevel] = useState('all');
   const [type, setType] = useState('all');
@@ -36,62 +37,74 @@ export default function DonorsList() {
   const [exportOpen, setExportOpen] = useState(false);
   const [editing, setEditing] = useState(null);
   const [messageChannel, setMessageChannel] = useState(null);
+  const [bulkDonors, setBulkDonors] = useState([]);
+  const [preparing, setPreparing] = useState('');
 
-  const { data: donors = [], isLoading } = useQuery({
-    queryKey: ['donors'],
-    queryFn: () => base44.entities.Donor.list('-created_date', 500),
-  });
-  const { data: donations = [] } = useQuery({
-    queryKey: ['donations'],
-    queryFn: fetchAllDonations,
-  });
-
-  const stats = useMemo(() => buildGivingStats(donations), [donations]);
+  useEffect(() => {
+    const t = setTimeout(() => setSearch(searchInput), 250);
+    return () => clearTimeout(t);
+  }, [searchInput]);
 
   const qc = useQueryClient();
+
+  // At the start of a new calendar year the stored "this year" totals are from
+  // last year, so refresh every donor's summary once before the list is shown.
+  useQuery({
+    queryKey: ['donors', 'year-check'],
+    queryFn: async () => {
+      const year = String(new Date().getFullYear());
+      const stale = await base44.entities.Donor.count({
+        $or: [{ recorded_year: { $ne: year } }, { recorded_year: { $exists: false } }],
+      });
+      if (stale > 0) {
+        await base44.functions.invoke('recalcDonorSummaries', { all: true });
+        qc.invalidateQueries({ queryKey: ['donors'] });
+      }
+      return stale;
+    },
+    staleTime: 5 * 60 * 1000,
+  });
+
+  const query = useMemo(() => buildDonorQuery({ search, level, type, activity }), [search, level, type, activity]);
+  const sortStr = useMemo(() => buildDonorSort(sort), [sort]);
+
+  const listQuery = useInfiniteQuery({
+    queryKey: ['donors', 'list', query, sortStr],
+    queryFn: ({ pageParam }) => base44.entities.Donor.filter(query, {
+      sort: sortStr,
+      limit: DONORS_PAGE_SIZE,
+      ...(pageParam ? { cursor: pageParam } : {}),
+    }),
+    initialPageParam: undefined,
+    getNextPageParam: (last) => (last?.has_more && last?.next_cursor ? last.next_cursor : undefined),
+  });
+
+  const donors = useMemo(
+    () => (listQuery.data?.pages || []).flatMap((p) => (Array.isArray(p) ? p : (p.items || []))),
+    [listQuery.data]
+  );
+
+  // Summary cards describe the whole filtered set, not just the loaded page.
+  const statsQuery = useQuery({
+    queryKey: ['donors', 'stats', query],
+    queryFn: async () => {
+      const cutoff = donorActiveCutoff();
+      const [shown, agg, active, recurring] = await Promise.all([
+        base44.entities.Donor.count(query),
+        base44.entities.Donor.aggregate({ query, sum: ['recorded_total'] }),
+        base44.entities.Donor.count(withDonorCondition(query, { recorded_last_date: { $gte: cutoff } })),
+        base44.entities.Donor.count(withDonorCondition(query, { giving_level: 'recurring' })),
+      ]);
+      const row = agg?.rows?.[0] || {};
+      return { shown, lifetime: Number(row.sum_recorded_total) || 0, active, recurring };
+    },
+  });
+  const totals = statsQuery.data || { shown: 0, lifetime: 0, active: 0, recurring: 0 };
+
   const toggleContact = useMutation({
     mutationFn: (donor) => base44.entities.Donor.update(donor.id, { do_not_contact: !donor.do_not_contact }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['donors'] }),
   });
-
-  const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    return donors.filter((d) => {
-      const s = stats[d.id];
-      const haystack = [d.first_name, d.last_name, d.organization, d.email, d.phone, d.city, ...(d.tags || [])]
-        .filter(Boolean).join(' ').toLowerCase();
-      if (q && !haystack.includes(q)) return false;
-      if (level !== 'all' && d.giving_level !== level) return false;
-      if (type !== 'all' && d.donor_type !== type) return false;
-      if (activity === 'active' && !donorIsActive(d, s)) return false;
-      if (activity === 'lapsed' && donorIsActive(d, s)) return false;
-      if (activity === 'never' && (s?.count || 0) > 0) return false;
-      if (activity === 'needs_review' && !d.needs_review) return false;
-      return true;
-    });
-  }, [donors, stats, search, level, type, activity]);
-
-  const sorted = useMemo(() => {
-    const value = (d) => {
-      const s = stats[d.id] || {};
-      switch (sort.key) {
-        case 'name': return ([d.first_name, d.last_name].filter(Boolean).join(' ') || d.organization || '').toLowerCase();
-        case 'type': return d.donor_type || '';
-        case 'level': return d.giving_level || '';
-        case 'count': return s.count || 0;
-        case 'total': return Number(s.total) || 0;
-        case 'thisYear': return s.thisYear || 0;
-        case 'lastDate': return s.lastDate || '';
-        default: return 0;
-      }
-    };
-    return [...filtered].sort((a, b) => {
-      const av = value(a); const bv = value(b);
-      if (av === bv) return 0;
-      const cmp = av > bv ? 1 : -1;
-      return sort.dir === 'asc' ? cmp : -cmp;
-    });
-  }, [filtered, stats, sort]);
 
   const onSort = (key) => setSort((prev) => (
     prev.key === key
@@ -99,12 +112,20 @@ export default function DonorsList() {
       : { key, dir: key === 'name' || key === 'type' || key === 'level' ? 'asc' : 'desc' }
   ));
 
-  const totals = useMemo(() => {
-    const lifetime = filtered.reduce((sum, d) => sum + (Number(stats[d.id]?.total) || 0), 0);
-    const active = filtered.filter((d) => donorIsActive(d, stats[d.id])).length;
-    const recurring = filtered.filter((d) => d.giving_level === 'recurring').length;
-    return { lifetime, active, recurring };
-  }, [filtered, stats]);
+  // Bulk message and export act on every donor matching the current view, not
+  // only the donors loaded on screen, so the full matching set is fetched first.
+  const prepareBulk = async (kind) => {
+    if (preparing) return;
+    setPreparing(kind);
+    try {
+      const all = await fetchAllDonorsMatching(query, sortStr);
+      setBulkDonors(all);
+      if (kind === 'email' || kind === 'text') setMessageChannel(kind);
+      else setExportOpen(true);
+    } finally {
+      setPreparing('');
+    }
+  };
 
   return (
     <div className="p-6 space-y-5">
@@ -116,14 +137,14 @@ export default function DonorsList() {
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Button variant="outline" onClick={() => setMessageChannel('email')} disabled={sorted.length === 0}>
-            <Mail className="w-4 h-4 mr-2" /> Send email
+          <Button variant="outline" onClick={() => prepareBulk('email')} disabled={totals.shown === 0 || !!preparing}>
+            {preparing === 'email' ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Mail className="w-4 h-4 mr-2" />} Send email
           </Button>
-          <Button variant="outline" onClick={() => setMessageChannel('text')} disabled={sorted.length === 0}>
-            <MessageSquare className="w-4 h-4 mr-2" /> Send text
+          <Button variant="outline" onClick={() => prepareBulk('text')} disabled={totals.shown === 0 || !!preparing}>
+            {preparing === 'text' ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <MessageSquare className="w-4 h-4 mr-2" />} Send text
           </Button>
-          <Button variant="outline" onClick={() => setExportOpen(true)} disabled={sorted.length === 0}>
-            <Download className="w-4 h-4 mr-2" /> Download list
+          <Button variant="outline" onClick={() => prepareBulk('export')} disabled={totals.shown === 0 || !!preparing}>
+            {preparing === 'export' ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Download className="w-4 h-4 mr-2" />} Download list
           </Button>
           <Button onClick={() => { setEditing(null); setDialogOpen(true); }}>
             <Plus className="w-4 h-4 mr-2" /> Add donor
@@ -132,7 +153,7 @@ export default function DonorsList() {
       </div>
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <Stat label="Donors shown" value={filtered.length} icon={Users} />
+        <Stat label="Donors shown" value={totals.shown} icon={Users} />
         <Stat label="All-time giving" value={formatMoney(totals.lifetime)} icon={HandCoins} />
         <Stat label="Active (12 mo)" value={totals.active} icon={TrendingUp} />
         <Stat label="Recurring" value={totals.recurring} icon={Repeat} />
@@ -141,7 +162,7 @@ export default function DonorsList() {
       <div className="flex flex-wrap gap-3">
         <div className="relative flex-1 min-w-[220px] max-w-sm">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-          <Input className="pl-9" placeholder="Search name, organization, email, phone or tag" value={search} onChange={(e) => setSearch(e.target.value)} />
+          <Input className="pl-9" placeholder="Search name, organization, email, phone or tag" value={searchInput} onChange={(e) => setSearchInput(e.target.value)} />
         </div>
         <Select value={level} onValueChange={setLevel}>
           <SelectTrigger className="w-40"><SelectValue /></SelectTrigger>
@@ -173,33 +194,49 @@ export default function DonorsList() {
 
       <Card>
         <CardContent className="p-0">
-          {isLoading ? (
+          {listQuery.isLoading ? (
             <div className="flex justify-center py-16">
               <div className="w-8 h-8 border-4 border-border border-t-primary rounded-full animate-spin" />
             </div>
-          ) : sorted.length === 0 ? (
+          ) : donors.length === 0 ? (
             <div className="text-center py-16 text-muted-foreground text-sm">No donors match this view.</div>
           ) : (
-            <DonorsTable
-              donors={sorted}
-              stats={stats}
-              sort={sort}
-              onSort={onSort}
-              onEdit={(donor) => { setEditing(donor); setDialogOpen(true); }}
-              onToggleContact={(donor) => toggleContact.mutate(donor)}
-            />
+            <>
+              <DonorsTable
+                donors={donors}
+                sort={sort}
+                onSort={onSort}
+                onEdit={(donor) => { setEditing(donor); setDialogOpen(true); }}
+                onToggleContact={(donor) => toggleContact.mutate(donor)}
+              />
+              <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 border-t text-xs text-muted-foreground">
+                <span>
+                  Showing {donors.length} of {totals.shown} matching donor{totals.shown === 1 ? '' : 's'}
+                </span>
+                {listQuery.hasNextPage && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => listQuery.fetchNextPage()}
+                    disabled={listQuery.isFetchingNextPage}
+                  >
+                    {listQuery.isFetchingNextPage ? 'Loading…' : 'Load more donors'}
+                  </Button>
+                )}
+              </div>
+            </>
           )}
         </CardContent>
       </Card>
 
       <DonorDialog open={dialogOpen} onOpenChange={setDialogOpen} donor={editing} />
-      <DonorExportDialog open={exportOpen} onOpenChange={setExportOpen} donors={sorted} stats={stats} />
+      <DonorExportDialog open={exportOpen} onOpenChange={setExportOpen} donors={bulkDonors} />
       <DonorMessageDialog
         open={!!messageChannel}
         onOpenChange={(open) => { if (!open) setMessageChannel(null); }}
         channel={messageChannel || 'email'}
         context="donors shown"
-        donors={sorted.map((d) => ({
+        donors={bulkDonors.map((d) => ({
           id: d.id,
           name: donorName(d) || d.organization || '',
           email: d.email,

@@ -8,7 +8,6 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Users, HandCoins, Target, TrendingUp, ArrowRight } from 'lucide-react';
 import { GIVING_LEVELS, formatMoney, formatMoneyExact } from '@/lib/donorConstants';
-import { buildGivingStats, donorIsActive } from '@/lib/donorGivingStats';
 import { fetchAllDonations } from '@/lib/donorDonations';
 
 const Stat = ({ label, value, icon: Icon, hint }) => (
@@ -26,6 +25,19 @@ const Stat = ({ label, value, icon: Icon, hint }) => (
 
 export default function DonorsDashboard() {
   const { data: donors = [] } = useQuery({ queryKey: ['donors'], queryFn: () => base44.entities.Donor.list('-created_date', 500) });
+  const { data: donorCount = 0 } = useQuery({ queryKey: ['donors', 'count'], queryFn: () => base44.entities.Donor.count({}) });
+  const { data: activeDonorCount = 0 } = useQuery({
+    queryKey: ['donors', 'active-count'],
+    queryFn: () => {
+      const cutoff = new Date();
+      cutoff.setFullYear(cutoff.getFullYear() - 1);
+      return base44.entities.Donor.count({ recorded_last_date: { $gte: cutoff.toISOString().slice(0, 10) } });
+    },
+  });
+  const { data: topDonors = [] } = useQuery({
+    queryKey: ['donors', 'top'],
+    queryFn: () => base44.entities.Donor.filter({ recorded_total: { $gt: 0 } }, { sort: '-recorded_total', limit: 5 }),
+  });
   const { data: donations = [] } = useQuery({ queryKey: ['donations'], queryFn: fetchAllDonations });
   const { data: campaigns = [] } = useQuery({ queryKey: ['donation-campaigns'], queryFn: () => base44.entities.DonationCampaign.list('-created_date') });
 
@@ -37,8 +49,7 @@ export default function DonorsDashboard() {
   const thisMonth = donations
     .filter((d) => d.donation_date && moment(d.donation_date).isSame(moment(), 'month'))
     .reduce((sum, d) => sum + (Number(d.amount) || 0), 0);
-  const stats = buildGivingStats(donations);
-  const activeDonors = donors.filter((d) => donorIsActive(d, stats[d.id])).length;
+  const activeDonors = activeDonorCount;
 
   const monthly = Array.from({ length: 12 }).map((_, i) => {
     const month = moment().subtract(11 - i, 'months');
@@ -48,7 +59,6 @@ export default function DonorsDashboard() {
     return { month: month.format('MMM'), total };
   });
 
-  const topDonors = [...donors].sort((a, b) => (b.total_donated || 0) - (a.total_donated || 0)).slice(0, 5);
   const recent = donations.slice(0, 6);
   const activeCampaigns = campaigns.filter((c) => c.is_active);
 
@@ -67,7 +77,7 @@ export default function DonorsDashboard() {
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <Stat label="Raised this year" value={formatMoney(ytd)} icon={TrendingUp} hint={`${year} to date`} />
         <Stat label="This month" value={formatMoney(thisMonth)} icon={HandCoins} hint={moment().format('MMMM')} />
-        <Stat label="Donors" value={donors.length} icon={Users} hint={`${activeDonors} gave in the last 12 months`} />
+        <Stat label="Donors" value={donorCount} icon={Users} hint={`${activeDonors} gave in the last 12 months`} />
         <Stat label="All-time giving" value={formatMoney(totalRaised)} icon={Target} hint={`${donations.length} gifts recorded`} />
       </div>
 
@@ -121,7 +131,7 @@ export default function DonorsDashboard() {
                   </div>
                   {d.organization && d.first_name && <div className="text-xs text-muted-foreground truncate">{d.organization}</div>}
                 </div>
-                <span className="text-sm font-semibold whitespace-nowrap">{formatMoney(d.total_donated)}</span>
+                <span className="text-sm font-semibold whitespace-nowrap">{formatMoney(d.recorded_total)}</span>
               </Link>
             ))}
           </CardContent>

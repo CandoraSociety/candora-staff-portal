@@ -11,6 +11,7 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Plus, Search, Users, DollarSign, TrendingUp, Heart } from 'lucide-react';
 import { fetchAllDonations } from '@/lib/donorDonations';
+import { recalcDonorTotals } from '@/lib/donorTotals';
 
 const GIVING_LEVELS = {
   prospect: { label: 'Prospect', color: 'bg-gray-100 text-gray-700' },
@@ -167,11 +168,7 @@ export default function MarketingDonors() {
   const saveDonation = useMutation({
     mutationFn: d => base44.entities.Donation.create(d),
     onSuccess: async (_, vars) => {
-      const donor = donors.find(d => d.id === vars.donor_id);
-      if (donor) {
-        const total = donations.filter(d => d.donor_id === vars.donor_id).reduce((s, d) => s + (d.amount || 0), 0) + (vars.amount || 0);
-        await base44.entities.Donor.update(vars.donor_id, { total_donated: total, last_donation_date: vars.donation_date });
-      }
+      await recalcDonorTotals(vars.donor_id);
       qc.invalidateQueries(['donations']); qc.invalidateQueries(['donors']); setDonationDonor(null);
     }
   });

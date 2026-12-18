@@ -6,7 +6,7 @@ import { Download } from 'lucide-react';
 import { DONOR_EXPORT_FIELDS, DEFAULT_DONOR_EXPORT_FIELDS, downloadDonorsXlsx } from '@/lib/donorExport';
 import { donorName } from '@/lib/donorConstants';
 
-export default function DonorExportDialog({ open, onOpenChange, donors, stats }) {
+export default function DonorExportDialog({ open, onOpenChange, donors }) {
   const [fields, setFields] = useState(DEFAULT_DONOR_EXPORT_FIELDS);
   const [selectedIds, setSelectedIds] = useState([]);
   const [busy, setBusy] = useState(false);
@@ -34,7 +34,7 @@ export default function DonorExportDialog({ open, onOpenChange, donors, stats })
     setBusy(true);
     try {
       const chosen = donors.filter((d) => selectedIds.includes(d.id));
-      await downloadDonorsXlsx({ donors: chosen, stats, fieldKeys: fields });
+      await downloadDonorsXlsx({ donors: chosen, fieldKeys: fields });
       onOpenChange(false);
     } finally {
       setBusy(false);

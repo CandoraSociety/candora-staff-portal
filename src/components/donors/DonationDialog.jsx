@@ -70,6 +70,7 @@ export default function DonationDialog({ open, onOpenChange, donation, donors = 
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['donations'] });
       qc.invalidateQueries({ queryKey: ['donors'] });
+      qc.invalidateQueries({ queryKey: ['donor'] });
       onOpenChange(false);
     },
     onError: (err) => setError(err?.message || 'Could not save this gift.'),

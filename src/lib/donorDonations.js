@@ -18,3 +18,23 @@ export async function fetchAllDonations() {
   }
   return all;
 }
+
+// Loads every donor matching a server query, a page at a time. Used when a bulk
+// action (message, export) must cover all matching donors rather than only the
+// donors currently displayed on the list page.
+export async function fetchAllDonorsMatching(query = {}, sort = '-created_date') {
+  const all = [];
+  let cursor;
+  for (let i = 0; i < 100; i++) {
+    const page = await base44.entities.Donor.filter(query, {
+      sort,
+      limit: 500,
+      ...(cursor ? { cursor } : {}),
+    });
+    const items = Array.isArray(page) ? page : (page.items || []);
+    all.push(...items);
+    cursor = page.next_cursor;
+    if (!cursor || !page.has_more) break;
+  }
+  return all;
+}

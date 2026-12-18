@@ -33,7 +33,7 @@ function SortHeader({ column, sort, onSort }) {
   );
 }
 
-export default function DonorsTable({ donors, stats, sort, onSort, onEdit, onToggleContact }) {
+export default function DonorsTable({ donors, sort, onSort, onEdit, onToggleContact }) {
   const navigate = useNavigate();
   return (
     <Table>
@@ -47,10 +47,14 @@ export default function DonorsTable({ donors, stats, sort, onSort, onEdit, onTog
       </TableHeader>
       <TableBody>
         {donors.map((donor) => {
-          const s = stats[donor.id] || { count: 0, total: 0, thisYear: 0, lastDate: '' };
           const level = GIVING_LEVELS[donor.giving_level] || GIVING_LEVELS.prospect;
-          const lifetime = s.total || 0;
-          const lastDate = s.lastDate;
+          const lifetime = Number(donor.recorded_total) || 0;
+          const giftCount = Number(donor.recorded_gift_count) || 0;
+          const thisYear = donor.recorded_year === String(new Date().getFullYear())
+            ? Number(donor.recorded_this_year) || 0
+            : 0;
+          const lastDate = donor.recorded_last_date || '';
+          const historical = Number(donor.historical_total) || 0;
           return (
             <TableRow
               key={donor.id}
@@ -89,9 +93,19 @@ export default function DonorsTable({ donors, stats, sort, onSort, onEdit, onTog
               <TableCell>
                 <Badge className={level.className}>{level.label}</Badge>
               </TableCell>
-              <TableCell className="text-right text-sm">{s.count || '—'}</TableCell>
-              <TableCell className="text-right font-medium">{formatMoney(lifetime)}</TableCell>
-              <TableCell className="text-right text-sm text-muted-foreground">{s.thisYear ? formatMoney(s.thisYear) : '—'}</TableCell>
+              <TableCell className="text-right text-sm">{giftCount || '—'}</TableCell>
+              <TableCell className="text-right font-medium">
+                {formatMoney(lifetime)}
+                {historical > 0 && (
+                  <span
+                    className="block text-[10px] font-normal text-muted-foreground"
+                    title="Historical giving imported from an earlier donor list — shown separately, not added to recorded giving"
+                  >
+                    + {formatMoney(historical)} historical
+                  </span>
+                )}
+              </TableCell>
+              <TableCell className="text-right text-sm text-muted-foreground">{thisYear ? formatMoney(thisYear) : '—'}</TableCell>
               <TableCell className="text-sm text-muted-foreground whitespace-nowrap">
                 {lastDate ? moment(lastDate).format('MMM D, YYYY') : '—'}
               </TableCell>

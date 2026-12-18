@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
+import { recalcDonorSummaries, chunkList } from '../../shared/donorSummary.ts';
 
 // Imports a CanadaHelps donation report (the CSV download from the CanadaHelps
 // dashboard). Every gift carries its CanadaHelps transaction number, which is
@@ -349,43 +350,10 @@ export default async function (req: Request): Promise<Response> {
       await svc.entities.Donation.bulkCreate(part);
     }
 
-    // ---- recalculate all-time totals for every donor whose history changed ----
+    // ---- recalculate recorded giving summaries for every donor whose history changed ----
     const ids = Array.from(affectedDonorIds);
-    for (const idPart of chunk(ids, 100)) {
-      const agg = new Map<string, { total: number; first: string; last: string }>();
-      for (const id of idPart) agg.set(id, { total: 0, first: '', last: '' });
-      let c: string | undefined;
-      for (let i = 0; i < 20; i++) {
-        const page = await svc.entities.Donation.filter({ donor_id: { $in: idPart } }, { limit: 500, ...(c ? { cursor: c } : {}) });
-        const items = Array.isArray(page) ? page : (page.items || []);
-        for (const gift of items) {
-          const a = agg.get(gift.donor_id);
-          if (!a) continue;
-          a.total += Number(gift.amount) || 0;
-          if (gift.donation_date) {
-            if (!a.first || gift.donation_date < a.first) a.first = gift.donation_date;
-            if (!a.last || gift.donation_date > a.last) a.last = gift.donation_date;
-          }
-        }
-        c = page.next_cursor;
-        if (!c || !page.has_more) break;
-      }
-      const donorById = new Map(donors.map((d) => [d.id, d]));
-      const patches = idPart.map((id) => {
-        const a = agg.get(id) || { total: 0, first: '', last: '' };
-        const donor = donorById.get(id);
-        const patch: any = {
-          id,
-          total_donated: round2(a.total),
-          first_donation_date: a.first,
-          last_donation_date: a.last,
-        };
-        if (a.total > 0 && (!donor?.giving_level || donor.giving_level === 'prospect')) {
-          patch.giving_level = 'new';
-        }
-        return patch;
-      });
-      await svc.entities.Donor.bulkUpdate(patches);
+    for (const idPart of chunkList(ids, 100)) {
+      await recalcDonorSummaries(svc.entities, idPart);
     }
 
     const matchedExisting = new Set<string>();

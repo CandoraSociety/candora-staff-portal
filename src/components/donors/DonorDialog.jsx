@@ -35,6 +35,7 @@ export default function DonorDialog({ open, onOpenChange, donor }) {
       : base44.entities.Donor.create(data),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['donors'] });
+      if (donor?.id) qc.invalidateQueries({ queryKey: ['donor', donor.id] });
       onOpenChange(false);
     },
     onError: (err) => setError(err?.message || 'Could not save this donor.'),
@@ -45,7 +46,19 @@ export default function DonorDialog({ open, onOpenChange, donor }) {
       setError('Add a last name or an organization name.');
       return;
     }
-    save.mutate({ ...form, first_name: form.first_name?.trim(), last_name: form.last_name?.trim() });
+    // Send only the fields this form edits, so saving does not write back a
+    // stale copy of the whole donor record over concurrent changes.
+    const editable = [
+      'first_name', 'last_name', 'organization', 'donor_type', 'email', 'phone',
+      'address', 'city', 'province', 'postal_code', 'giving_level', 'receipt_preference',
+      'preferred_communication', 'notes', 'needs_review', 'do_not_contact', 'is_business',
+      'opt_out_public_recognition',
+    ];
+    const payload = {};
+    editable.forEach((key) => { payload[key] = form[key]; });
+    payload.first_name = form.first_name?.trim();
+    payload.last_name = form.last_name?.trim();
+    save.mutate(payload);
   };
 
   const field = (key, label, props = {}) => (
