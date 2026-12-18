@@ -1,5 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
-import { isDonorAdmin, canManageBoard, isActiveBoardMember } from '../../shared/donorAccess.ts';
+import { isDonorAdmin, canManageBoard, isActiveBoardMember, syncUserAccessFlags } from '../../shared/donorAccess.ts';
 
 const BOARD_FIELDS = [
   'full_name', 'email', 'role', 'is_voting', 'phone', 'occupation',
@@ -60,6 +60,7 @@ export default async function (req: Request): Promise<Response> {
       const payload = pick(body, BOARD_FIELDS);
       validateMemberPayload(payload, true);
       const member = await svc.entities.BoardMember.create({ ...payload, status: payload.status || 'active' });
+      await syncUserAccessFlags(svc, member.email).catch(() => {});
       return Response.json({ success: true, member });
     }
 
@@ -69,6 +70,7 @@ export default async function (req: Request): Promise<Response> {
       const payload = pick(body, BOARD_FIELDS);
       validateMemberPayload(payload, false);
       const member = await svc.entities.BoardMember.update(existing.id, payload);
+      await syncUserAccessFlags(svc, [existing.email, member.email].filter(Boolean)).catch(() => {});
       return Response.json({ success: true, member });
     }
 
@@ -76,6 +78,7 @@ export default async function (req: Request): Promise<Response> {
       if (!canManage) return Response.json({ error: 'You do not have board administration access.' }, { status: 403 });
       const existing = await getMember(svc, body?.id);
       await svc.entities.BoardMember.delete(existing.id);
+      await syncUserAccessFlags(svc, existing.email).catch(() => {});
       return Response.json({ success: true });
     }
 
@@ -84,6 +87,7 @@ export default async function (req: Request): Promise<Response> {
       const existing = await getMember(svc, body?.id);
       const status = body?.status === 'inactive' ? 'inactive' : 'active';
       const member = await svc.entities.BoardMember.update(existing.id, { status });
+      await syncUserAccessFlags(svc, member.email).catch(() => {});
       return Response.json({ success: true, member });
     }
 
@@ -98,6 +102,7 @@ export default async function (req: Request): Promise<Response> {
       validateMemberPayload(payload, false);
       payload.status = payload.status || 'active';
       const member = await svc.entities.BoardMember.create(payload);
+      await syncUserAccessFlags(svc, member.email).catch(() => {});
       return Response.json({ success: true, member });
     }
 

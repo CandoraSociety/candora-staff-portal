@@ -4,6 +4,9 @@ import { AB_TIME_ZONE } from '../../shared/abTimeZone.ts';
 Deno.serve(async (req) => {
   try {
     const base44 = createClientFromRequest(req);
+    const user = await base44.auth.me().catch((e) => (e.status === 401 ? null : Promise.reject(e)));
+    if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
+    if (user.role !== 'admin') return Response.json({ error: 'Forbidden' }, { status: 403 });
 
     // Get all scheduled appointments where reminder hasn't been sent yet
     const appointments = await base44.asServiceRole.entities.RCAppointment.filter({

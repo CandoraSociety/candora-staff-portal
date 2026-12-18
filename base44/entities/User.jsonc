@@ -172,7 +172,7 @@
     "staff_access": {
       "type": "boolean",
       "default": false,
-      "description": "True for staff accounts: admins, the owner, anyone with an Employee record, or anyone with an active individual permission. Exclusive board-only accounts with no staff responsibilities are excluded. Lets staff read org settings, employees, departments, portal cards and board members. Maintained only by the server \u2014 never editable by users.",
+      "description": "True for staff accounts: admins, the owner, anyone with an Employee record, or anyone with an active individual permission. Exclusive board-only accounts with no staff responsibilities are excluded. Maintained only by the server \u2014 never editable by users.",
       "rls": {
         "update": {
           "$or": [
@@ -198,7 +198,7 @@
     "permission_manager": {
       "type": "boolean",
       "default": false,
-      "description": "Synced from the delegated Manage User Access feature permission (AccessPermission target_type feature, target_id manage_access). Checked by the donor-permission protection rule. Maintained only by the server \u2014 never editable by users.",
+      "description": "Synced from the delegated Manage User Access feature permission. Maintained only by the server \u2014 never editable by users.",
       "rls": {
         "update": {
           "$or": [
@@ -224,7 +224,787 @@
     "board_admin": {
       "type": "boolean",
       "default": false,
-      "description": "Synced from the delegated Manage Board Administration feature permission (AccessPermission target_type feature, target_id manage_board). Maintained only by the server \u2014 never editable by users.",
+      "description": "Synced from the delegated Manage Board Administration feature permission. Maintained only by the server \u2014 never editable by users.",
+      "rls": {
+        "update": {
+          "$or": [
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "super_admin"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "executive_director"
+              }
+            }
+          ]
+        }
+      }
+    },
+    "hr_access": {
+      "type": "boolean",
+      "default": false,
+      "description": "Synced from the HR Management module permission. Maintained only by the server.",
+      "rls": {
+        "update": {
+          "$or": [
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "super_admin"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "executive_director"
+              }
+            }
+          ]
+        }
+      }
+    },
+    "pathways_access": {
+      "type": "boolean",
+      "default": false,
+      "description": "Synced from the Pathways module permission. Maintained only by the server.",
+      "rls": {
+        "update": {
+          "$or": [
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "super_admin"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "executive_director"
+              }
+            }
+          ]
+        }
+      }
+    },
+    "rc_access": {
+      "type": "boolean",
+      "default": false,
+      "description": "Synced from the Central Database module permission. Maintained only by the server.",
+      "rls": {
+        "update": {
+          "$or": [
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "super_admin"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "executive_director"
+              }
+            }
+          ]
+        }
+      }
+    },
+    "rworker_access": {
+      "type": "boolean",
+      "default": false,
+      "description": "Synced from the Resource Worker Portal module permission. Maintained only by the server.",
+      "rls": {
+        "update": {
+          "$or": [
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "super_admin"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "executive_director"
+              }
+            }
+          ]
+        }
+      }
+    },
+    "phac_access": {
+      "type": "boolean",
+      "default": false,
+      "description": "Synced from the PHAC Programs module permission. Maintained only by the server.",
+      "rls": {
+        "update": {
+          "$or": [
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "super_admin"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "executive_director"
+              }
+            }
+          ]
+        }
+      }
+    },
+    "frn_access": {
+      "type": "boolean",
+      "default": false,
+      "description": "Synced from the FRN Programs module permission. Maintained only by the server.",
+      "rls": {
+        "update": {
+          "$or": [
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "super_admin"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "executive_director"
+              }
+            }
+          ]
+        }
+      }
+    },
+    "community_access": {
+      "type": "boolean",
+      "default": false,
+      "description": "Synced from the Community Programs module permission. Maintained only by the server.",
+      "rls": {
+        "update": {
+          "$or": [
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "super_admin"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "executive_director"
+              }
+            }
+          ]
+        }
+      }
+    },
+    "digilit_access": {
+      "type": "boolean",
+      "default": false,
+      "description": "Synced from the Digital Literacy module permission. Maintained only by the server.",
+      "rls": {
+        "update": {
+          "$or": [
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "super_admin"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "executive_director"
+              }
+            }
+          ]
+        }
+      }
+    },
+    "ell_access": {
+      "type": "boolean",
+      "default": false,
+      "description": "Synced from the ELL module permission. Maintained only by the server.",
+      "rls": {
+        "update": {
+          "$or": [
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "super_admin"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "executive_director"
+              }
+            }
+          ]
+        }
+      }
+    },
+    "empoweru_access": {
+      "type": "boolean",
+      "default": false,
+      "description": "Synced from the EmpowerU module permission. Maintained only by the server.",
+      "rls": {
+        "update": {
+          "$or": [
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "super_admin"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "executive_director"
+              }
+            }
+          ]
+        }
+      }
+    },
+    "childminding_access": {
+      "type": "boolean",
+      "default": false,
+      "description": "Synced from the Childminding module permission. Maintained only by the server.",
+      "rls": {
+        "update": {
+          "$or": [
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "super_admin"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "executive_director"
+              }
+            }
+          ]
+        }
+      }
+    },
+    "central_registration_access": {
+      "type": "boolean",
+      "default": false,
+      "description": "Synced from the Central Registration module permission. Maintained only by the server.",
+      "rls": {
+        "update": {
+          "$or": [
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "super_admin"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "executive_director"
+              }
+            }
+          ]
+        }
+      }
+    },
+    "reception_access": {
+      "type": "boolean",
+      "default": false,
+      "description": "Synced from the Reception module permission. Maintained only by the server.",
+      "rls": {
+        "update": {
+          "$or": [
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "super_admin"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "executive_director"
+              }
+            }
+          ]
+        }
+      }
+    },
+    "volunteermgr_access": {
+      "type": "boolean",
+      "default": false,
+      "description": "Synced from the Volunteer Manager module permission. Maintained only by the server.",
+      "rls": {
+        "update": {
+          "$or": [
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "super_admin"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "executive_director"
+              }
+            }
+          ]
+        }
+      }
+    },
+    "eventsmgr_access": {
+      "type": "boolean",
+      "default": false,
+      "description": "Synced from the Events / Programs / Projects module permission. Maintained only by the server.",
+      "rls": {
+        "update": {
+          "$or": [
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "super_admin"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "executive_director"
+              }
+            }
+          ]
+        }
+      }
+    },
+    "marketing_access": {
+      "type": "boolean",
+      "default": false,
+      "description": "Synced from the Marketing & Fundraising module permission. Maintained only by the server.",
+      "rls": {
+        "update": {
+          "$or": [
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "super_admin"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "executive_director"
+              }
+            }
+          ]
+        }
+      }
+    },
+    "reporting_access": {
+      "type": "boolean",
+      "default": false,
+      "description": "Synced from the Reports Portal module permission. Maintained only by the server.",
+      "rls": {
+        "update": {
+          "$or": [
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "super_admin"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "executive_director"
+              }
+            }
+          ]
+        }
+      }
+    },
+    "filemanager_access": {
+      "type": "boolean",
+      "default": false,
+      "description": "Synced from the File Manager module permission. Maintained only by the server.",
+      "rls": {
+        "update": {
+          "$or": [
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "super_admin"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "executive_director"
+              }
+            }
+          ]
+        }
+      }
+    },
+    "food_access": {
+      "type": "boolean",
+      "default": false,
+      "description": "Synced from the Food Services module permission. Maintained only by the server.",
+      "rls": {
+        "update": {
+          "$or": [
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "super_admin"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "executive_director"
+              }
+            }
+          ]
+        }
+      }
+    },
+    "ed_access": {
+      "type": "boolean",
+      "default": false,
+      "description": "Synced from the Executive Director Portal module permission. Maintained only by the server.",
+      "rls": {
+        "update": {
+          "$or": [
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "super_admin"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "executive_director"
+              }
+            }
+          ]
+        }
+      }
+    },
+    "board_access": {
+      "type": "boolean",
+      "default": false,
+      "description": "Synced for active board members and delegated board administrators. Maintained only by the server.",
+      "rls": {
+        "update": {
+          "$or": [
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "super_admin"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "executive_director"
+              }
+            }
+          ]
+        }
+      }
+    },
+    "outlook_access": {
+      "type": "boolean",
+      "default": false,
+      "description": "Synced from the Outlook module permission. Maintained only by the server.",
+      "rls": {
+        "update": {
+          "$or": [
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "super_admin"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "executive_director"
+              }
+            }
+          ]
+        }
+      }
+    },
+    "lms_access": {
+      "type": "boolean",
+      "default": false,
+      "description": "Synced from the Learning Management module permission. Maintained only by the server.",
+      "rls": {
+        "update": {
+          "$or": [
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "super_admin"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "executive_director"
+              }
+            }
+          ]
+        }
+      }
+    },
+    "archives_access": {
+      "type": "boolean",
+      "default": false,
+      "description": "Synced from the Candora Archives module permission. Maintained only by the server.",
+      "rls": {
+        "update": {
+          "$or": [
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "super_admin"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "executive_director"
+              }
+            }
+          ]
+        }
+      }
+    },
+    "winter_wonderland_access": {
+      "type": "boolean",
+      "default": false,
+      "description": "Synced from the Winter Wonderland module permission. Maintained only by the server.",
+      "rls": {
+        "update": {
+          "$or": [
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "super_admin"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "executive_director"
+              }
+            }
+          ]
+        }
+      }
+    },
+    "grants_access": {
+      "type": "boolean",
+      "default": false,
+      "description": "Synced from the Grants & Proposals module permission. Maintained only by the server.",
+      "rls": {
+        "update": {
+          "$or": [
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "super_admin"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "executive_director"
+              }
+            }
+          ]
+        }
+      }
+    },
+    "website_access": {
+      "type": "boolean",
+      "default": false,
+      "description": "Synced from the existing Website Studio manager list and administrator roles. Maintained only by the server.",
+      "rls": {
+        "update": {
+          "$or": [
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "super_admin"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "executive_director"
+              }
+            }
+          ]
+        }
+      }
+    },
+    "file_access_manager": {
+      "type": "boolean",
+      "default": false,
+      "description": "Synced from the Manager Files access permission. Maintained only by the server.",
+      "rls": {
+        "update": {
+          "$or": [
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "super_admin"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "executive_director"
+              }
+            }
+          ]
+        }
+      }
+    },
+    "file_access_finance": {
+      "type": "boolean",
+      "default": false,
+      "description": "Synced from the Finance Files access permission. Maintained only by the server.",
+      "rls": {
+        "update": {
+          "$or": [
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "super_admin"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "executive_director"
+              }
+            }
+          ]
+        }
+      }
+    },
+    "file_access_corporate": {
+      "type": "boolean",
+      "default": false,
+      "description": "Synced from the Corporate Files access permission. Maintained only by the server.",
       "rls": {
         "update": {
           "$or": [

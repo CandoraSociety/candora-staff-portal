@@ -1,9 +1,14 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.31';
-import moment from 'npm:moment@2.30.1';
+import { isDonorAdmin, hasModuleAccess } from '../../shared/donorAccess.ts';
 
 Deno.serve(async (req) => {
   try {
     const base44 = createClientFromRequest(req);
+    const user = await base44.auth.me().catch((e) => (e.status === 401 ? null : Promise.reject(e)));
+    if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
+    if (!isDonorAdmin(user) && !(await hasModuleAccess(base44.asServiceRole, user, 'volunteermgr'))) {
+      return Response.json({ error: 'You do not have Volunteer Manager access.' }, { status: 403 });
+    }
     
     // Use service role to access all data
     const volunteers = await base44.asServiceRole.entities.Volunteer.list();

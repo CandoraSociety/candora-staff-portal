@@ -1,5 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
-import { hasStaffResponsibilities, canManageBoard, isActiveBoardMember } from '../../shared/donorAccess.ts';
+import { hasStaffResponsibilities, canManageBoard, isActiveBoardMember, syncUserAccessFlags } from '../../shared/donorAccess.ts';
 
 // Board portal access:
 //  - generateLink    (admin/ED)  creates the copyable first-time login link
@@ -216,6 +216,7 @@ export default async function (req) {
       await svc.entities.BoardMember.update(member.id, {
         portal_activated_at: member.portal_activated_at || new Date().toISOString(),
       });
+      await syncUserAccessFlags(svc, user.email).catch(() => {});
       if (invite?.id) {
         await svc.entities.BoardPortalInvite.update(invite.id, {
           token: '',

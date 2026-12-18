@@ -12,6 +12,12 @@ export const BOARD_MODULE = 'board';
 export const ACCESS_MANAGER_FEATURE = 'manage_access';
 export const BOARD_ADMIN_FEATURE = 'manage_board';
 export const ADMIN_ROLES = ['admin', 'super_admin', 'executive_director'];
+export const WEBSITE_MANAGER_EMAILS = [
+  'luis.valbuena@candorasociety.com',
+  'yazmin.escobar@candorasociety.com',
+  'carla.bosse@candorasociety.com',
+  'graham.currie@candorasociety.com',
+];
 
 export function isDonorAdmin(user: any) {
   return !!user && ADMIN_ROLES.includes(user?.role);
@@ -48,6 +54,18 @@ function applicableFeaturePermissions(user: any, permissions: any[], featureId: 
 // Deny always wins over allow at the same scope.
 export function userHasFeatureFromPermissions(user: any, permissions: any[], featureId: string) {
   const applicable = applicableFeaturePermissions(user, permissions, featureId);
+  if (applicable.some((p) => p.permission === 'deny')) return false;
+  return applicable.some((p) => p.permission === 'allow');
+}
+
+export function userHasFileFromPermissions(user: any, permissions: any[], level: string) {
+  const applicable = (permissions || []).filter((p) => {
+    if (p?.target_type !== 'file_access' || p?.target_id !== level || p?.is_active === false) return false;
+    if (p.scope_type === 'individual') return p.scope_value === user.id || sameEmail(p.scope_value, user.email);
+    if (p.scope_type === 'role') return p.scope_value === user.role;
+    if (p.scope_type === 'department') return !!user.department_id && p.scope_value === user.department_id;
+    return false;
+  });
   if (applicable.some((p) => p.permission === 'deny')) return false;
   return applicable.some((p) => p.permission === 'allow');
 }
@@ -262,7 +280,7 @@ export async function isActiveBoardMember(svc: any, user: any) {
   }
 }
 
-async function applyFlagsForUser(svc: any, u: any, context: { settings: any; permissions: any[]; employees: any[] }) {
+async function applyFlagsForUser(svc: any, u: any, context: { settings: any; permissions: any[]; employees: any[]; boardMembers?: any[] }) {
   const resolved = resolveModulesFromData(u, context.settings, context.permissions, context.employees);
   const all = resolved.has('*');
   const staffModules = [...resolved].filter((m) => m !== BOARD_MODULE);
@@ -284,22 +302,52 @@ async function applyFlagsForUser(svc: any, u: any, context: { settings: any; per
   const hasStaff = isDonorAdmin(u) || all || staffModules.length > 0 || hasEmployee || hasPermissionRecord;
   const board_only = u.board_only === true ? !hasStaff : false;
   const staff_access = hasStaff;
-  if (
-    !!u.donor_access !== donor_access ||
-    !!u.finance_access !== finance_access ||
-    !!u.permission_manager !== permission_manager ||
-    !!u.board_admin !== board_admin ||
-    !!u.staff_access !== staff_access ||
-    !!u.board_only !== board_only
-  ) {
-    await svc.entities.User.update(u.id, {
-      donor_access,
-      finance_access,
-      permission_manager,
-      board_admin,
-      staff_access,
-      board_only,
-    });
+  const hasBoardSeat = !!email && (context.boardMembers || []).some((m: any) =>
+    m.status !== 'inactive' && sameEmail(m.email, email)
+  );
+  const board_access = all || board_admin || hasBoardSeat;
+  const website_access = all || isDonorAdmin(u) || WEBSITE_MANAGER_EMAILS.includes(email);
+  const flags: Record<string, boolean> = {
+    donor_access,
+    finance_access,
+    permission_manager,
+    board_admin,
+    staff_access,
+    board_only,
+    board_access,
+    website_access,
+    hr_access: all || resolved.has('nexushr'),
+    pathways_access: all || resolved.has('pathways'),
+    rc_access: all || resolved.has('rc'),
+    rworker_access: all || resolved.has('rworker'),
+    phac_access: all || resolved.has('phac'),
+    frn_access: all || resolved.has('frn'),
+    community_access: all || resolved.has('community'),
+    digilit_access: all || resolved.has('digilit'),
+    ell_access: all || resolved.has('ell'),
+    empoweru_access: all || resolved.has('empoweru'),
+    childminding_access: all || resolved.has('childminding'),
+    central_registration_access: all || resolved.has('central-registration'),
+    reception_access: all || resolved.has('reception'),
+    volunteermgr_access: all || resolved.has('volunteermgr'),
+    eventsmgr_access: all || resolved.has('eventsmgr'),
+    marketing_access: all || resolved.has('marketing'),
+    reporting_access: all || resolved.has('reporting'),
+    filemanager_access: all || resolved.has('filemanager'),
+    food_access: all || resolved.has('food'),
+    ed_access: all || resolved.has('ed'),
+    outlook_access: all || resolved.has('outlook'),
+    lms_access: all || resolved.has('lms'),
+    archives_access: all || resolved.has('archives'),
+    winter_wonderland_access: all || resolved.has('winter-wonderland'),
+    grants_access: all || resolved.has('grants'),
+    file_access_manager: all || userHasFileFromPermissions(u, context.permissions, 'manager'),
+    file_access_finance: all || userHasFileFromPermissions(u, context.permissions, 'finance'),
+    file_access_corporate: all || userHasFileFromPermissions(u, context.permissions, 'corporate'),
+  };
+  const changed = Object.keys(flags).some((key) => !!u[key] !== flags[key]);
+  if (changed) {
+    await svc.entities.User.update(u.id, flags);
     return true;
   }
   return false;
@@ -312,6 +360,7 @@ export async function syncAccessFlags(svc: any) {
   const users = pageItems(await svc.entities.User.list());
   const employees = pageItems(await svc.entities.Employee.list('-created_date', 1000)).filter((e) => !e.is_deleted);
   const permissions = pageItems(await svc.entities.AccessPermission.list());
+  const boardMembers = pageItems(await svc.entities.BoardMember.list());
   let settings: any = {};
   try {
     settings = pageItems(await svc.entities.OrgSettings.list())[0] || {};
@@ -322,7 +371,7 @@ export async function syncAccessFlags(svc: any) {
   let failed = 0;
   for (const u of users) {
     try {
-      if (await applyFlagsForUser(svc, u, { settings, permissions, employees })) updated += 1;
+      if (await applyFlagsForUser(svc, u, { settings, permissions, employees, boardMembers })) updated += 1;
     } catch (e) {
       failed += 1;
       console.log('syncAccessFlags: failed for user', u.id, e?.message || e);
@@ -345,6 +394,7 @@ export async function syncUserAccessFlags(svc: any, identifiers: string | string
   if (!users.length) return { checked: 0, updated: 0, failed: 0 };
   const employees = pageItems(await svc.entities.Employee.list('-created_date', 1000)).filter((e) => !e.is_deleted);
   const permissions = pageItems(await svc.entities.AccessPermission.list());
+  const boardMembers = pageItems(await svc.entities.BoardMember.list());
   let settings: any = {};
   try {
     settings = pageItems(await svc.entities.OrgSettings.list())[0] || {};
@@ -355,7 +405,7 @@ export async function syncUserAccessFlags(svc: any, identifiers: string | string
   let failed = 0;
   for (const u of users) {
     try {
-      if (await applyFlagsForUser(svc, u, { settings, permissions, employees })) updated += 1;
+      if (await applyFlagsForUser(svc, u, { settings, permissions, employees, boardMembers })) updated += 1;
     } catch (e) {
       failed += 1;
       console.log('syncUserAccessFlags: failed for user', u.id, e?.message || e);
