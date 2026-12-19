@@ -430,11 +430,11 @@ export async function generateRecommendationsForDonors(svc: any, donorIds: strin
   }
 
   let allCandidates: any[] = [];
-  const currentKeysByDonor = new Map<string, Set<string>>();
+  const currentRuleKeysByDonor = new Map<string, Set<string>>();
   for (const donor of donors) {
     if (donor.archived === true || donor.merged_into_id) continue;
     const candidates = buildRecommendationCandidates(donor, cfg, today, { interests: interests.get(donor.id) || [] });
-    currentKeysByDonor.set(donor.id, new Set(candidates.map((candidate: any) => candidate.dedupe_key)));
+    currentRuleKeysByDonor.set(donor.id, new Set(candidates.map((candidate: any) => candidate.rule_key)));
     const donorComms = communications.get(donor.id) || [];
     for (const candidate of candidates) {
       if (suppressCandidateByCommunication(candidate, donor, donorComms, today)) continue;
@@ -515,13 +515,13 @@ export async function generateRecommendationsForDonors(svc: any, donorIds: strin
   const staleNow = new Date().toISOString();
   for (const donor of donors) {
     if (donor.archived === true || donor.merged_into_id) continue;
-    const currentKeys = currentKeysByDonor.get(donor.id) || new Set<string>();
+    const currentRules = currentRuleKeysByDonor.get(donor.id) || new Set<string>();
     const staleOpen = (recsByDonor.get(donor.id) || []).filter((rec: any) =>
       rec.status === 'open'
       && rec.source !== 'manual'
       && !rec.linked_task_id
       && !rec.priority_overridden
-      && !currentKeys.has(rec.dedupe_key)
+      && !currentRules.has(rec.rule_key)
     );
     for (const rec of staleOpen) {
       await svc.entities.DonorRecommendation.update(rec.id, {
