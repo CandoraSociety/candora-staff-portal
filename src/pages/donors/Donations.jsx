@@ -15,6 +15,13 @@ import { formatMoneyExact, labelFor, DONATION_TYPES, PAYMENT_METHODS } from '@/l
 import { fetchAllDonations } from '@/lib/donorDonations';
 import { sumReceivedFinancial } from '@/lib/donationMath';
 
+const RECEIPT_DELIVERY = {
+  email_sent: 'Emailed',
+  electronic_delivery_blocked: 'Electronic delivery blocked',
+  mail_requested: 'Mail requested',
+  manual_delivery_required: 'Manual delivery required',
+};
+
 export default function Donations() {
   const qc = useQueryClient();
   const [search, setSearch] = useState('');
@@ -138,7 +145,16 @@ export default function Donations() {
                     <TableCell className="text-sm">{labelFor(PAYMENT_METHODS, gift.payment_method)}</TableCell>
                     <TableCell>
                       {gift.receipt_issued
-                        ? <Badge className="bg-emerald-100 text-emerald-700"><CheckCircle2 className="w-3 h-3 mr-1" /> Issued</Badge>
+                        ? (
+                          <div className="space-y-1">
+                            <Badge className="bg-emerald-100 text-emerald-700"><CheckCircle2 className="w-3 h-3 mr-1" /> Issued</Badge>
+                            {gift.receipt_delivery_status && (
+                              <span className="block text-[11px] text-muted-foreground">
+                                {RECEIPT_DELIVERY[gift.receipt_delivery_status] || gift.receipt_delivery_status}
+                              </span>
+                            )}
+                          </div>
+                        )
                         : <span className="text-xs text-muted-foreground">Not issued</span>}
                     </TableCell>
                     <TableCell className="text-right font-medium whitespace-nowrap">{formatMoneyExact(gift.amount)}</TableCell>

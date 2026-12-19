@@ -13,11 +13,32 @@ export const DONOR_SMS_FROM = '+15877142554';
 export const DONOR_EMAIL_MAX = 200;
 export const DONOR_SMS_MAX = 200;
 
-export const PURPOSES = ['transactional', 'relationship_stewardship', 'fundraising_promotional', 'other'];
+export const PURPOSES = ['transactional', 'relationship_stewardship', 'charitable_fundraising', 'fundraising_promotional', 'other'];
 export const CONSENT_STATUSES = ['express', 'implied', 'withdrawn', 'unknown'];
 export const CHANNELS = ['email', 'sms'];
 export const CONSENT_CHANNELS = ['all', 'email', 'sms', 'phone', 'mail'];
-export const CONSENT_PURPOSES = ['all', 'transactional', 'relationship_stewardship', 'fundraising_promotional', 'other'];
+export const CONSENT_PURPOSES = ['all', 'transactional', 'relationship_stewardship', 'charitable_fundraising', 'fundraising_promotional', 'other'];
+
+export function isFundraisingPurpose(purpose: string) {
+  return purpose === 'charitable_fundraising' || purpose === 'fundraising_promotional';
+}
+
+function addYearsDate(dateStr: any, years: number) {
+  const value = String(dateStr || '').slice(0, 10);
+  if (!value) return '';
+  const date = new Date(`${value}T12:00:00Z`);
+  if (Number.isNaN(date.getTime())) return '';
+  date.setUTCFullYear(date.getUTCFullYear() + years);
+  return date.toISOString().slice(0, 10);
+}
+
+export function impliedConsentExpiry(record: any, donor: any) {
+  const dates: string[] = [];
+  if (record?.expires_at) dates.push(String(record.expires_at).slice(0, 10));
+  if (record?.qualifying_event_date) dates.push(addYearsDate(record.qualifying_event_date, 2));
+  if (donor?.recorded_last_date) dates.push(addYearsDate(donor.recorded_last_date, 2));
+  return dates.filter(Boolean).sort().pop() || '';
+}
 
 export function validEmail(value: any) {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(value || '').trim());
@@ -209,7 +230,9 @@ export async function loadConsentsForDonors(svc: any, donorIds: string[]) {
 function latestConsent(records: any[], channel: string, purpose: string) {
   const matches = (records || []).filter((r) => {
     const channelMatch = r.channel === channel || r.channel === 'all';
-    const purposeMatch = r.purpose === purpose || r.purpose === 'all';
+    const purposeMatch = r.purpose === purpose
+      || r.purpose === 'all'
+      || (isFundraisingPurpose(purpose) && isFundraisingPurpose(r.purpose));
     return channelMatch && purposeMatch;
   });
   return matches[0] || null;
@@ -230,25 +253,38 @@ export function consentState(donor: any, records: any[], channel: string, purpos
     if (status === 'withdrawn') {
       return { allowed: false, status, reason: `Consent withdrawn for ${purpose.replace(/_/g, ' ')} (${channel}).`, record };
     }
-    if (status === 'implied' && record.expires_at) {
-      const expiry = String(record.expires_at).slice(0, 10);
-      if (expiry && expiry < today) {
-        return { allowed: false, status: 'implied', reason: `Implied consent expired on ${expiry}.`, record };
-      }
-    }
     if (status === 'express') return { allowed: true, status, reason: '', record };
     if (status === 'implied') {
-      if (channel === 'sms' && purpose === 'fundraising_promotional') {
-        return { allowed: false, status, reason: 'Promotional SMS requires express consent.', record };
+      const expiry = impliedConsentExpiry(record, donor);
+      if (!expiry) {
+        return { allowed: false, status: 'implied', reason: 'Implied consent has no reliable expiry basis.', record };
       }
-      return { allowed: true, status, reason: '', record };
+      if (expiry < today) {
+        return { allowed: false, status: 'implied', reason: `Implied consent expired on ${expiry}.`, record };
+      }
+      if (channel === 'sms' && isFundraisingPurpose(purpose)) {
+        return { allowed: false, status: 'implied', reason: 'Fundraising or promotional SMS requires express consent.', record };
+      }
+      return { allowed: true, status: 'implied', reason: '', record };
     }
   }
   if (purpose === 'transactional') {
     return { allowed: true, status: 'transactional_exemption', reason: '', record };
   }
   if (purpose === 'relationship_stewardship') {
-    return { allowed: true, status: 'unknown', reason: '', record };
+    return { allowed: true, status: 'non_commercial_stewardship', reason: '', record };
+  }
+  if (purpose === 'charitable_fundraising') {
+    if (channel === 'email') {
+      return { allowed: true, status: 'charitable_fundraising_exemption', reason: '', record };
+    }
+    return { allowed: false, status: 'unknown', reason: 'Express SMS consent is required for charitable fundraising text messages.', record };
+  }
+  if (purpose === 'fundraising_promotional') {
+    if (channel === 'sms') {
+      return { allowed: false, status: 'unknown', reason: 'Promotional SMS requires express consent.', record };
+    }
+    return { allowed: false, status: 'unknown', reason: 'Consent is required for promotional communications.', record };
   }
   return { allowed: false, status: 'unknown', reason: 'Consent unknown for this communication purpose.', record };
 }
@@ -656,6 +692,8 @@ export async function sendPreparedBulkCommunication(svc: any, base44: any, user:
         recommendation_id: bulk.recommendation_id || '',
         campaign_id: bulk.campaign_id || '',
         campaign_name: bulk.campaign_name || '',
+        related_gift_id: bulk.purpose === 'relationship_stewardship' ? (donor.recorded_last_gift_id || '') : '',
+        related_gift_date: bulk.purpose === 'relationship_stewardship' ? (donor.recorded_last_date || '') : '',
         consent_status: eligibility.consent_status || recipient.consent_status || 'unknown',
         is_personal: false,
       }, donor);
@@ -711,6 +749,8 @@ export async function sendPreparedBulkCommunication(svc: any, base44: any, user:
       recommendation_id: bulk.recommendation_id || '',
       campaign_id: bulk.campaign_id || '',
       campaign_name: bulk.campaign_name || '',
+      related_gift_id: bulk.purpose === 'relationship_stewardship' ? (donor.recorded_last_gift_id || '') : '',
+      related_gift_date: bulk.purpose === 'relationship_stewardship' ? (donor.recorded_last_date || '') : '',
       consent_status: eligibility.consent_status || recipient.consent_status || 'unknown',
       is_personal: false,
     }, donor);
@@ -879,7 +919,17 @@ export async function recordConsent(svc: any, user: any, body: any) {
   const purpose = CONSENT_PURPOSES.includes(body?.purpose) ? body.purpose : 'all';
   const status = CONSENT_STATUSES.includes(body?.status) ? body.status : 'unknown';
   const recordedAt = body?.recorded_at && !Number.isNaN(new Date(body.recorded_at).getTime()) ? new Date(body.recorded_at).toISOString() : new Date().toISOString();
-  const expiresAt = body?.expires_at && !Number.isNaN(new Date(body.expires_at).getTime()) ? new Date(body.expires_at).toISOString() : '';
+  const qualifyingEventDate = body?.qualifying_event_date && !Number.isNaN(new Date(body.qualifying_event_date).getTime())
+    ? String(body.qualifying_event_date).slice(0, 10)
+    : '';
+  let expiresAt = body?.expires_at && !Number.isNaN(new Date(body.expires_at).getTime()) ? new Date(body.expires_at).toISOString() : '';
+  if (status === 'implied') {
+    const derivedExpiry = impliedConsentExpiry({ expires_at: expiresAt, qualifying_event_date: qualifyingEventDate }, donor);
+    if (!derivedExpiry) {
+      return { error: 'Record the qualifying event date or expiry date for implied consent.', status: 400 };
+    }
+    if (!expiresAt) expiresAt = new Date(`${derivedExpiry}T23:59:59.000Z`).toISOString();
+  }
   const record = await svc.entities.DonorConsent.create({
     donor_id: donor.id,
     donor_name: donorDisplayName(donor),
@@ -887,6 +937,7 @@ export async function recordConsent(svc: any, user: any, body: any) {
     purpose,
     status,
     recorded_at: recordedAt,
+    qualifying_event_date: qualifyingEventDate,
     source: clean(body?.source, 300),
     expires_at: expiresAt,
     withdrawn_at: status === 'withdrawn' ? recordedAt : '',

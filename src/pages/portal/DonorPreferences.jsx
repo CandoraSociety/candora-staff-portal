@@ -97,7 +97,7 @@ export default function DonorPreferences() {
                 <Checkbox checked={doNotContact} onCheckedChange={(v) => { setDoNotContact(!!v); setSaved(false); }} />
                 <span>
                   <span className="font-medium text-rose-900">Do not contact me</span>
-                  <span className="block text-xs text-rose-800">Choose this if you do not want Candora Society to contact you. General do-not-contact stops all donor communications until you clear it here or contact us.</span>
+                  <span className="block text-xs text-rose-800">Choose this if you do not want Candora Society to contact you. General do-not-contact stops donor communications until you clear it here or contact us. Official tax receipts are still issued and retained.</span>
                 </span>
               </label>
 
@@ -116,7 +116,7 @@ export default function DonorPreferences() {
               </div>
 
               <div className="rounded-md border bg-slate-50 p-3 text-xs text-slate-600">
-                Donation acknowledgments and official tax receipts are transactional and are not controlled by fundraising or relationship preferences. General do-not-contact applies to all communications until cleared.
+                Official tax receipts are always issued and retained. Donation confirmations may be sent through permitted channels. Email fundraising may rely on the registered charity fundraising exemption unless you opt out; promotional email and fundraising or promotional texts require consent. General do-not-contact stops donor communications until cleared.
               </div>
 
               {error && <p className="text-sm text-rose-700">{error}</p>}

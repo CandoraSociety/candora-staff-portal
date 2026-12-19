@@ -69,6 +69,7 @@
       "enum": [
         "transactional",
         "relationship_stewardship",
+        "charitable_fundraising",
         "fundraising_promotional",
         "other"
       ],
@@ -76,6 +77,7 @@
         "blue",
         "green",
         "yellow",
+        "pink",
         "gray"
       ],
       "default": "relationship_stewardship"
@@ -194,19 +196,24 @@
     },
     "consent_status": {
       "type": "string",
+      "description": "Applicable communication eligibility basis: express consent, valid implied consent, transactional purpose, charitable fundraising exemption, non-commercial stewardship, withdrawn or unknown.",
       "enum": [
         "express",
         "implied",
         "withdrawn",
         "unknown",
-        "transactional_exemption"
+        "transactional_exemption",
+        "charitable_fundraising_exemption",
+        "non_commercial_stewardship"
       ],
       "enumColors": [
         "green",
         "blue",
         "red",
         "gray",
-        "yellow"
+        "yellow",
+        "yellow",
+        "green"
       ],
       "default": "unknown"
     },

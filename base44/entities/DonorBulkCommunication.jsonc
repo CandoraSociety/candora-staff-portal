@@ -20,6 +20,7 @@
       "enum": [
         "transactional",
         "relationship_stewardship",
+        "charitable_fundraising",
         "fundraising_promotional",
         "other"
       ],
@@ -27,6 +28,7 @@
         "blue",
         "green",
         "yellow",
+        "pink",
         "gray"
       ],
       "default": "relationship_stewardship"

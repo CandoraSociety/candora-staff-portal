@@ -16,21 +16,30 @@ import { donorName } from '@/lib/donorConstants';
 const PURPOSE_OPTIONS = [
   { value: 'relationship_stewardship', label: 'Relationship and stewardship' },
   { value: 'transactional', label: 'Transactional (receipt, confirmation, acknowledgment)' },
-  { value: 'fundraising_promotional', label: 'Fundraising or promotional' },
+  { value: 'charitable_fundraising', label: 'Charitable fundraising (registered charity exemption for email)' },
+  { value: 'fundraising_promotional', label: 'Promotional (consent required)' },
   { value: 'other', label: 'Other' },
 ];
 
 const CONSENT_LABELS = {
   express: 'Express consent',
-  implied: 'Implied consent',
+  implied: 'Valid implied consent',
   withdrawn: 'Withdrawn',
   unknown: 'Unknown',
-  transactional_exemption: 'Transactional exemption',
+  transactional_exemption: 'Transactional purpose',
+  charitable_fundraising_exemption: 'Charitable fundraising exemption',
+  non_commercial_stewardship: 'Non-commercial stewardship',
 };
+
+function samePurpose(a, b) {
+  if (a === b) return true;
+  const fundraising = ['charitable_fundraising', 'fundraising_promotional'];
+  return fundraising.includes(a) && fundraising.includes(b);
+}
 
 function latestConsent(consents, channel, purpose) {
   return (consents || [])
-    .filter((c) => (c.channel === channel || c.channel === 'all') && (c.purpose === purpose || c.purpose === 'all'))
+    .filter((c) => (c.channel === channel || c.channel === 'all') && (samePurpose(c.purpose, purpose) || c.purpose === 'all'))
     .sort((a, b) => String(b.recorded_at || b.created_date || '').localeCompare(String(a.recorded_at || a.created_date || '')))[0] || null;
 }
 
@@ -201,7 +210,7 @@ export default function DonorCommunicationDialog({ open, onOpenChange, donor, de
           <div className="rounded-md border bg-muted/30 p-3 text-xs space-y-1">
             <div><span className="text-muted-foreground">Eligibility check: </span><strong>{consentLabel}</strong></div>
             <div><span className="text-muted-foreground">Recipient: </span><strong>{recipient || '—'}</strong></div>
-            <p className="text-muted-foreground">The server re-checks do-not-contact, consent and contact validity when you send.</p>
+            <p className="text-muted-foreground">The server re-checks do-not-contact, consent, the charitable fundraising exemption and contact validity when you send.</p>
           </div>
 
           {contactOptions.length > 0 && (

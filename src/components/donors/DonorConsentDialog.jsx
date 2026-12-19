@@ -22,7 +22,8 @@ const PURPOSES = [
   { value: 'all', label: 'All purposes' },
   { value: 'transactional', label: 'Transactional' },
   { value: 'relationship_stewardship', label: 'Relationship and stewardship' },
-  { value: 'fundraising_promotional', label: 'Fundraising and promotional' },
+  { value: 'charitable_fundraising', label: 'Charitable fundraising' },
+  { value: 'fundraising_promotional', label: 'Promotional' },
   { value: 'other', label: 'Other' },
 ];
 const STATUSES = [
@@ -44,6 +45,7 @@ export default function DonorConsentDialog({ open, onOpenChange, donor }) {
   const [purpose, setPurpose] = useState('all');
   const [status, setStatus] = useState('unknown');
   const [recordedAt, setRecordedAt] = useState('');
+  const [qualifyingEventDate, setQualifyingEventDate] = useState('');
   const [expiresAt, setExpiresAt] = useState('');
   const [source, setSource] = useState('');
   const [evidence, setEvidence] = useState('');
@@ -85,6 +87,7 @@ export default function DonorConsentDialog({ open, onOpenChange, donor }) {
     setPurpose('all');
     setStatus('unknown');
     setRecordedAt(new Date().toISOString().slice(0, 10));
+    setQualifyingEventDate('');
     setExpiresAt('');
     setSource('');
     setEvidence('');
@@ -103,6 +106,7 @@ export default function DonorConsentDialog({ open, onOpenChange, donor }) {
         purpose,
         status,
         recorded_at: recordedAt ? new Date(`${recordedAt}T12:00:00`).toISOString() : new Date().toISOString(),
+        qualifying_event_date: qualifyingEventDate || '',
         expires_at: expiresAt ? new Date(`${expiresAt}T23:59:59`).toISOString() : '',
         source: source.trim(),
         evidence: evidence.trim(),
@@ -117,6 +121,7 @@ export default function DonorConsentDialog({ open, onOpenChange, donor }) {
       setSource('');
       setEvidence('');
       setNotes('');
+      setQualifyingEventDate('');
       setExpiresAt('');
       setStatus('unknown');
     } catch (err) {
@@ -136,7 +141,7 @@ export default function DonorConsentDialog({ open, onOpenChange, donor }) {
         <div className="space-y-5">
           {dnc && (
             <div className="rounded-md border border-rose-300 bg-rose-50 p-3 text-sm text-rose-800 flex flex-wrap items-center justify-between gap-2">
-              <span>General do-not-contact is currently set on this donor. No communication is eligible until it is cleared by an authorized staff member.</span>
+              <span>General do-not-contact is currently set on this donor. No communication is eligible until it is cleared by an authorized staff member. Official tax receipts remain issued and retained.</span>
               <Button variant="outline" size="sm" onClick={() => toggleDnc.mutate()} disabled={toggleDnc.isPending}>Clear do-not-contact</Button>
             </div>
           )}
@@ -164,7 +169,7 @@ export default function DonorConsentDialog({ open, onOpenChange, donor }) {
                 </Select>
               </div>
             </div>
-            <div className="grid sm:grid-cols-3 gap-3">
+            <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
               <div>
                 <Label>Consent status</Label>
                 <Select value={status} onValueChange={setStatus}>
@@ -177,10 +182,17 @@ export default function DonorConsentDialog({ open, onOpenChange, donor }) {
                 <Input type="date" value={recordedAt} onChange={(e) => setRecordedAt(e.target.value)} />
               </div>
               <div>
+                <Label>Qualifying event date</Label>
+                <Input type="date" value={qualifyingEventDate} onChange={(e) => setQualifyingEventDate(e.target.value)} />
+              </div>
+              <div>
                 <Label>Expiry (implied consent)</Label>
                 <Input type="date" value={expiresAt} onChange={(e) => setExpiresAt(e.target.value)} />
               </div>
             </div>
+            <p className="text-xs text-muted-foreground">
+              Implied consent expires two years after the most recent qualifying donation or other documented qualifying event. Express consent remains valid until withdrawn.
+            </p>
             <div>
               <Label>Source</Label>
               <Input value={source} onChange={(e) => setSource(e.target.value)} placeholder="e.g. signed form, email request, phone conversation, SMS STOP" />
@@ -205,7 +217,7 @@ export default function DonorConsentDialog({ open, onOpenChange, donor }) {
           <div>
             <div className="text-sm font-semibold mb-2">Consent history</div>
             {consents.length === 0 ? (
-              <p className="text-sm text-muted-foreground">No consent records yet. Consent is treated as unknown unless a purpose is transactional or relationship/stewardship outreach is permitted without a recorded withdrawal.</p>
+              <p className="text-sm text-muted-foreground">No consent records yet. Charitable fundraising email may rely on the registered charity fundraising exemption unless the donor has opted out; non-commercial relationship and stewardship outreach may proceed where consent is unknown; promotional email and all fundraising or promotional texts require valid consent.</p>
             ) : (
               <div className="rounded-md border divide-y max-h-72 overflow-y-auto">
                 {consents.map((c) => (

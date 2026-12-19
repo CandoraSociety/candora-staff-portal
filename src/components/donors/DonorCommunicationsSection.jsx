@@ -28,11 +28,14 @@ const CONSENT_CLASS = {
   withdrawn: 'bg-rose-100 text-rose-700',
   unknown: 'bg-muted text-muted-foreground',
   transactional_exemption: 'bg-amber-100 text-amber-800',
+  charitable_fundraising_exemption: 'bg-amber-100 text-amber-800',
+  non_commercial_stewardship: 'bg-emerald-100 text-emerald-700',
 };
 const PURPOSE_LABELS = {
   transactional: 'Transactional',
   relationship_stewardship: 'Relationship & stewardship',
-  fundraising_promotional: 'Fundraising & promotional',
+  charitable_fundraising: 'Charitable fundraising',
+  fundraising_promotional: 'Promotional',
   other: 'Other',
 };
 const TYPE_LABELS = {
@@ -45,9 +48,15 @@ const TYPE_LABELS = {
   other: 'Other',
 };
 
+function samePurpose(a, b) {
+  if (a === b) return true;
+  const fundraising = ['charitable_fundraising', 'fundraising_promotional'];
+  return fundraising.includes(a) && fundraising.includes(b);
+}
+
 function latestConsent(consents, channel, purpose) {
   return (consents || [])
-    .filter((c) => (c.channel === channel || c.channel === 'all') && (c.purpose === purpose || c.purpose === 'all'))
+    .filter((c) => (c.channel === channel || c.channel === 'all') && (samePurpose(c.purpose, purpose) || c.purpose === 'all'))
     .sort((a, b) => String(b.recorded_at || b.created_date || '').localeCompare(String(a.recorded_at || a.created_date || '')))[0] || null;
 }
 
@@ -127,7 +136,7 @@ export default function DonorCommunicationsSection({ donor }) {
 
       {donor?.do_not_contact && (
         <div className="rounded-md border border-rose-300 bg-rose-50 p-3 text-sm text-rose-800">
-          General do-not-contact is set. Individual and bulk communications are blocked until it is cleared by an authorized staff member.
+          General do-not-contact is set. Individual and bulk communications are blocked until it is cleared by an authorized staff member. Official tax receipts are still issued and retained, with blocked electronic delivery flagged for alternative handling.
         </div>
       )}
 
@@ -141,7 +150,7 @@ export default function DonorCommunicationsSection({ donor }) {
             <ConsentCard label="Text — fundraising" consent={smsFundraising} donor={donor} />
           </div>
           <p className="text-xs text-muted-foreground">
-            Transactional communications such as donation acknowledgments and receipts remain permitted unless general do-not-contact or an explicit withdrawal applies. The same eligibility rules are enforced by the server for individual and bulk sends.
+            Official tax receipts are always issued and retained. Electronic delivery respects do-not-contact, explicit channel restrictions and receipt preferences; blocked receipts are flagged for alternative delivery or authorized staff handling. Charitable fundraising email may rely on the registered charity fundraising exemption unless the donor has opted out; promotional email and all fundraising or promotional texts require valid consent.
           </p>
         </CardContent>
       </Card>
@@ -187,7 +196,7 @@ export default function DonorCommunicationsSection({ donor }) {
                   <div className="flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-muted-foreground">
                     {c.bulk_id && <span>Bulk communication</span>}
                     {c.template_key && <span>Template: {c.template_key.replace(/_/g, ' ')}</span>}
-                    {c.consent_status && <span>Consent: {c.consent_status.replace(/_/g, ' ')}</span>}
+                    {c.consent_status && <span>Eligibility: {c.consent_status.replace(/_/g, ' ')}</span>}
                     {c.task_id && <span>Linked to task</span>}
                     {c.recommendation_id && <span>Linked to recommendation</span>}
                     {c.provider_message_id && <span>Provider ID: {c.provider_message_id}</span>}

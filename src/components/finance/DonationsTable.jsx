@@ -35,6 +35,13 @@ const SOURCE = {
   online_campaign: 'Online campaign',
 };
 
+const RECEIPT_DELIVERY = {
+  email_sent: 'Emailed to donor',
+  electronic_delivery_blocked: 'Electronic delivery blocked — retained for alternative delivery',
+  mail_requested: 'Mail requested — retained for mailing',
+  manual_delivery_required: 'Manual delivery required — retained for staff handling',
+};
+
 // Date-only values are read as calendar dates, never shifted by the timezone.
 const giftDate = (gift) => {
   const value = gift.donation_date || gift.created_date;
@@ -95,6 +102,12 @@ function GiftDetails({ gift }) {
                 .join(' · ') || 'Issued'
             : 'Not issued'}
         </Detail>
+        <Detail label="Receipt delivery">
+          {gift.receipt_delivery_status
+            ? (RECEIPT_DELIVERY[gift.receipt_delivery_status] || gift.receipt_delivery_status)
+            : null}
+        </Detail>
+        <Detail label="Delivery note">{gift.receipt_delivery_note}</Detail>
         <Detail label="Recorded by">{gift.recorded_by_name}</Detail>
         <Detail label="Notes">{gift.notes}</Detail>
       </div>

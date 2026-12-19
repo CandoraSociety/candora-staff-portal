@@ -287,44 +287,91 @@ function communicationDate(row: any) {
   return String(row?.sent_at || row?.created_date || '').slice(0, 10);
 }
 
+function isDeliveredCommunication(row: any) {
+  if (!row) return false;
+  return ['sent', 'delivered', 'submitted'].includes(row.status);
+}
+
 function isMeaningfulCommunication(row: any) {
-  if (!row || row.message_type === 'bulk') return false;
-  if (!['sent', 'delivered', 'submitted'].includes(row.status)) return false;
-  return true;
+  return isDeliveredCommunication(row) && row.message_type !== 'bulk';
+}
+
+const BULK_GENERAL_ACK_RULES = [
+  'welcome_new_donor',
+  'acknowledge_significant_gift',
+  'acknowledge_resumed_giving',
+  'recognize_recurring_donor',
+];
+
+const BULK_RULE_TEMPLATES: Record<string, string[]> = {
+  welcome_new_donor: ['first_time_appreciation', 'donation_thank_you'],
+  acknowledge_significant_gift: ['donation_thank_you'],
+  acknowledge_resumed_giving: ['donation_thank_you'],
+  recognize_recurring_donor: ['recurring_appreciation'],
+};
+
+function bulkSatisfiesCandidate(row: any, candidate: any, donor: any) {
+  if (!isDeliveredCommunication(row)) return false;
+  if (row.message_type !== 'bulk') return false;
+  if (row.purpose !== 'relationship_stewardship') return false;
+  const allowedTemplates = BULK_RULE_TEMPLATES[candidate.rule_key] || [];
+  if (!allowedTemplates.includes(row.template_key)) return false;
+
+  const activityDate = candidate.rule_key === 'welcome_new_donor'
+    ? String(donor?.recorded_first_date || '').slice(0, 10)
+    : candidate.rule_key === 'acknowledge_resumed_giving'
+      ? String(donor?.resumed_giving_date || donor?.recorded_last_date || '').slice(0, 10)
+      : String(candidate.evidence?.date || donor?.recorded_last_date || '').slice(0, 10);
+  if (!activityDate) return false;
+
+  const relatedDate = String(row.related_gift_date || '').slice(0, 10);
+  if (relatedDate && relatedDate === activityDate) return true;
+
+  const sentDate = communicationDate(row);
+  if (!sentDate || sentDate < activityDate) return false;
+  const age = daysBetween(activityDate, sentDate);
+  return age !== null && age >= 0 && age <= 30;
 }
 
 function suppressCandidateByCommunication(candidate: any, donor: any, comms: any[], today: string) {
   const meaningful = (comms || []).filter(isMeaningfulCommunication);
-  if (!meaningful.length) return false;
   const rule = candidate.rule_key;
-  if (['thank_first_time_donor', 'acknowledge_significant_gift', 'acknowledge_resumed_giving'].includes(rule)) {
-    return meaningful.some((c) => {
-      if (c.related_gift_id && donor.recorded_last_gift_id && c.related_gift_id === donor.recorded_last_gift_id) return true;
-      if (c.related_gift_date && donor.recorded_last_date && String(c.related_gift_date).slice(0, 10) === String(donor.recorded_last_date).slice(0, 10)) return true;
-      return false;
-    });
-  }
-  if (rule === 'welcome_new_donor') {
-    return meaningful.some((c) => {
-      const d = communicationDate(c);
-      return !!d && !!donor.recorded_first_date && d >= String(donor.recorded_first_date).slice(0, 10);
-    });
-  }
-  if (rule === 'follow_up_prospect') {
-    const created = String(donor.created_date || '').slice(0, 10);
-    return meaningful.some((c) => {
-      const d = communicationDate(c);
-      return !!d && !!created && d >= created;
-    });
-  }
-  if (['reconnect_approaching_lapse', 'reengage_recently_lapsed', 'follow_up_pattern_change'].includes(rule)) {
-    const latest = meaningful.map(communicationDate).filter(Boolean).sort().pop();
-    if (latest) {
-      const age = daysBetween(latest, today);
-      if (age !== null && age >= 0 && age <= 14) return true;
+  if (meaningful.length) {
+    if (['thank_first_time_donor', 'acknowledge_significant_gift', 'acknowledge_resumed_giving'].includes(rule)) {
+      const matched = meaningful.some((c) => {
+        if (c.related_gift_id && donor.recorded_last_gift_id && c.related_gift_id === donor.recorded_last_gift_id) return true;
+        if (c.related_gift_date && donor.recorded_last_date && String(c.related_gift_date).slice(0, 10) === String(donor.recorded_last_date).slice(0, 10)) return true;
+        return false;
+      });
+      if (matched) return true;
+    }
+    if (rule === 'welcome_new_donor') {
+      const matched = meaningful.some((c) => {
+        const d = communicationDate(c);
+        return !!d && !!donor.recorded_first_date && d >= String(donor.recorded_first_date).slice(0, 10);
+      });
+      if (matched) return true;
+    }
+    if (rule === 'follow_up_prospect') {
+      const created = String(donor.created_date || '').slice(0, 10);
+      const matched = meaningful.some((c) => {
+        const d = communicationDate(c);
+        return !!d && !!created && d >= created;
+      });
+      if (matched) return true;
+    }
+    if (['reconnect_approaching_lapse', 'reengage_recently_lapsed', 'follow_up_pattern_change'].includes(rule)) {
+      const latest = meaningful.map(communicationDate).filter(Boolean).sort().pop();
+      if (latest) {
+        const age = daysBetween(latest, today);
+        if (age !== null && age >= 0 && age <= 14) return true;
+      }
     }
   }
-  return false;
+
+  if (!BULK_GENERAL_ACK_RULES.includes(rule)) return false;
+  const bulkStewardship = (comms || []).filter((c) => c.message_type === 'bulk' && isDeliveredCommunication(c));
+  return bulkStewardship.some((c) => bulkSatisfiesCandidate(c, candidate, donor));
 }
 
 async function loadExisting(svc: any, donorIds: string[]) {

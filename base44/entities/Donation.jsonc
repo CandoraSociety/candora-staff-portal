@@ -115,6 +115,30 @@
       "type": "string",
       "format": "date"
     },
+    "receipt_delivery_status": {
+      "type": "string",
+      "enum": [
+        "email_sent",
+        "electronic_delivery_blocked",
+        "mail_requested",
+        "manual_delivery_required"
+      ],
+      "enumColors": [
+        "green",
+        "red",
+        "yellow",
+        "yellow"
+      ],
+      "description": "How an issued official tax receipt was delivered, or why it is retained for alternative delivery or authorized staff handling."
+    },
+    "receipt_delivery_note": {
+      "type": "string",
+      "description": "Plain-language explanation of the receipt delivery status."
+    },
+    "receipt_file_uri": {
+      "type": "string",
+      "description": "Private storage URI of the retained official tax receipt PDF."
+    },
     "in_kind_description": {
       "type": "string"
     },

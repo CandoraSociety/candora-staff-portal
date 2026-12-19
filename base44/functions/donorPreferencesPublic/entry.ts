@@ -4,9 +4,9 @@ import { loadConsentsForDonors, consentState } from '../../shared/donorCommunica
 
 const CHANNEL_PURPOSES = [
   { key: 'email_relationship', channel: 'email', purpose: 'relationship_stewardship', label: 'Email — relationship and stewardship updates' },
-  { key: 'email_fundraising', channel: 'email', purpose: 'fundraising_promotional', label: 'Email — fundraising and campaign appeals' },
+  { key: 'email_fundraising', channel: 'email', purpose: 'charitable_fundraising', label: 'Email — charitable fundraising and campaign appeals' },
   { key: 'sms_relationship', channel: 'sms', purpose: 'relationship_stewardship', label: 'Text message — relationship and stewardship updates' },
-  { key: 'sms_fundraising', channel: 'sms', purpose: 'fundraising_promotional', label: 'Text message — fundraising and campaign appeals' },
+  { key: 'sms_fundraising', channel: 'sms', purpose: 'charitable_fundraising', label: 'Text message — charitable fundraising and campaign appeals' },
 ];
 
 function displayName(donor: any) {

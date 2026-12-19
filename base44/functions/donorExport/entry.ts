@@ -130,9 +130,9 @@ export default async function (req: Request): Promise<Response> {
     const items = donors.map((donor: any) => {
       const consents = consentMap.get(donor.id) || [];
       const emailRelationship = consentState(donor, consents, 'email', 'relationship_stewardship', today);
-      const emailFundraising = consentState(donor, consents, 'email', 'fundraising_promotional', today);
+      const emailFundraising = consentState(donor, consents, 'email', 'charitable_fundraising', today);
       const smsRelationship = consentState(donor, consents, 'sms', 'relationship_stewardship', today);
-      const smsFundraising = consentState(donor, consents, 'sms', 'fundraising_promotional', today);
+      const smsFundraising = consentState(donor, consents, 'sms', 'charitable_fundraising', today);
       const tasks = taskMap.get(donor.id) || { count: 0, next_due: '' };
       const safeDonor = { ...donor };
       delete safeDonor.communication_token;

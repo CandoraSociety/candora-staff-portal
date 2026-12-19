@@ -20,7 +20,8 @@ const CHANNELS = [
 const PURPOSES = [
   { value: 'relationship_stewardship', label: 'Relationship and stewardship' },
   { value: 'transactional', label: 'Transactional' },
-  { value: 'fundraising_promotional', label: 'Fundraising and promotional' },
+  { value: 'charitable_fundraising', label: 'Charitable fundraising' },
+  { value: 'fundraising_promotional', label: 'Promotional' },
   { value: 'other', label: 'Other' },
 ];
 

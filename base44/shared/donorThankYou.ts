@@ -338,17 +338,19 @@ export async function sendDonationThankYou(base44, { donation, donorPhone, appUr
   // A monthly gift is never receipted as it arrives: the supporter is thanked
   // each month, and one consolidated receipt for the whole year is issued in
   // early January (see sendAnnualDonationReceipts below).
-  const receiptWanted = !monthly && amount >= RECEIPT_MINIMUM && donor?.receipt_preference !== 'none';
+  const receiptWanted = !monthly && (amount >= RECEIPT_MINIMUM || !!donation.receipt_number);
+  const receiptPreference = donor?.receipt_preference || 'email';
+  const receiptAttachmentAllowed = receiptPreference === 'email';
   // The e-card the supporter sent in someone's honour, and when it arrives.
   const giftLine = giftTimingLine(gift);
 
   let receiptNumber = '';
   let receiptBase64 = null;
+  let receiptBytes = null;
+  let receiptFileUri = donation.receipt_file_uri || '';
 
   if (receiptWanted) {
-    receiptNumber = resend && donation.receipt_number
-      ? donation.receipt_number
-      : await nextReceiptNumber(base44, giftDate);
+    receiptNumber = donation.receipt_number || await nextReceiptNumber(base44, giftDate);
     try {
       const bytes = await buildReceiptPdf({
         receiptNumber,
@@ -366,7 +368,17 @@ export async function sendDonationThankYou(base44, { donation, donorPhone, appUr
         orgPhone: branding.orgPhone,
         logoBytes: branding.logoBytes,
       });
+      receiptBytes = bytes;
       receiptBase64 = toBase64(bytes);
+      if (!receiptFileUri) {
+        try {
+          const file = new File([bytes], `Candora-Tax-Receipt-${receiptNumber}.pdf`, { type: 'application/pdf' });
+          const uploaded = await base44.asServiceRole.integrations.Core.UploadPrivateFile({ file });
+          receiptFileUri = uploaded?.file_uri || '';
+        } catch (uploadError) {
+          console.log('donorThankYou: receipt file could not be retained', uploadError.message);
+        }
+      }
     } catch (error) {
       console.log('donorThankYou: receipt PDF failed', error.message);
       receiptBase64 = null;
@@ -390,6 +402,7 @@ export async function sendDonationThankYou(base44, { donation, donorPhone, appUr
       emailResult = { ok: false, reason: emailEligibility.reason, blocked: true };
       console.log('donorThankYou: email blocked by contact/consent rules', emailEligibility.reason);
     } else {
+      const receiptForEmail = !!(receiptBase64 && receiptAttachmentAllowed);
       const variables = {
         first_name: firstNameOf(donation.donor_name),
         amount: formatMoney(amount),
@@ -403,10 +416,14 @@ export async function sendDonationThankYou(base44, { donation, donorPhone, appUr
         receipt_number: receiptBase64 ? receiptNumber : '',
         receipt_line: monthly
           ? 'You do not need to do anything. Monthly gifts are not receipted one at a time: one official tax receipt covering every monthly gift you make this year will be emailed to you in early January, and that is the only receipt you will receive for them.'
-          : receiptBase64
+          : receiptForEmail
             ? `Your official tax receipt (no. ${receiptNumber}) is attached to this email. Keep it for your tax records.`
-            : `Receipts are issued for gifts of ${formatMoney(RECEIPT_MINIMUM)} or more. Smaller gifts are recorded on your donor file and a consolidated receipt can be issued at year end.`,
-        receipt_sent: receiptBase64 ? 'yes' : 'no',
+            : receiptBase64
+              ? (receiptPreference === 'mail'
+                ? `Your official tax receipt (no. ${receiptNumber}) has been issued and will be mailed to you.`
+                : `Your official tax receipt (no. ${receiptNumber}) has been issued and retained on file.`)
+              : `Receipts are issued for gifts of ${formatMoney(RECEIPT_MINIMUM)} or more. Smaller gifts are recorded on your donor file and a consolidated receipt can be issued at year end.`,
+        receipt_sent: receiptForEmail ? 'yes' : 'no',
         charity_number: branding.charityNumber,
         contact_email: branding.orgEmail,
         contact_phone: branding.orgPhone,
@@ -425,7 +442,7 @@ export async function sendDonationThankYou(base44, { donation, donorPhone, appUr
         variables,
         fromName: 'Candora Society',
         replyTo: branding.orgEmail,
-        attachment: receiptBase64
+        attachment: receiptForEmail
           ? {
             filename: `Candora-Tax-Receipt-${receiptNumber}.pdf`,
             content: receiptBase64,
@@ -442,8 +459,8 @@ export async function sendDonationThankYou(base44, { donation, donorPhone, appUr
   let texted = false;
   let textResult: any = null;
   let textBody = '';
-  let textConsentStatus = 'transactional_exemption';
-  const receiptEmailed = !!(receiptBase64 && emailResult?.ok);
+  let textConsentStatus = 'non_commercial_stewardship';
+  const receiptEmailed = !!(receiptBase64 && receiptAttachmentAllowed && emailResult?.ok);
   // On a resend the email is the point: a text only goes out when staff gave a
   // number for it, so a family is never texted twice by accident.
   if (phone && (!resend || donorPhone)) {
@@ -453,12 +470,16 @@ export async function sendDonationThankYou(base44, { donation, donorPhone, appUr
         ? ' One tax receipt covering all your monthly gifts will be emailed to you in early January.'
         : receiptEmailed
           ? ` Your tax receipt no. ${receiptNumber} was emailed to you.`
-          : ' Your gift is on file with Candora Society.')
+          : receiptBase64
+            ? (receiptPreference === 'mail'
+              ? ` Your official tax receipt no. ${receiptNumber} has been issued and will be mailed to you.`
+              : ` Your official tax receipt no. ${receiptNumber} has been issued and retained.`)
+            : ' Your gift is on file with Candora Society.')
       + ' Candora Society, info@candorasociety.com';
     const smsEligibility = donor
-      ? communicationEligibility(donor, donorConsents, 'sms', 'transactional', orgTodayString(), phone)
-      : { eligible: true, recipient: normalizePhone(phone) || phone, consent_status: 'transactional_exemption', reason: '' };
-    textConsentStatus = smsEligibility.consent_status || 'transactional_exemption';
+      ? communicationEligibility(donor, donorConsents, 'sms', 'relationship_stewardship', orgTodayString(), phone)
+      : { eligible: true, recipient: normalizePhone(phone) || phone, consent_status: 'non_commercial_stewardship', reason: '' };
+    textConsentStatus = smsEligibility.consent_status || 'non_commercial_stewardship';
     if (!smsEligibility.eligible) {
       textResult = { ok: false, reason: smsEligibility.reason, blocked: true };
       console.log('donorThankYou: text blocked by contact/consent rules', smsEligibility.reason);
@@ -537,17 +558,55 @@ export async function sendDonationThankYou(base44, { donation, donorPhone, appUr
       .catch((error) => console.log('donorThankYou: donor phone not saved', error.message));
   }
 
-  if (receiptWanted && receiptBase64 && !emailResult?.blocked) {
+  let receiptDeliveryStatus = '';
+  let receiptDeliveryNote = '';
+  if (receiptWanted && receiptBase64) {
+    if (receiptPreference === 'mail') {
+      receiptDeliveryStatus = 'mail_requested';
+      receiptDeliveryNote = 'Donor receipt preference is mail. Receipt retained for mailing.';
+    } else if (receiptPreference === 'none') {
+      receiptDeliveryStatus = 'manual_delivery_required';
+      receiptDeliveryNote = 'Donor receipt preference is none. Receipt retained for authorized staff handling.';
+    } else if (!email) {
+      receiptDeliveryStatus = 'manual_delivery_required';
+      receiptDeliveryNote = 'No email address on file. Receipt retained for alternative delivery.';
+    } else if (emailResult?.blocked) {
+      receiptDeliveryStatus = 'electronic_delivery_blocked';
+      receiptDeliveryNote = `Electronic delivery not permitted: ${emailResult.reason || 'channel restriction applied.'} Receipt retained for alternative delivery or authorized staff handling.`;
+    } else if (emailResult?.ok && receiptAttachmentAllowed) {
+      receiptDeliveryStatus = 'email_sent';
+      receiptDeliveryNote = `Emailed to ${email}.`;
+    } else if (emailResult && !emailResult.ok) {
+      const providerBlocked = /unsubscribed|bounced|spam|opted/i.test(String(emailResult.reason || ''));
+      receiptDeliveryStatus = providerBlocked ? 'electronic_delivery_blocked' : 'manual_delivery_required';
+      receiptDeliveryNote = `${providerBlocked ? 'Electronic delivery blocked by provider or opt-out' : 'Email could not be sent'}: ${emailResult.reason || 'unknown error'}. Receipt retained for retry or alternative delivery.`;
+    } else {
+      receiptDeliveryStatus = 'manual_delivery_required';
+      receiptDeliveryNote = 'Receipt retained for authorized staff handling.';
+    }
+  }
+
+  if (receiptWanted && receiptBase64) {
     await base44.asServiceRole.entities.Donation
       .update(donation.id, {
         receipt_issued: true,
         receipt_number: receiptNumber,
         receipt_date: giftDate,
+        receipt_delivery_status: receiptDeliveryStatus,
+        receipt_delivery_note: receiptDeliveryNote,
+        receipt_file_uri: receiptFileUri || '',
       })
       .catch((error) => console.log('donorThankYou: receipt fields not saved', error.message));
   }
 
-  return { sent: emailed || texted, emailed, texted, receipt_number: receiptNumber || null };
+  return {
+    sent: emailed || texted,
+    emailed,
+    texted,
+    receipt_number: receiptNumber || null,
+    receipt_delivery_status: receiptDeliveryStatus || null,
+    receipt_delivery_note: receiptDeliveryNote || null,
+  };
 }
 
 // The same receipt a gift produces, drawn for staff to read before it goes out.
@@ -593,7 +652,7 @@ export async function buildDonationReceiptPreview(base44, donation) {
     issued,
     monthly,
     // Whether this gift would actually be receipted when the thank-you goes out.
-    would_issue: !monthly && amount >= RECEIPT_MINIMUM && donor?.receipt_preference !== 'none',
+    would_issue: !monthly && (amount >= RECEIPT_MINIMUM || !!donation.receipt_number),
   };
 }
 
@@ -786,17 +845,16 @@ export async function sendAnnualDonationReceipts(base44, { year, appUrl, transpo
       : null;
     const email = String(first.donor_email || donor?.email || '').trim();
     const name = first.donor_name || [donor?.first_name, donor?.last_name].filter(Boolean).join(' ');
+    const receiptPreference = donor?.receipt_preference || 'email';
+    const receiptAttachmentAllowed = receiptPreference === 'email';
 
-    if (!email || donor?.receipt_preference === 'none' || total < RECEIPT_MINIMUM) {
+    if (total < RECEIPT_MINIMUM) {
       receipts.push({
         donor_name: name,
+        donor_email: email,
         total,
         status: 'skipped',
-        reason: !email
-          ? 'No email address on file'
-          : donor?.receipt_preference === 'none'
-            ? 'Receipts turned off on the donor file'
-            : `Under the ${formatMoney(RECEIPT_MINIMUM)} receipt minimum`,
+        reason: `Under the ${formatMoney(RECEIPT_MINIMUM)} receipt minimum`,
       });
       continue;
     }
@@ -806,22 +864,13 @@ export async function sendAnnualDonationReceipts(base44, { year, appUrl, transpo
       : [];
     const eligibility = donor
       ? communicationEligibility(donor, donorConsents, 'email', 'transactional', orgTodayString(), email)
-      : { eligible: true, recipient: email, consent_status: 'transactional_exemption', reason: '' };
-    if (!eligibility.eligible) {
-      receipts.push({
-        donor_name: name,
-        donor_email: email,
-        total,
-        status: 'skipped',
-        reason: eligibility.reason,
-      });
-      continue;
-    }
+      : { eligible: !!email, recipient: email, consent_status: 'transactional_exemption', reason: email ? '' : 'No email address on file.' };
     const recipientEmail = eligibility.recipient || email;
 
     sequence += 1;
     const receiptNumber = `${now.getFullYear()}-${String(sequence).padStart(4, '0')}`;
     let attachment = null;
+    let receiptFileUri = '';
     try {
       const bytes = await buildAnnualReceiptPdf({
         receiptNumber,
@@ -842,14 +891,23 @@ export async function sendAnnualDonationReceipts(base44, { year, appUrl, transpo
         logoBytes: branding.logoBytes,
       });
       attachment = { filename: `Candora-Tax-Receipt-${receiptNumber}.pdf`, content: toBase64(bytes) };
+      try {
+        const file = new File([bytes], `Candora-Tax-Receipt-${receiptNumber}.pdf`, { type: 'application/pdf' });
+        const uploaded = await base44.asServiceRole.integrations.Core.UploadPrivateFile({ file });
+        receiptFileUri = uploaded?.file_uri || '';
+      } catch (uploadError) {
+        console.log('donorThankYou: annual receipt file could not be retained', uploadError.message);
+      }
     } catch (error) {
       console.log('donorThankYou: annual receipt PDF failed', error.message);
       receipts.push({ donor_name: name, total, status: 'failed', reason: error.message });
       continue;
     }
 
+    const canEmail = !!(email && recipientEmail && receiptAttachmentAllowed && eligibility.eligible);
     let emailed = false;
-    {
+    let result: any = null;
+    if (canEmail) {
       const variables = {
         first_name: firstNameOf(name),
         year: String(targetYear),
@@ -863,7 +921,7 @@ export async function sendAnnualDonationReceipts(base44, { year, appUrl, transpo
         contact_phone: branding.orgPhone,
         contact_address: branding.address,
       };
-      const result = await sendEmail({
+      result = await sendEmail({
         to: recipientEmail,
         subject: `Your ${targetYear} Candora Society tax receipt`,
         html: annualReceiptHtml(variables),
@@ -873,80 +931,92 @@ export async function sendAnnualDonationReceipts(base44, { year, appUrl, transpo
         replyTo: branding.orgEmail,
         attachment: attachment ? { ...attachment, content_type: 'application/pdf' } : null,
       });
-      if (!result.ok) {
-        console.log('donorThankYou: annual receipt not sent', result.reason);
-        if (donor) {
-          await recordDonorCommunication(base44.asServiceRole, {
-            donor_id: donor.id,
-            donor_name: name || [donor.first_name, donor.last_name].filter(Boolean).join(' ') || 'Donor',
-            channel: 'email',
-            direction: 'outbound',
-            message_type: 'annual_receipt',
-            purpose: 'transactional',
-            subject: `Your ${targetYear} Candora Society tax receipt`,
-            body: `Annual consolidated tax receipt ${receiptNumber} for ${targetYear}.`,
-            body_preview: `Annual tax receipt for ${targetYear} (${formatMoney(total)}).`,
-            staff_id: '',
-            staff_name: 'Automated annual receipt',
-            recipient: recipientEmail,
-            recipient_name: name,
-            provider: result.via || 'brevo',
-            provider_message_id: result.messageId || '',
-            status: 'failed',
-            failure_reason: result.reason || 'The annual receipt could not be sent.',
-            template_key: 'DonationAnnualReceipt',
-            campaign_id: '',
-            campaign_name: '',
-            consent_status: eligibility.consent_status || 'transactional_exemption',
-            is_personal: false,
-          }, donor).catch((error) => console.log('donorThankYou: annual receipt failure history not saved', error.message));
-        }
-        receipts.push({ donor_name: name, total, status: 'failed', reason: result.reason });
-        continue;
-      }
-      emailed = true;
-      if (donor) {
-        await recordDonorCommunication(base44.asServiceRole, {
-          donor_id: donor.id,
-          donor_name: name || [donor.first_name, donor.last_name].filter(Boolean).join(' ') || 'Donor',
-          channel: 'email',
-          direction: 'outbound',
-          message_type: 'annual_receipt',
-          purpose: 'transactional',
-          subject: `Your ${targetYear} Candora Society tax receipt`,
-          body: `Annual consolidated tax receipt ${receiptNumber} for ${targetYear}.`,
-          body_preview: `Annual tax receipt for ${targetYear} (${formatMoney(total)}).`,
-          staff_id: '',
-          staff_name: 'Automated annual receipt',
-          recipient: recipientEmail,
-          recipient_name: name,
-          provider: result.via || 'brevo',
-          provider_message_id: result.messageId || '',
-          status: 'sent',
-          failure_reason: '',
-          template_key: 'DonationAnnualReceipt',
-          campaign_id: '',
-          campaign_name: '',
-          consent_status: eligibility.consent_status || 'transactional_exemption',
-          is_personal: false,
-        }, donor).catch((error) => console.log('donorThankYou: annual receipt history not saved', error.message));
-      }
+      emailed = !!result?.ok;
+      if (!emailed) console.log('donorThankYou: annual receipt not sent', result?.reason);
     }
 
-    // One receipt number covers every gift it lists.
+    let deliveryStatus = '';
+    let deliveryNote = '';
+    if (receiptPreference === 'mail') {
+      deliveryStatus = 'mail_requested';
+      deliveryNote = 'Donor receipt preference is mail. Receipt retained for mailing.';
+    } else if (receiptPreference === 'none') {
+      deliveryStatus = 'manual_delivery_required';
+      deliveryNote = 'Donor receipt preference is none. Receipt retained for authorized staff handling.';
+    } else if (!email) {
+      deliveryStatus = 'manual_delivery_required';
+      deliveryNote = 'No email address on file. Receipt retained for alternative delivery.';
+    } else if (!eligibility.eligible) {
+      deliveryStatus = 'electronic_delivery_blocked';
+      deliveryNote = `Electronic delivery not permitted: ${eligibility.reason || 'channel restriction applied.'} Receipt retained for alternative delivery or authorized staff handling.`;
+    } else if (emailed) {
+      deliveryStatus = 'email_sent';
+      deliveryNote = `Emailed to ${recipientEmail}.`;
+    } else if (result && !result.ok) {
+      const providerBlocked = /unsubscribed|bounced|spam|opted/i.test(String(result.reason || ''));
+      deliveryStatus = providerBlocked ? 'electronic_delivery_blocked' : 'manual_delivery_required';
+      deliveryNote = `${providerBlocked ? 'Electronic delivery blocked by provider or opt-out' : 'Email could not be sent'}: ${result.reason || 'unknown error'}. Receipt retained for retry or alternative delivery.`;
+    } else {
+      deliveryStatus = 'manual_delivery_required';
+      deliveryNote = 'Receipt retained for authorized staff handling.';
+    }
+
+    if (donor && canEmail && result) {
+      const status = emailed ? 'sent' : 'failed';
+      await recordDonorCommunication(base44.asServiceRole, {
+        donor_id: donor.id,
+        donor_name: name || [donor.first_name, donor.last_name].filter(Boolean).join(' ') || 'Donor',
+        channel: 'email',
+        direction: 'outbound',
+        message_type: 'annual_receipt',
+        purpose: 'transactional',
+        subject: `Your ${targetYear} Candora Society tax receipt`,
+        body: `Annual consolidated tax receipt ${receiptNumber} for ${targetYear}.`,
+        body_preview: `Annual tax receipt for ${targetYear} (${formatMoney(total)}).`,
+        staff_id: '',
+        staff_name: 'Automated annual receipt',
+        recipient: recipientEmail,
+        recipient_name: name,
+        provider: result.via || 'brevo',
+        provider_message_id: result.messageId || '',
+        status,
+        failure_reason: emailed ? '' : (result.reason || 'The annual receipt could not be sent.'),
+        template_key: 'DonationAnnualReceipt',
+        campaign_id: '',
+        campaign_name: '',
+        consent_status: eligibility.consent_status || 'transactional_exemption',
+        is_personal: false,
+      }, donor).catch((error) => console.log('donorThankYou: annual receipt history not saved', error.message));
+    }
+
+    // One receipt number covers every gift it lists. The receipt is issued and
+    // retained even when electronic delivery is blocked or not permitted.
     await base44.asServiceRole.entities.Donation.bulkUpdate(
       gifts.map((gift) => ({
         id: gift.id,
         receipt_issued: true,
         receipt_number: receiptNumber,
         receipt_date: issueDate,
+        receipt_delivery_status: deliveryStatus,
+        receipt_delivery_note: deliveryNote,
+        receipt_file_uri: receiptFileUri,
       })),
     ).catch((error) => console.log('donorThankYou: annual receipt not saved on gifts', error.message));
 
-    receipts.push({ donor_name: name, donor_email: email, total, receipt_number: receiptNumber, status: 'sent', emailed });
+    receipts.push({
+      donor_name: name,
+      donor_email: email,
+      total,
+      receipt_number: receiptNumber,
+      status: emailed ? 'sent' : 'issued',
+      emailed,
+      delivery_status: deliveryStatus,
+      delivery_note: deliveryNote,
+    });
   }
 
   const sent = receipts.filter((row) => row.status === 'sent').length;
-  console.log(`Annual receipts ${targetYear}: ${sent} sent, ${receipts.length - sent} skipped or failed`);
-  return { year: targetYear, groups: groups.size, sent, receipts };
+  const issued = receipts.filter((row) => ['sent', 'issued'].includes(row.status)).length;
+  console.log(`Annual receipts ${targetYear}: ${issued} issued, ${sent} emailed, ${receipts.length - issued} skipped or failed`);
+  return { year: targetYear, groups: groups.size, issued, sent, receipts };
 }

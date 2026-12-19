@@ -16,7 +16,8 @@ import { donorName } from '@/lib/donorConstants';
 const PURPOSE_OPTIONS = [
   { value: 'relationship_stewardship', label: 'Relationship and stewardship' },
   { value: 'transactional', label: 'Transactional' },
-  { value: 'fundraising_promotional', label: 'Fundraising or promotional' },
+  { value: 'charitable_fundraising', label: 'Charitable fundraising (registered charity exemption for email)' },
+  { value: 'fundraising_promotional', label: 'Promotional (consent required)' },
   { value: 'other', label: 'Other' },
 ];
 
@@ -279,7 +280,7 @@ export default function DonorMessageDialog({ open, onOpenChange, channel = 'emai
             </div>
 
             <div className="rounded-md border bg-muted/30 p-3 text-xs text-muted-foreground">
-              This review is a stable snapshot of {review.eligible_count} recipient{review.eligible_count === 1 ? '' : 's'}. Later changes to a dynamic group or donor filters will not change this approved send. Consent, do-not-contact and contact validity are re-checked immediately before each message is sent.
+              This review is a stable snapshot of {review.eligible_count} recipient{review.eligible_count === 1 ? '' : 's'}. Later changes to a dynamic group or donor filters will not change this approved send. Eligibility, including consent, the charitable fundraising exemption, do-not-contact and contact validity, is re-checked immediately before each message is sent.
             </div>
 
             {error && <p className="text-sm text-destructive">{error}</p>}

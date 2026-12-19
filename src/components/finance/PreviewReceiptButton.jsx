@@ -96,8 +96,8 @@ export default function PreviewReceiptButton({ gift }) {
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="text-xs text-muted-foreground">
                   {file.issued
-                    ? `Receipt ${file.receiptNumber} has been issued for this gift.`
-                    : `Receipt number ${file.receiptNumber} is issued when the receipt is emailed.`}
+                    ? `Receipt ${file.receiptNumber} has been issued and retained for this gift.`
+                    : `Receipt number ${file.receiptNumber} is issued and retained when the thank-you is processed.`}
                   {file.wouldIssue === false
                     ? ' Gifts under $20 are recorded without an individual receipt.'
                     : ''}
