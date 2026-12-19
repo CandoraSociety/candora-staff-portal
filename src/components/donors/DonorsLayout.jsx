@@ -27,6 +27,10 @@ export default function DonorsLayout() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [showLogout, setShowLogout] = useState(false);
 
+  React.useEffect(() => {
+    setMobileOpen(false);
+  }, [location.pathname]);
+
   const isActive = (path) => {
     if (path === '/donors') return location.pathname === '/donors';
     if (path === '/donors/overview') {
@@ -111,7 +115,7 @@ export default function DonorsLayout() {
         </div>
 
         {mobileOpen && (
-          <div className="fixed inset-0 z-40 md:hidden">
+          <div className="fixed inset-0 z-[60] md:hidden">
             <div className="absolute inset-0 bg-black/50" onClick={() => setMobileOpen(false)} />
             <div className="relative w-60 h-full"><SidebarContent /></div>
           </div>

@@ -37,6 +37,7 @@ const PORTAL_REGISTRY = {
   '/winter-wonderland': { label: 'Winter Wonderland', icon: Snowflake },
   '/lms': { label: 'LMS', icon: GraduationCap },
   '/finance': { label: 'Finance', icon: Landmark },
+  '/donors': { label: 'Donor Management', icon: Heart },
   '/dev-tasks': { label: 'Dev Tasks', icon: Code },
   '/how-to-admin': { label: 'How-To', icon: HelpCircle },
 };
