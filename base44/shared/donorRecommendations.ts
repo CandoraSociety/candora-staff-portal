@@ -430,9 +430,11 @@ export async function generateRecommendationsForDonors(svc: any, donorIds: strin
   }
 
   let allCandidates: any[] = [];
+  const currentKeysByDonor = new Map<string, Set<string>>();
   for (const donor of donors) {
     if (donor.archived === true || donor.merged_into_id) continue;
     const candidates = buildRecommendationCandidates(donor, cfg, today, { interests: interests.get(donor.id) || [] });
+    currentKeysByDonor.set(donor.id, new Set(candidates.map((candidate: any) => candidate.dedupe_key)));
     const donorComms = communications.get(donor.id) || [];
     for (const candidate of candidates) {
       if (suppressCandidateByCommunication(candidate, donor, donorComms, today)) continue;
@@ -509,11 +511,34 @@ export async function generateRecommendationsForDonors(svc: any, donorIds: strin
     }
   }
 
+  let staleClosed = 0;
+  const staleNow = new Date().toISOString();
+  for (const donor of donors) {
+    if (donor.archived === true || donor.merged_into_id) continue;
+    const currentKeys = currentKeysByDonor.get(donor.id) || new Set<string>();
+    const staleOpen = (recsByDonor.get(donor.id) || []).filter((rec: any) =>
+      rec.status === 'open'
+      && rec.source !== 'manual'
+      && !rec.linked_task_id
+      && !rec.priority_overridden
+      && !currentKeys.has(rec.dedupe_key)
+    );
+    for (const rec of staleOpen) {
+      await svc.entities.DonorRecommendation.update(rec.id, {
+        status: 'dismissed',
+        dismissed_at: staleNow,
+        dismissed_by_name: 'Donor intelligence',
+        dismissal_reason: 'Automatically closed because the underlying donor condition no longer applies.',
+      });
+      staleClosed += 1;
+    }
+  }
+
   if (initial && opts.markInitialComplete === true && !cfg.initial_backfill_completed_at) {
     await saveConfig(svc, { ...cfg, activated_at: cfg.activated_at || new Date().toISOString(), initial_backfill_completed_at: new Date().toISOString() }, userName);
   }
 
-  return { generated, tasks_created: tasksCreated, initial, candidates_considered: allCandidates.length };
+  return { generated, tasks_created: tasksCreated, initial, candidates_considered: allCandidates.length, stale_closed: staleClosed };
 }
 
 export async function saveConfig(svc: any, config: any, userName = '') {
