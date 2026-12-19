@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Plus } from 'lucide-react';
 import DonorTaskDialog from '@/components/donors/DonorTaskDialog';
 import DonorTaskItem from '@/components/donors/DonorTaskItem';
+import { completeDonorTask, deleteDonorTask, reopenDonorTask } from '@/lib/donorTaskActions';
 
 export default function DonorTasksSection({ donorId, donorName }) {
   const qc = useQueryClient();
@@ -31,14 +32,14 @@ export default function DonorTasksSection({ donorId, donorName }) {
   };
 
   const updateStatus = useMutation({
-    mutationFn: ({ task, status }) => base44.entities.DonorTask.update(task.id, status === 'completed'
-      ? { status, completed_at: new Date().toISOString(), completed_by_name: user?.full_name || user?.email || '' }
-      : { status, completed_at: '', completed_by_name: '' }),
+    mutationFn: ({ task, status }) => (status === 'completed'
+      ? completeDonorTask(task, { userName: user?.full_name || user?.email || '' })
+      : reopenDonorTask(task)),
     onSuccess: invalidate,
   });
 
   const remove = useMutation({
-    mutationFn: (task) => base44.entities.DonorTask.delete(task.id),
+    mutationFn: (task) => deleteDonorTask(task),
     onSuccess: invalidate,
   });
 

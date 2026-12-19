@@ -60,16 +60,19 @@ function latestConsent(consents, channel, purpose) {
     .sort((a, b) => String(b.recorded_at || b.created_date || '').localeCompare(String(a.recorded_at || a.created_date || '')))[0] || null;
 }
 
-function ConsentCard({ label, consent, donor }) {
-  const withdrawn = donor?.do_not_contact || consent?.status === 'withdrawn';
+function ConsentCard({ label, consent, donor, requiresExpress = false }) {
   const status = donor?.do_not_contact ? 'withdrawn' : (consent?.status || 'unknown');
+  const blocked = donor?.do_not_contact || status === 'withdrawn' || (requiresExpress && status !== 'express');
+  const blockNote = donor?.do_not_contact || status === 'withdrawn'
+    ? 'Not eligible for this communication.'
+    : (requiresExpress && status !== 'express' ? 'Not eligible — express consent is required for this communication.' : '');
   return (
     <div className="rounded-md border p-3 text-sm space-y-1">
       <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{label}</div>
       <Badge className={CONSENT_CLASS[status] || CONSENT_CLASS.unknown}>{status.replace(/_/g, ' ')}</Badge>
       {consent?.source && <div className="text-xs text-muted-foreground">Source: {consent.source}</div>}
       {consent?.recorded_at && <div className="text-xs text-muted-foreground">{moment(consent.recorded_at).format('MMM D, YYYY')}</div>}
-      {withdrawn && <div className="text-xs text-rose-700">Not eligible for this communication.</div>}
+      {blocked && <div className="text-xs text-rose-700">{blockNote}</div>}
     </div>
   );
 }
@@ -147,10 +150,10 @@ export default function DonorCommunicationsSection({ donor }) {
             <ConsentCard label="Email — relationship" consent={emailRelationship} donor={donor} />
             <ConsentCard label="Email — fundraising" consent={emailFundraising} donor={donor} />
             <ConsentCard label="Text — relationship" consent={smsRelationship} donor={donor} />
-            <ConsentCard label="Text — fundraising" consent={smsFundraising} donor={donor} />
+            <ConsentCard label="Text — fundraising" consent={smsFundraising} donor={donor} requiresExpress />
           </div>
           <p className="text-xs text-muted-foreground">
-            Official tax receipts are always issued and retained. Electronic delivery respects do-not-contact, explicit channel restrictions and receipt preferences; blocked receipts are flagged for alternative delivery or authorized staff handling. Charitable fundraising email may rely on the registered charity fundraising exemption unless the donor has opted out; promotional email and all fundraising or promotional texts require valid consent.
+            Official tax receipts are always issued and retained. Electronic delivery respects do-not-contact, explicit channel restrictions and receipt preferences; blocked receipts are flagged for alternative delivery or authorized staff handling. Charitable fundraising email may rely on the registered charity fundraising exemption unless the donor has opted out; promotional email requires valid consent, and all fundraising or promotional texts require express consent.
           </p>
         </CardContent>
       </Card>

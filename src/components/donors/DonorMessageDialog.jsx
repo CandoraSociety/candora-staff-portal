@@ -16,8 +16,8 @@ import { donorName } from '@/lib/donorConstants';
 const PURPOSE_OPTIONS = [
   { value: 'relationship_stewardship', label: 'Relationship and stewardship' },
   { value: 'transactional', label: 'Transactional' },
-  { value: 'charitable_fundraising', label: 'Charitable fundraising (registered charity exemption for email)' },
-  { value: 'fundraising_promotional', label: 'Promotional (consent required)' },
+  { value: 'charitable_fundraising', label: 'Charitable fundraising (email exemption; text requires express consent)' },
+  { value: 'fundraising_promotional', label: 'Promotional (email requires consent; text requires express consent)' },
   { value: 'other', label: 'Other' },
 ];
 

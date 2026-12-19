@@ -31,6 +31,7 @@ export default function DonorsLayout() {
     if (path === '/donors') return location.pathname === '/donors';
     if (path === '/donors/overview') {
       return SECONDARY_PATHS.includes(location.pathname)
+        || location.pathname.startsWith('/donors/groups/')
         || (/^\/donors\/[^/]+$/.test(location.pathname)
           && !['donations', 'campaigns', 'reports', 'donation-products'].includes(location.pathname.split('/')[2]));
     }

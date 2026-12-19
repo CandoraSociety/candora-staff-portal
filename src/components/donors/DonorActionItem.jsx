@@ -8,6 +8,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { CheckCircle2, Clock, Pencil, RotateCcw, XCircle } from 'lucide-react';
 import DonorActionDialog from '@/components/donors/DonorActionDialog';
+import { completeDonorTask, reopenDonorTask } from '@/lib/donorTaskActions';
 import { orgToday } from '@/lib/orgDate';
 
 const PRIORITY = {
@@ -46,6 +47,7 @@ export default function DonorActionItem({ item, showDonor = false }) {
     qc.invalidateQueries({ queryKey: ['donor', 'open-task-count', item.donor_id] });
     qc.invalidateQueries({ queryKey: ['donor', item.donor_id] });
     qc.invalidateQueries({ queryKey: ['donor-groups'] });
+    qc.invalidateQueries({ queryKey: ['donor-actions'] });
   };
 
   const callRecommendation = async (action, payload = {}) => {
@@ -56,14 +58,14 @@ export default function DonorActionItem({ item, showDonor = false }) {
   const complete = useMutation({
     mutationFn: async () => {
       if (item.kind === 'recommendation') return callRecommendation('complete', { outcome_note: item.outcome_note || '' });
-      return base44.entities.DonorTask.update(item.id, { status: 'completed', completed_at: new Date().toISOString(), completed_by_name: userName });
+      return completeDonorTask(item, { userName });
     },
     onSuccess: invalidate,
   });
 
   const reopen = useMutation({
     mutationFn: async () => {
-      if (item.kind === 'task') return base44.entities.DonorTask.update(item.id, { status: 'open', completed_at: '', completed_by_name: '' });
+      if (item.kind === 'task') return reopenDonorTask(item);
       return null;
     },
     onSuccess: invalidate,

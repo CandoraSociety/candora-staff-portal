@@ -38,8 +38,28 @@ async function loadTaskSummary(svc: any, donorIds: string[]) {
   return map;
 }
 
+async function loadOpenRecommendationIds(svc: any, donorIds: string[]) {
+  const ids = new Set<string>();
+  for (const part of chunkArray(donorIds, 100)) {
+    try {
+      const agg = await svc.entities.DonorRecommendation.aggregate({
+        query: { donor_id: { $in: part }, status: { $in: ['open', 'accepted', 'deferred'] } },
+        groupBy: 'donor_id',
+      });
+      for (const row of (agg?.rows || [])) {
+        const id = row.donor_id || row._id;
+        if (id) ids.add(id);
+      }
+    } catch (error) {
+      console.log('donorExport: recommendation group lookup failed', error?.message || error);
+    }
+  }
+  return ids;
+}
+
 async function loadGroupMembership(svc: any, donors: any[], taskMap: Map<string, any>) {
   const ids = donors.map((d) => d.id);
+  const openRecommendationIds = await loadOpenRecommendationIds(svc, ids);
   const map = new Map<string, string[]>();
   const add = (donorId: string, name: string) => {
     if (!donorId || !name) return;
@@ -59,7 +79,7 @@ async function loadGroupMembership(svc: any, donors: any[], taskMap: Map<string,
           return actual === value;
         });
       } else if (def.key === 'outstanding_followups') {
-        match = (Number(taskMap.get(donor.id)?.count) || 0) > 0;
+        match = (Number(taskMap.get(donor.id)?.count) || 0) > 0 || openRecommendationIds.has(donor.id);
       }
       if (match) add(donor.id, def.name);
     }

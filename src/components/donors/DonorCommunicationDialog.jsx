@@ -16,8 +16,8 @@ import { donorName } from '@/lib/donorConstants';
 const PURPOSE_OPTIONS = [
   { value: 'relationship_stewardship', label: 'Relationship and stewardship' },
   { value: 'transactional', label: 'Transactional (receipt, confirmation, acknowledgment)' },
-  { value: 'charitable_fundraising', label: 'Charitable fundraising (registered charity exemption for email)' },
-  { value: 'fundraising_promotional', label: 'Promotional (consent required)' },
+  { value: 'charitable_fundraising', label: 'Charitable fundraising (email exemption; text requires express consent)' },
+  { value: 'fundraising_promotional', label: 'Promotional (email requires consent; text requires express consent)' },
   { value: 'other', label: 'Other' },
 ];
 
@@ -111,11 +111,12 @@ export default function DonorCommunicationDialog({ open, onOpenChange, donor, de
     ? (isEmail ? selectedContact.email : selectedContact.phone)
     : (isEmail ? donor?.email : donor?.phone);
   const consentRecord = latestConsent(consents, channel, purpose);
+  const smsFundraising = channel === 'sms' && ['charitable_fundraising', 'fundraising_promotional'].includes(purpose);
   const consentLabel = donor?.do_not_contact
     ? 'General do-not-contact is set'
     : consentRecord
-      ? `${CONSENT_LABELS[consentRecord.status] || consentRecord.status}${consentRecord.expires_at ? ` · expires ${String(consentRecord.expires_at).slice(0, 10)}` : ''}`
-      : 'No consent record — server will apply the purpose rule';
+      ? `${CONSENT_LABELS[consentRecord.status] || consentRecord.status}${consentRecord.expires_at ? ` · expires ${String(consentRecord.expires_at).slice(0, 10)}` : ''}${smsFundraising && consentRecord.status !== 'express' ? ' — not valid for fundraising or promotional texts' : ''}`
+      : (smsFundraising ? 'No consent record — express consent is required for fundraising or promotional texts' : 'No consent record — server will apply the purpose rule');
 
   const applyTemplate = (key) => {
     setTemplateKey(key);

@@ -231,7 +231,7 @@ export function buildDonorQuery({ search = '', level = 'all', type = 'all', acti
   const and = [];
   const q = String(search || '').trim();
   if (q) {
-    const rx = { $regex: q, $options: 'i' };
+    const rx = { $regex: q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), $options: 'i' };
     and.push({
       $or: [
         { first_name: rx },
