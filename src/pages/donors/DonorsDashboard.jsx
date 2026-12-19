@@ -37,7 +37,7 @@ export default function DonorsDashboard() {
     queryKey: ['donors', 'top'],
     queryFn: async () => {
       const page = await base44.entities.Donor.filter(
-        { $and: [activeCondition, { recorded_total: { $gt: 0 } }] },
+        { $and: [activeCondition, { recorded_total: { $gt: 0 } }, { is_anonymous: { $ne: true } }] },
         { sort: '-recorded_total', limit: 5 }
       );
       return Array.isArray(page) ? page : (page?.items || []);
