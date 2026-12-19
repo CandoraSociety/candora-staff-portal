@@ -35,7 +35,13 @@ export default function DonorsDashboard() {
   });
   const { data: topDonors = [] } = useQuery({
     queryKey: ['donors', 'top'],
-    queryFn: () => base44.entities.Donor.filter({ $and: [activeCondition, { recorded_total: { $gt: 0 } }] }, { sort: '-recorded_total', limit: 5 }),
+    queryFn: async () => {
+      const page = await base44.entities.Donor.filter(
+        { $and: [activeCondition, { recorded_total: { $gt: 0 } }] },
+        { sort: '-recorded_total', limit: 5 }
+      );
+      return Array.isArray(page) ? page : (page?.items || []);
+    },
   });
   const { data: donations = [] } = useQuery({ queryKey: ['donations'], queryFn: fetchAllDonations });
   const { data: campaigns = [] } = useQuery({ queryKey: ['donation-campaigns'], queryFn: () => base44.entities.DonationCampaign.list('-created_date') });
