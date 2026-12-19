@@ -50,6 +50,7 @@ export default function DonorConsentDialog({ open, onOpenChange, donor }) {
   const [notes, setNotes] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const [dnc, setDnc] = useState(!!donor?.do_not_contact);
 
   const { data: consents = [] } = useQuery({
     queryKey: ['donor', 'consents', donor?.id],
@@ -62,12 +63,13 @@ export default function DonorConsentDialog({ open, onOpenChange, donor }) {
       const res = await base44.functions.invoke('donorAdmin', {
         action: 'setDoNotContact',
         donor_id: donor.id,
-        do_not_contact: !donor.do_not_contact,
-        reason: !donor.do_not_contact ? 'Set from communication preferences' : 'Cleared from communication preferences',
+        do_not_contact: !dnc,
+        reason: !dnc ? 'Set from communication preferences' : 'Cleared from communication preferences',
       });
       return res.data;
     },
-    onSuccess: () => {
+    onSuccess: (data) => {
+      setDnc(!!data?.donor?.do_not_contact);
       qc.invalidateQueries({ queryKey: ['donor', donor.id] });
       qc.invalidateQueries({ queryKey: ['donor', 'consents', donor.id] });
       qc.invalidateQueries({ queryKey: ['donor', 'activity', donor.id] });
@@ -78,6 +80,7 @@ export default function DonorConsentDialog({ open, onOpenChange, donor }) {
 
   useEffect(() => {
     if (!open) return;
+    setDnc(!!donor?.do_not_contact);
     setChannel('all');
     setPurpose('all');
     setStatus('unknown');
@@ -87,7 +90,7 @@ export default function DonorConsentDialog({ open, onOpenChange, donor }) {
     setEvidence('');
     setNotes('');
     setError('');
-  }, [open, donor?.id]);
+  }, [open, donor?.id, donor?.do_not_contact]);
 
   const save = async () => {
     setSaving(true);
@@ -131,13 +134,13 @@ export default function DonorConsentDialog({ open, onOpenChange, donor }) {
         </DialogHeader>
 
         <div className="space-y-5">
-          {donor?.do_not_contact && (
+          {dnc && (
             <div className="rounded-md border border-rose-300 bg-rose-50 p-3 text-sm text-rose-800 flex flex-wrap items-center justify-between gap-2">
               <span>General do-not-contact is currently set on this donor. No communication is eligible until it is cleared by an authorized staff member.</span>
               <Button variant="outline" size="sm" onClick={() => toggleDnc.mutate()} disabled={toggleDnc.isPending}>Clear do-not-contact</Button>
             </div>
           )}
-          {donor && !donor.do_not_contact && (
+          {donor && !dnc && (
             <div className="flex justify-end">
               <Button variant="outline" size="sm" onClick={() => toggleDnc.mutate()} disabled={toggleDnc.isPending}>Set general do-not-contact</Button>
             </div>

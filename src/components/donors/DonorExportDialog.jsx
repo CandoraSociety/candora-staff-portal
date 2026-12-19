@@ -58,21 +58,20 @@ export default function DonorExportDialog({ open, onOpenChange, donors = [], sel
     setBusy(true);
     setError('');
     try {
-      if (selection) {
-        const res = await base44.functions.invoke('donorExport', {
-          action: 'export',
-          selection,
-          field_keys: fields,
-        });
-        const data = res?.data || {};
-        if (data.error) throw new Error(data.error);
-        if (!data.items?.length) throw new Error('No donors matched this export selection.');
-        await downloadDonorRowsXlsx({ items: data.items, fieldKeys: fields });
-      } else {
-        const chosen = (donors || []).filter((d) => selectedIds.includes(d.id));
-        if (!chosen.length) throw new Error('Choose at least one donor to export.');
-        await downloadDonorRowsXlsx({ items: chosen, fieldKeys: fields });
-      }
+      const selectionToExport = selection || {
+        type: 'selected',
+        donor_ids: selectedIds,
+        description: `${selectedIds.length} selected donor${selectedIds.length === 1 ? '' : 's'}`,
+      };
+      const res = await base44.functions.invoke('donorExport', {
+        action: 'export',
+        selection: selectionToExport,
+        field_keys: fields,
+      });
+      const data = res?.data || {};
+      if (data.error) throw new Error(data.error);
+      if (!data.items?.length) throw new Error('No donors matched this export selection.');
+      await downloadDonorRowsXlsx({ items: data.items, fieldKeys: fields });
       onOpenChange(false);
     } catch (err) {
       setError(err?.response?.data?.error || err?.message || 'The export could not be prepared.');

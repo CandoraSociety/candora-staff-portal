@@ -2,7 +2,8 @@ import { PDFDocument, StandardFonts, rgb } from 'npm:pdf-lib@1.17.1';
 import { secrets } from 'base44:runtime';
 import { sendSystemEmail } from './systemMail.ts';
 import { donationThankYouHtml, annualReceiptHtml } from './systemEmailHtml.ts';
-import { recordDonorCommunication } from './donorCommunications.ts';
+import { recordDonorCommunication, loadConsentsForDonors, communicationEligibility } from './donorCommunications.ts';
+import { orgTodayString } from './donorHelpers.ts';
 
 // A tax receipt is issued automatically for a gift of this amount or more.
 // Smaller gifts still get the thank-you email and text, with a line saying
@@ -310,7 +311,7 @@ async function sendText(rawPhone, body) {
 // on file, and the receipt number written back onto the donation so the donor
 // portal shows it as receipted. Never throws — the payment is already recorded,
 // so a thank-you that could not go out is only logged.
-export async function sendDonationThankYou(base44, { donation, donorPhone, appUrl, campaignSlug, gift = null, resend = false }) {
+export async function sendDonationThankYou(base44, { donation, donorPhone, appUrl, campaignSlug, gift = null, resend = false, transport = null }) {
   if (!donation?.id) return { sent: false, reason: 'no_donation' };
   // A resend is staff sending the same thank-you again — it keeps the receipt
   // number already issued instead of receipting the gift a second time.
@@ -321,8 +322,13 @@ export async function sendDonationThankYou(base44, { donation, donorPhone, appUr
   const donor = donation.donor_id
     ? await base44.asServiceRole.entities.Donor.get(donation.donor_id).catch(() => null)
     : null;
+  const donorConsents = donor
+    ? (await loadConsentsForDonors(base44.asServiceRole, [donor.id])).get(donor.id) || []
+    : [];
 
   const branding = await loadBranding(base44);
+  const sendEmail = transport?.sendEmail || ((args) => sendSystemEmail(base44, args));
+  const sendSms = transport?.sendSms || sendText;
   const amount = Number(donation.amount) || 0;
   const email = String(donation.donor_email || donor?.email || '').trim();
   const phone = String(donorPhone || donor?.phone || '').trim();
@@ -374,72 +380,93 @@ export async function sendDonationThankYou(base44, { donation, donorPhone, appUr
 
   let emailed = false;
   let emailResult: any = null;
+  let emailConsentStatus = 'transactional_exemption';
   if (email) {
-    const variables = {
-      first_name: firstNameOf(donation.donor_name),
-      amount: formatMoney(amount),
-      gift_label: giftLabel,
-      campaign_name: donation.campaign_name || 'the general fund',
-      gift_date: longDate(giftDate),
-      frequency_line: monthly
-        ? 'Your monthly gift has been received and will repeat each month until you cancel.'
-        : `Your gift has been received and put to work right away.${giftLine ? ` ${giftLine}` : ''}`,
-      receipt_heading: monthly ? 'Your tax receipt comes once a year' : 'Your tax receipt',
-      receipt_number: receiptBase64 ? receiptNumber : '',
-      receipt_line: monthly
-        ? 'You do not need to do anything. Monthly gifts are not receipted one at a time: one official tax receipt covering every monthly gift you make this year will be emailed to you in early January, and that is the only receipt you will receive for them.'
-        : receiptBase64
-          ? `Your official tax receipt (no. ${receiptNumber}) is attached to this email. Keep it for your tax records.`
-          : `Receipts are issued for gifts of ${formatMoney(RECEIPT_MINIMUM)} or more. Smaller gifts are recorded on your donor file and a consolidated receipt can be issued at year end.`,
-      receipt_sent: receiptBase64 ? 'yes' : 'no',
-      charity_number: branding.charityNumber,
-      contact_email: branding.orgEmail,
-      contact_phone: branding.orgPhone,
-      contact_address: branding.address,
-      campaign_url: campaignUrl,
-      app_url: base,
-    };
+    const emailEligibility = donor
+      ? communicationEligibility(donor, donorConsents, 'email', 'transactional', orgTodayString(), email)
+      : { eligible: true, recipient: email, consent_status: 'transactional_exemption', reason: '' };
+    emailConsentStatus = emailEligibility.consent_status || 'transactional_exemption';
+    if (!emailEligibility.eligible) {
+      emailResult = { ok: false, reason: emailEligibility.reason, blocked: true };
+      console.log('donorThankYou: email blocked by contact/consent rules', emailEligibility.reason);
+    } else {
+      const variables = {
+        first_name: firstNameOf(donation.donor_name),
+        amount: formatMoney(amount),
+        gift_label: giftLabel,
+        campaign_name: donation.campaign_name || 'the general fund',
+        gift_date: longDate(giftDate),
+        frequency_line: monthly
+          ? 'Your monthly gift has been received and will repeat each month until you cancel.'
+          : `Your gift has been received and put to work right away.${giftLine ? ` ${giftLine}` : ''}`,
+        receipt_heading: monthly ? 'Your tax receipt comes once a year' : 'Your tax receipt',
+        receipt_number: receiptBase64 ? receiptNumber : '',
+        receipt_line: monthly
+          ? 'You do not need to do anything. Monthly gifts are not receipted one at a time: one official tax receipt covering every monthly gift you make this year will be emailed to you in early January, and that is the only receipt you will receive for them.'
+          : receiptBase64
+            ? `Your official tax receipt (no. ${receiptNumber}) is attached to this email. Keep it for your tax records.`
+            : `Receipts are issued for gifts of ${formatMoney(RECEIPT_MINIMUM)} or more. Smaller gifts are recorded on your donor file and a consolidated receipt can be issued at year end.`,
+        receipt_sent: receiptBase64 ? 'yes' : 'no',
+        charity_number: branding.charityNumber,
+        contact_email: branding.orgEmail,
+        contact_phone: branding.orgPhone,
+        contact_address: branding.address,
+        campaign_url: campaignUrl,
+        app_url: base,
+      };
 
-    // The shared no-reply mailbox carries donor mail; the app's own sender is
-    // only the fallback while no mailbox is connected.
-    const result = await sendSystemEmail(base44, {
-      to: email,
-      subject: 'Thank you for your gift to Candora Society',
-      html: donationThankYouHtml(variables),
-      templateName: 'DonationThankYou',
-      variables,
-      fromName: 'Candora Society',
-      replyTo: branding.orgEmail,
-      attachment: receiptBase64
-        ? {
-          filename: `Candora-Tax-Receipt-${receiptNumber}.pdf`,
-          content: receiptBase64,
-          content_type: 'application/pdf',
-        }
-        : null,
-    });
-    emailResult = result;
-    if (!result.ok) console.log('donorThankYou: email not sent', result.reason);
-    else emailed = true;
+      // The shared no-reply mailbox carries donor mail; the app's own sender is
+      // only the fallback while no mailbox is connected.
+      const result = await sendEmail({
+        to: emailEligibility.recipient || email,
+        subject: 'Thank you for your gift to Candora Society',
+        html: donationThankYouHtml(variables),
+        templateName: 'DonationThankYou',
+        variables,
+        fromName: 'Candora Society',
+        replyTo: branding.orgEmail,
+        attachment: receiptBase64
+          ? {
+            filename: `Candora-Tax-Receipt-${receiptNumber}.pdf`,
+            content: receiptBase64,
+            content_type: 'application/pdf',
+          }
+          : null,
+      });
+      emailResult = result;
+      if (!result.ok) console.log('donorThankYou: email not sent', result.reason);
+      else emailed = true;
+    }
   }
 
   let texted = false;
   let textResult: any = null;
   let textBody = '';
+  let textConsentStatus = 'transactional_exemption';
+  const receiptEmailed = !!(receiptBase64 && emailResult?.ok);
   // On a resend the email is the point: a text only goes out when staff gave a
   // number for it, so a family is never texted twice by accident.
-  if (phone && !donor?.do_not_contact && (!resend || donorPhone)) {
+  if (phone && (!resend || donorPhone)) {
     textBody = `Thank you ${firstNameOf(donation.donor_name)}! Candora received your ${formatMoney(amount)} gift to ${donation.campaign_name || 'the general fund'}.`
       + (giftLine ? ` ${giftLine}` : '')
       + (monthly
         ? ' One tax receipt covering all your monthly gifts will be emailed to you in early January.'
-        : receiptBase64
+        : receiptEmailed
           ? ` Your tax receipt no. ${receiptNumber} was emailed to you.`
           : ' Your gift is on file with Candora Society.')
       + ' Candora Society, info@candorasociety.com';
-    const result = await sendText(phone, textBody);
-    textResult = result;
-    texted = !!result.ok;
+    const smsEligibility = donor
+      ? communicationEligibility(donor, donorConsents, 'sms', 'transactional', orgTodayString(), phone)
+      : { eligible: true, recipient: normalizePhone(phone) || phone, consent_status: 'transactional_exemption', reason: '' };
+    textConsentStatus = smsEligibility.consent_status || 'transactional_exemption';
+    if (!smsEligibility.eligible) {
+      textResult = { ok: false, reason: smsEligibility.reason, blocked: true };
+      console.log('donorThankYou: text blocked by contact/consent rules', smsEligibility.reason);
+    } else {
+      const result = await sendSms(smsEligibility.recipient || phone, textBody);
+      textResult = result;
+      texted = !!result.ok;
+    }
   }
 
   // Keep the donor's communication history in step with the thank-you. This is
@@ -454,7 +481,7 @@ export async function sendDonationThankYou(base44, { donation, donorPhone, appUr
         message_type: 'donation_acknowledgment',
         purpose: 'transactional',
         subject: 'Thank you for your gift to Candora Society',
-        body: `Donation thank-you email for ${formatMoney(amount)} to ${donation.campaign_name || 'the general fund'}${receiptBase64 ? ` with tax receipt ${receiptNumber}` : ''}.`,
+        body: `Donation thank-you email for ${formatMoney(amount)} to ${donation.campaign_name || 'the general fund'}${receiptEmailed ? ` with tax receipt ${receiptNumber}` : ''}.`,
         body_preview: `Thank-you email for ${formatMoney(amount)} gift to ${donation.campaign_name || 'the general fund'}.`,
         staff_id: '',
         staff_name: 'Automated donation acknowledgment',
@@ -462,14 +489,14 @@ export async function sendDonationThankYou(base44, { donation, donorPhone, appUr
         recipient_name: donation.donor_name || [donor.first_name, donor.last_name].filter(Boolean).join(' '),
         provider: emailResult.via || 'brevo',
         provider_message_id: emailResult.messageId || '',
-        status: emailResult.ok ? 'sent' : 'failed',
+        status: emailResult.ok ? 'sent' : (emailResult.blocked ? 'opted_out' : 'failed'),
         failure_reason: emailResult.ok ? '' : (emailResult.reason || 'The email could not be sent.'),
         template_key: 'DonationThankYou',
         related_gift_id: donation.id,
         related_gift_date: giftDate,
         campaign_id: donation.campaign_id || '',
         campaign_name: donation.campaign_name || '',
-        consent_status: 'transactional_exemption',
+        consent_status: emailConsentStatus,
         is_personal: false,
       }, donor).catch((error) => console.log('donorThankYou: email communication history not saved', error.message));
     }
@@ -490,14 +517,14 @@ export async function sendDonationThankYou(base44, { donation, donorPhone, appUr
         recipient_name: donation.donor_name || [donor.first_name, donor.last_name].filter(Boolean).join(' '),
         provider: 'twilio',
         provider_message_id: textResult.sid || '',
-        status: textResult.ok ? (textResult.status || 'submitted') : 'failed',
+        status: textResult.ok ? (textResult.status || 'submitted') : (textResult.blocked ? 'opted_out' : 'failed'),
         failure_reason: textResult.ok ? '' : (textResult.reason || 'The text could not be sent.'),
         template_key: 'DonationThankYouSms',
         related_gift_id: donation.id,
         related_gift_date: giftDate,
         campaign_id: donation.campaign_id || '',
         campaign_name: donation.campaign_name || '',
-        consent_status: 'transactional_exemption',
+        consent_status: textConsentStatus,
         is_personal: false,
       }, donor).catch((error) => console.log('donorThankYou: text communication history not saved', error.message));
     }
@@ -510,7 +537,7 @@ export async function sendDonationThankYou(base44, { donation, donorPhone, appUr
       .catch((error) => console.log('donorThankYou: donor phone not saved', error.message));
   }
 
-  if (receiptWanted && receiptBase64) {
+  if (receiptWanted && receiptBase64 && !emailResult?.blocked) {
     await base44.asServiceRole.entities.Donation
       .update(donation.id, {
         receipt_issued: true,
@@ -723,7 +750,7 @@ export async function buildAnnualReceiptPdf({
 // every supporter who gave monthly during the year, one receipt covering all of
 // their monthly gifts is issued and emailed, and those gifts are marked receipted
 // with that number. Nothing new is ever sent — only gifts already recorded.
-export async function sendAnnualDonationReceipts(base44, { year, appUrl }) {
+export async function sendAnnualDonationReceipts(base44, { year, appUrl, transport = null }) {
   const now = new Date();
   const targetYear = Number(year) || now.getFullYear() - 1;
   const issueDate = now.toISOString().slice(0, 10);
@@ -747,6 +774,7 @@ export async function sendAnnualDonationReceipts(base44, { year, appUrl }) {
 
   const branding = await loadBranding(base44);
   const base = String(appUrl || '').replace(/\/+$/, '');
+  const sendEmail = transport?.sendEmail || ((args) => sendSystemEmail(base44, args));
   let sequence = await highestReceiptSequence(base44, now.getFullYear());
   const receipts = [];
 
@@ -772,6 +800,24 @@ export async function sendAnnualDonationReceipts(base44, { year, appUrl }) {
       });
       continue;
     }
+
+    const donorConsents = donor
+      ? (await loadConsentsForDonors(base44.asServiceRole, [donor.id])).get(donor.id) || []
+      : [];
+    const eligibility = donor
+      ? communicationEligibility(donor, donorConsents, 'email', 'transactional', orgTodayString(), email)
+      : { eligible: true, recipient: email, consent_status: 'transactional_exemption', reason: '' };
+    if (!eligibility.eligible) {
+      receipts.push({
+        donor_name: name,
+        donor_email: email,
+        total,
+        status: 'skipped',
+        reason: eligibility.reason,
+      });
+      continue;
+    }
+    const recipientEmail = eligibility.recipient || email;
 
     sequence += 1;
     const receiptNumber = `${now.getFullYear()}-${String(sequence).padStart(4, '0')}`;
@@ -817,8 +863,8 @@ export async function sendAnnualDonationReceipts(base44, { year, appUrl }) {
         contact_phone: branding.orgPhone,
         contact_address: branding.address,
       };
-      const result = await sendSystemEmail(base44, {
-        to: email,
+      const result = await sendEmail({
+        to: recipientEmail,
         subject: `Your ${targetYear} Candora Society tax receipt`,
         html: annualReceiptHtml(variables),
         templateName: 'DonationAnnualReceipt',
@@ -842,7 +888,7 @@ export async function sendAnnualDonationReceipts(base44, { year, appUrl }) {
             body_preview: `Annual tax receipt for ${targetYear} (${formatMoney(total)}).`,
             staff_id: '',
             staff_name: 'Automated annual receipt',
-            recipient: email,
+            recipient: recipientEmail,
             recipient_name: name,
             provider: result.via || 'brevo',
             provider_message_id: result.messageId || '',
@@ -851,7 +897,7 @@ export async function sendAnnualDonationReceipts(base44, { year, appUrl }) {
             template_key: 'DonationAnnualReceipt',
             campaign_id: '',
             campaign_name: '',
-            consent_status: 'transactional_exemption',
+            consent_status: eligibility.consent_status || 'transactional_exemption',
             is_personal: false,
           }, donor).catch((error) => console.log('donorThankYou: annual receipt failure history not saved', error.message));
         }
@@ -872,7 +918,7 @@ export async function sendAnnualDonationReceipts(base44, { year, appUrl }) {
           body_preview: `Annual tax receipt for ${targetYear} (${formatMoney(total)}).`,
           staff_id: '',
           staff_name: 'Automated annual receipt',
-          recipient: email,
+          recipient: recipientEmail,
           recipient_name: name,
           provider: result.via || 'brevo',
           provider_message_id: result.messageId || '',
@@ -881,7 +927,7 @@ export async function sendAnnualDonationReceipts(base44, { year, appUrl }) {
           template_key: 'DonationAnnualReceipt',
           campaign_id: '',
           campaign_name: '',
-          consent_status: 'transactional_exemption',
+          consent_status: eligibility.consent_status || 'transactional_exemption',
           is_personal: false,
         }, donor).catch((error) => console.log('donorThankYou: annual receipt history not saved', error.message));
       }

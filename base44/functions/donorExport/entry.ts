@@ -1,6 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
 import { isDonorAdmin, hasModuleAccess, DONOR_MODULE } from '../../shared/donorAccess.ts';
-import { clean, pageItems, chunkArray } from '../../shared/donorHelpers.ts';
+import { clean, chunkArray, orgTodayString } from '../../shared/donorHelpers.ts';
 import { resolveSelectionDonors, loadConsentsForDonors, consentState } from '../../shared/donorCommunications.ts';
 import { loadAllPages, buildCriteriaCondition, resolveSpecialConditionIds } from '../../shared/donorGroups.ts';
 import { SYSTEM_GROUPS, systemGroupCondition } from '../../shared/donorIntelligenceConfig.ts';
@@ -68,8 +68,10 @@ async function loadGroupMembership(svc: any, donors: any[], taskMap: Map<string,
   const groups = await loadAllPages(svc, 'DonorGroup', {}, '-created_date', 500);
   for (const group of groups) {
     if (group.group_type === 'manual') {
-      const members = await loadAllPages(svc, 'DonorGroupMember', { group_id: group.id, donor_id: { $in: ids } }, '-created_date', 500);
-      for (const member of members) add(member.donor_id, group.name);
+      for (const part of chunkArray(ids, 100)) {
+        const members = await loadAllPages(svc, 'DonorGroupMember', { group_id: group.id, donor_id: { $in: part } }, '-created_date', 500);
+        for (const member of members) add(member.donor_id, group.name);
+      }
       continue;
     }
     const built = buildCriteriaCondition(group.criteria);
@@ -79,9 +81,11 @@ async function loadGroupMembership(svc: any, donors: any[], taskMap: Map<string,
       if (!specialIds || specialIds.size === 0) continue;
       query = andQuery(query, { id: { $in: [...specialIds] } });
     }
-    const fullQuery = andQuery({ id: { $in: ids } }, query);
-    const matched = await svc.entities.Donor.filter(fullQuery, { limit: 500 });
-    for (const donor of pageItems(matched)) add(donor.id, group.name);
+    for (const part of chunkArray(ids, 100)) {
+      const fullQuery = andQuery({ id: { $in: part } }, query);
+      const matched = await loadAllPages(svc, 'Donor', fullQuery, '-created_date', 500);
+      for (const donor of matched) add(donor.id, group.name);
+    }
   }
   return map;
 }
@@ -115,14 +119,14 @@ export default async function (req: Request): Promise<Response> {
     if (!donors.length) return Response.json({ items: [], total: 0 });
 
     const donorIds = donors.map((d: any) => d.id);
-    const [consentMap, interestMap, taskMap, groupMap] = await Promise.all([
+    const [consentMap, interestMap, taskMap] = await Promise.all([
       loadConsentsForDonors(svc, donorIds),
       loadInterests(svc, donorIds),
       loadTaskSummary(svc, donorIds),
-      loadGroupMembership(svc, donors, taskMap),
     ]);
+    const groupMap = await loadGroupMembership(svc, donors, taskMap);
 
-    const today = new Date().toISOString().slice(0, 10);
+    const today = orgTodayString();
     const items = donors.map((donor: any) => {
       const consents = consentMap.get(donor.id) || [];
       const emailRelationship = consentState(donor, consents, 'email', 'relationship_stewardship', today);
@@ -130,8 +134,10 @@ export default async function (req: Request): Promise<Response> {
       const smsRelationship = consentState(donor, consents, 'sms', 'relationship_stewardship', today);
       const smsFundraising = consentState(donor, consents, 'sms', 'fundraising_promotional', today);
       const tasks = taskMap.get(donor.id) || { count: 0, next_due: '' };
+      const safeDonor = { ...donor };
+      delete safeDonor.communication_token;
       return {
-        ...donor,
+        ...safeDonor,
         group_names: groupMap.get(donor.id) || [],
         interests: interestMap.get(donor.id) || [],
         open_task_count: tasks.count,

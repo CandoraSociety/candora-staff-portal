@@ -1,5 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
-import { clean } from '../../shared/donorHelpers.ts';
+import { clean, orgTodayString } from '../../shared/donorHelpers.ts';
 import { loadConsentsForDonors, consentState } from '../../shared/donorCommunications.ts';
 
 const CHANNEL_PURPOSES = [
@@ -25,7 +25,7 @@ async function findDonorByToken(svc: any, token: string) {
 }
 
 function summaryFor(donor: any, consents: any[]) {
-  const today = new Date().toISOString().slice(0, 10);
+  const today = orgTodayString();
   const preferences: Record<string, boolean> = {};
   for (const item of CHANNEL_PURPOSES) {
     const state = consentState(donor, consents, item.channel, item.purpose, today);
@@ -81,19 +81,6 @@ export default async function (req: Request): Promise<Response> {
       }
       if (typeof incoming.do_not_contact === 'boolean' && incoming.do_not_contact !== !!donor.do_not_contact) {
         await svc.entities.Donor.update(donor.id, { do_not_contact: incoming.do_not_contact });
-        changes.push({
-          donor_id: donor.id,
-          donor_name: displayName(donor),
-          channel: 'all',
-          purpose: 'all',
-          status: incoming.do_not_contact ? 'withdrawn' : 'unknown',
-          recorded_at: now,
-          source: 'Public donor preference page',
-          withdrawn_at: incoming.do_not_contact ? now : '',
-          evidence: 'Updated by the donor through their scoped preference link.',
-          notes: incoming.do_not_contact ? 'Donor asked not to be contacted.' : 'Donor cleared general do-not-contact; consent remains unknown unless separately recorded.',
-          recorded_by_name: 'Donor self-service',
-        });
       }
       for (const change of changes) await svc.entities.DonorConsent.create(change);
       const fresh = await svc.entities.Donor.get(donor.id);

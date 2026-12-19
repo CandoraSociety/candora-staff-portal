@@ -294,7 +294,52 @@ export async function mergeDonors(svc: any, user: any, body: any) {
   const decisions = body?.decisions || {};
   const userName = user.full_name || user.email || '';
   const now = new Date().toISOString();
-  const existingOpen = existingLogs.find((l: any) => ['in_progress', 'failed'].includes(l.status));
+  const existingOpen = existingLogs.find((l: any) => ['in_progress', 'failed'].includes(l.status) && l.survivor_id === survivor.id);
+
+  // The merged donor was already archived to this survivor, but the final log
+  // update or follow-up recalculation may have been interrupted. Finish the
+  // bookkeeping without moving any related records a second time.
+  if (merged.merged_into_id === survivor.id) {
+    let recoveredLog = existingOpen;
+    if (!recoveredLog) {
+      recoveredLog = await svc.entities.DonorMergeLog.create({
+        survivor_id: survivor.id,
+        survivor_name: displayName(survivor),
+        merged_donor_id: merged.id,
+        merged_donor_name: displayName(merged),
+        status: 'in_progress',
+        decisions,
+        survivor_snapshot: survivor,
+        merged_snapshot: merged,
+        survivor_before: survivor,
+        merged_before: merged,
+        performed_by_id: user.id || '',
+        performed_by_name: userName,
+        started_at: now,
+      });
+    }
+    let recalcUpdated = 0;
+    try {
+      recalcUpdated = await recalcDonorSummaries(svc.entities, [survivor.id]);
+    } catch (error) {
+      console.log('mergeDonors: recovered survivor summary recalculation failed', error?.message || error);
+    }
+    try {
+      await generateRecommendationsForDonors(svc, [survivor.id], { source: 'manual', userName });
+    } catch (error) {
+      console.log('mergeDonors: recovered recommendation refresh failed', error?.message || error);
+    }
+    const completedLog = await svc.entities.DonorMergeLog.update(recoveredLog.id, {
+      status: 'completed',
+      completed_at: new Date().toISOString(),
+      error: '',
+      moved_counts: recoveredLog.moved_counts || {},
+      survivor_snapshot: survivor,
+      merged_snapshot: merged,
+    });
+    return { ok: true, already_completed: true, recovered: true, merge: completedLog, survivor, merged, moved_counts: recoveredLog.moved_counts || {}, recalculated: recalcUpdated };
+  }
+
   let log = existingOpen;
   if (!log) {
     log = await svc.entities.DonorMergeLog.create({
@@ -382,7 +427,20 @@ export async function mergeDonors(svc: any, user: any, body: any) {
     if (!survivorPatch.preferred_communication && merged.preferred_communication) survivorPatch.preferred_communication = merged.preferred_communication;
     if (!survivorPatch.receipt_preference && merged.receipt_preference) survivorPatch.receipt_preference = merged.receipt_preference;
 
-    const movedCounts: Record<string, number> = {};
+    // Keep the surviving record's most recent communication summary accurate
+    // after the merged donor's communication history is reassigned.
+    const survivorLastComm = survivor.last_communication_at ? new Date(survivor.last_communication_at).getTime() : 0;
+    const mergedLastComm = merged.last_communication_at ? new Date(merged.last_communication_at).getTime() : 0;
+    if (mergedLastComm > survivorLastComm) {
+      survivorPatch.last_communication_at = merged.last_communication_at;
+      survivorPatch.last_communication_channel = merged.last_communication_channel || '';
+      survivorPatch.last_communication_subject = merged.last_communication_subject || '';
+      survivorPatch.last_communication_status = merged.last_communication_status || '';
+      survivorPatch.last_communication_type = merged.last_communication_type || '';
+      survivorPatch.last_communication_bulk_id = merged.last_communication_bulk_id || '';
+    }
+
+    const movedCounts: Record<string, number> = { ...(log.moved_counts || {}) };
     const moveEntity = async (entityName: string, hasName = true) => {
       const rows = await loadAllPages(svc, entityName, { donor_id: merged.id }, '-created_date', 500);
       if (!rows.length) return;
@@ -394,7 +452,7 @@ export async function mergeDonors(svc: any, user: any, body: any) {
         );
         moved += part.length;
       }
-      movedCounts[entityName] = moved;
+      movedCounts[entityName] = (Number(movedCounts[entityName]) || 0) + moved;
     };
 
     // Manual group memberships need duplicate handling before reassignment.
@@ -411,7 +469,7 @@ export async function mergeDonors(svc: any, user: any, body: any) {
         movedMemberships += 1;
       }
     }
-    if (movedMemberships) movedCounts.DonorGroupMember = movedMemberships;
+    if (movedMemberships) movedCounts.DonorGroupMember = (Number(movedCounts.DonorGroupMember) || 0) + movedMemberships;
 
     await moveEntity('Donation', false);
     await moveEntity('DonorContact', false);
@@ -423,6 +481,28 @@ export async function mergeDonors(svc: any, user: any, body: any) {
     await moveEntity('DonorRecommendation', true);
     await moveEntity('DonorConsent', true);
     await moveEntity('DonorSyncIssue', false);
+
+    // Close duplicate reviews involving the merged donor and point relationships
+    // that referenced it at the surviving record.
+    const duplicateReviews = await loadAllPages(
+      svc,
+      'DonorDuplicateReview',
+      { $or: [{ donor_a_id: merged.id }, { donor_b_id: merged.id }] },
+      '-last_scanned_at',
+      500
+    );
+    for (const review of duplicateReviews) {
+      if (review.status !== 'merged') {
+        await svc.entities.DonorDuplicateReview.update(review.id, { status: 'merged', last_scanned_at: now });
+      }
+    }
+    const referringRelationships = await loadAllPages(svc, 'DonorRelationship', { related_donor_id: merged.id }, '-created_date', 500);
+    for (const relationship of referringRelationships) {
+      await svc.entities.DonorRelationship.update(relationship.id, {
+        related_donor_id: survivor.id,
+        related_name: survivorName,
+      });
+    }
 
     const updatedSurvivor = await svc.entities.Donor.update(survivor.id, survivorPatch);
     const updatedMerged = await svc.entities.Donor.update(merged.id, {

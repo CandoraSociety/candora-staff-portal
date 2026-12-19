@@ -26,15 +26,16 @@ const Stat = ({ label, value, icon: Icon, hint }) => (
 );
 
 export default function DonorsDashboard() {
+  const activeCondition = { $or: [{ archived: { $exists: false } }, { archived: { $ne: true } }] };
   const { data: donors = [] } = useQuery({ queryKey: ['donors'], queryFn: () => base44.entities.Donor.list('-created_date', 500) });
-  const { data: donorCount = 0 } = useQuery({ queryKey: ['donors', 'count'], queryFn: () => base44.entities.Donor.count({}) });
+  const { data: donorCount = 0 } = useQuery({ queryKey: ['donors', 'count'], queryFn: () => base44.entities.Donor.count(activeCondition) });
   const { data: activeDonorCount = 0 } = useQuery({
     queryKey: ['donors', 'active-count'],
-    queryFn: () => base44.entities.Donor.count({ recorded_last_date: { $gte: oneYearAgoOrgDate() } }),
+    queryFn: () => base44.entities.Donor.count({ $and: [activeCondition, { recorded_last_date: { $gte: oneYearAgoOrgDate() } }] }),
   });
   const { data: topDonors = [] } = useQuery({
     queryKey: ['donors', 'top'],
-    queryFn: () => base44.entities.Donor.filter({ recorded_total: { $gt: 0 } }, { sort: '-recorded_total', limit: 5 }),
+    queryFn: () => base44.entities.Donor.filter({ $and: [activeCondition, { recorded_total: { $gt: 0 } }] }, { sort: '-recorded_total', limit: 5 }),
   });
   const { data: donations = [] } = useQuery({ queryKey: ['donations'], queryFn: fetchAllDonations });
   const { data: campaigns = [] } = useQuery({ queryKey: ['donation-campaigns'], queryFn: () => base44.entities.DonationCampaign.list('-created_date') });
@@ -65,7 +66,7 @@ export default function DonorsDashboard() {
 
   const levelCounts = Object.keys(GIVING_LEVELS).map((level) => ({
     level,
-    count: donors.filter((d) => d.giving_level === level).length,
+    count: donors.filter((d) => !d.archived && d.giving_level === level).length,
   })).filter((row) => row.count > 0);
 
   return (

@@ -541,12 +541,12 @@ export async function prepareBulkCommunication(svc: any, user: any, body: any, a
   };
 }
 
-export async function sendPreparedBulkCommunication(svc: any, base44: any, user: any, bulkId: string, appUrl: string, confirm: boolean) {
+export async function sendPreparedBulkCommunication(svc: any, base44: any, user: any, bulkId: string, appUrl: string, confirm: boolean, transport: any = {}) {
   if (!confirm) return { error: 'Explicit confirmation is required before sending.' };
   if (!validDonorId(bulkId)) return { error: 'Choose a valid bulk communication.' };
   const bulk = await svc.entities.DonorBulkCommunication.get(bulkId).catch(() => null);
   if (!bulk) return { error: 'This bulk communication could not be found.', status: 404 };
-  if (bulk.status === 'completed' || bulk.status === 'partial') {
+  if (bulk.status === 'completed') {
     return { bulk, already_processed: true, sent: bulk.sent_count || 0, failed: bulk.failed_count || 0 };
   }
   if (!bulk.can_send) return { error: bulk.block_reason || 'This bulk communication cannot be sent.' };
@@ -557,21 +557,26 @@ export async function sendPreparedBulkCommunication(svc: any, base44: any, user:
   }
 
   const existingComms = await loadAllPages(svc, 'DonorCommunication', { bulk_id: bulk.id }, '-sent_at', 500);
-  const alreadyHandled = new Set(existingComms.map((c: any) => c.donor_id));
+  const successStatuses = new Set(['queued', 'submitted', 'sent', 'delivered']);
+  const alreadyHandled = new Set(
+    existingComms
+      .filter((c: any) => successStatuses.has(c.status))
+      .map((c: any) => c.donor_id)
+  );
   const recipients = Array.isArray(bulk.recipients) ? bulk.recipients : [];
-  const donorIds = recipients.map((r: any) => r.donor_id).filter(Boolean);
-  const donors = await loadDonorsByIds(svc, donorIds);
-  const donorMap = new Map(donors.map((d: any) => [d.id, d]));
-  let sent = 0;
+  let sent = alreadyHandled.size;
   let failed = 0;
   const results: any[] = [];
+  const today = orgTodayString();
+  const sendEmail = transport?.sendEmail || sendDonorEmailMessage;
+  const sendSms = transport?.sendSms || sendDonorSmsMessage;
 
   for (const recipient of recipients) {
     if (alreadyHandled.has(recipient.donor_id)) {
       results.push({ donor_id: recipient.donor_id, donor_name: recipient.donor_name, ok: true, skipped: true });
       continue;
     }
-    const donor = donorMap.get(recipient.donor_id);
+    const donor = await svc.entities.Donor.get(recipient.donor_id).catch(() => null);
     if (!donor) {
       failed += 1;
       results.push({ donor_id: recipient.donor_id, donor_name: recipient.donor_name, ok: false, reason: 'Donor record not found.' });
@@ -603,14 +608,69 @@ export async function sendPreparedBulkCommunication(svc: any, base44: any, user:
       });
       continue;
     }
+
+    // Re-check current donor state, do-not-contact and consent immediately before
+    // sending so a change made after the review step is always enforced.
+    const freshConsents = await loadConsentsForDonors(svc, [donor.id]);
+    const eligibility = communicationEligibility(
+      donor,
+      freshConsents.get(donor.id) || [],
+      bulk.channel,
+      bulk.purpose,
+      today,
+      recipient.recipient
+    );
+    if (!eligibility.eligible) {
+      failed += 1;
+      const blockedStatus = eligibility.category === 'consent_withdrawn' || eligibility.category === 'consent_restriction'
+        ? 'opted_out'
+        : 'failed';
+      results.push({
+        donor_id: donor.id,
+        donor_name: recipient.donor_name || eligibility.donor_name,
+        ok: false,
+        skipped: true,
+        status: blockedStatus,
+        reason: eligibility.reason,
+      });
+      await recordDonorCommunication(svc, {
+        donor_id: donor.id,
+        donor_name: recipient.donor_name || eligibility.donor_name || donorDisplayName(donor),
+        channel: bulk.channel,
+        direction: 'outbound',
+        message_type: 'bulk',
+        purpose: bulk.purpose,
+        subject: bulk.subject || '',
+        body: bulk.message || '',
+        body_preview: plainPreview(renderDonorTemplate(bulk.message, donor), 320),
+        staff_id: user.id || '',
+        staff_name: user.full_name || user.email || '',
+        recipient: recipient.recipient || eligibility.recipient || '',
+        recipient_name: recipient.donor_name,
+        provider: bulk.channel === 'sms' ? 'twilio' : 'brevo',
+        status: blockedStatus,
+        failure_reason: eligibility.reason,
+        template_key: bulk.template_key || '',
+        bulk_id: bulk.id,
+        task_id: bulk.task_id || '',
+        recommendation_id: bulk.recommendation_id || '',
+        campaign_id: bulk.campaign_id || '',
+        campaign_name: bulk.campaign_name || '',
+        consent_status: eligibility.consent_status || recipient.consent_status || 'unknown',
+        is_personal: false,
+      }, donor);
+      continue;
+    }
+
+    const recipientForSend = eligibility.recipient || recipient.recipient;
     const renderedSubject = renderDonorTemplate(bulk.subject || '', donor);
     const renderedMessage = renderDonorTemplate(bulk.message || '', donor);
     let result: any;
     if (bulk.channel === 'sms') {
       const optOut = bulk.purpose === 'transactional' ? '' : ' Reply STOP to opt out.';
       const smsBody = `${renderedMessage}${optOut}`;
-      result = await sendDonorSmsMessage({
-        to: recipient.recipient,
+      result = await sendSms({
+        to: recipientForSend,
         body: smsBody,
         statusCallback: appUrl ? `${appUrl.replace(/\/+$/, '')}/functions/twilioSmsWebhook` : '',
       });
@@ -621,7 +681,7 @@ export async function sendPreparedBulkCommunication(svc: any, base44: any, user:
         ? `Candora Society · candora360.ca · Manage communication preferences: ${pref}`
         : 'Candora Society · candora360.ca';
       const html = donorEmailHtml({ subject: renderedSubject, message: renderedMessage, footerNote: footer });
-      result = await sendDonorEmailMessage(base44, { to: recipient.recipient, subject: renderedSubject, message: renderedMessage, html });
+      result = await sendEmail(base44, { to: recipientForSend, subject: renderedSubject, message: renderedMessage, html });
       if (result?.ok) result = { ...result, status: 'sent', provider: result.via || 'brevo' };
       else result = { ...result, status: 'failed', provider: 'brevo' };
     }
@@ -639,7 +699,7 @@ export async function sendPreparedBulkCommunication(svc: any, base44: any, user:
       body_preview: plainPreview(renderedMessage, 320),
       staff_id: user.id || '',
       staff_name: user.full_name || user.email || '',
-      recipient: recipient.recipient,
+      recipient: recipientForSend,
       recipient_name: recipient.donor_name,
       provider: result?.provider || (bulk.channel === 'sms' ? 'twilio' : 'brevo'),
       provider_message_id: result?.sid || result?.messageId || '',
@@ -651,7 +711,7 @@ export async function sendPreparedBulkCommunication(svc: any, base44: any, user:
       recommendation_id: bulk.recommendation_id || '',
       campaign_id: bulk.campaign_id || '',
       campaign_name: bulk.campaign_name || '',
-      consent_status: recipient.consent_status || 'unknown',
+      consent_status: eligibility.consent_status || recipient.consent_status || 'unknown',
       is_personal: false,
     }, donor);
     results.push({
@@ -674,7 +734,7 @@ export async function sendPreparedBulkCommunication(svc: any, base44: any, user:
   return { bulk: updated, sent, failed, results, already_processed: false };
 }
 
-export async function sendIndividualCommunication(svc: any, base44: any, user: any, body: any, appUrl: string) {
+export async function sendIndividualCommunication(svc: any, base44: any, user: any, body: any, appUrl: string, transport: any = {}) {
   const donorId = clean(body?.donor_id, 80);
   if (!validDonorId(donorId)) return { error: 'Choose a valid donor.', status: 400 };
   const donor = await svc.entities.Donor.get(donorId).catch(() => null);
@@ -708,10 +768,12 @@ export async function sendIndividualCommunication(svc: any, base44: any, user: a
 
   const renderedSubject = renderDonorTemplate(subject, donor);
   const renderedMessage = renderDonorTemplate(message, donor);
+  const sendEmail = transport?.sendEmail || sendDonorEmailMessage;
+  const sendSms = transport?.sendSms || sendDonorSmsMessage;
   let result: any;
   if (channel === 'sms') {
     const optOut = purpose === 'transactional' ? '' : ' Reply STOP to opt out.';
-    result = await sendDonorSmsMessage({
+    result = await sendSms({
       to: recipient,
       body: `${renderedMessage}${optOut}`,
       statusCallback: appUrl ? `${appUrl.replace(/\/+$/, '')}/functions/twilioSmsWebhook` : '',
@@ -723,7 +785,7 @@ export async function sendIndividualCommunication(svc: any, base44: any, user: a
       ? `Candora Society · candora360.ca · Manage communication preferences: ${pref}`
       : 'Candora Society · candora360.ca';
     const html = donorEmailHtml({ subject: renderedSubject, message: renderedMessage, footerNote: footer });
-    result = await sendDonorEmailMessage(base44, { to: recipient, subject: renderedSubject, message: renderedMessage, html });
+    result = await sendEmail(base44, { to: recipient, subject: renderedSubject, message: renderedMessage, html });
     if (result?.ok) result = { ...result, status: 'sent', provider: result.via || 'brevo' };
     else result = { ...result, status: 'failed', provider: 'brevo' };
   }
@@ -839,19 +901,9 @@ export async function setDoNotContactState(svc: any, user: any, donorId: string,
   if (!validDonorId(donorId)) return { error: 'Choose a valid donor.', status: 400 };
   const donor = await svc.entities.Donor.get(donorId).catch(() => null);
   if (!donor) return { error: 'This donor could not be found.', status: 404 };
+  // Do-not-contact is a donor-level suppression flag. It is deliberately kept
+  // separate from consent records so clearing it restores the donor's recorded
+  // channel/purpose consents instead of overwriting them.
   const updated = await svc.entities.Donor.update(donor.id, { do_not_contact: !!value });
-  await svc.entities.DonorConsent.create({
-    donor_id: donor.id,
-    donor_name: donorDisplayName(donor),
-    channel: 'all',
-    purpose: 'all',
-    status: value ? 'withdrawn' : 'unknown',
-    recorded_at: new Date().toISOString(),
-    source: value ? 'Staff do-not-contact' : 'Staff cleared do-not-contact',
-    withdrawn_at: value ? new Date().toISOString() : '',
-    evidence: clean(reason, 2000),
-    notes: value ? 'General do-not-contact set by staff.' : 'General do-not-contact cleared by staff; consent remains unknown unless separately recorded.',
-    recorded_by_name: user.full_name || user.email || '',
-  });
-  return { ok: true, donor: updated };
+  return { ok: true, donor: updated, reason: clean(reason, 2000) };
 }

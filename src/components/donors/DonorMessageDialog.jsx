@@ -131,6 +131,7 @@ export default function DonorMessageDialog({ open, onOpenChange, channel = 'emai
       setResult(data);
       setStep('result');
       qc.invalidateQueries({ queryKey: ['donors'] });
+      qc.invalidateQueries({ queryKey: ['donor'] });
       qc.invalidateQueries({ queryKey: ['donor-actions'] });
       qc.invalidateQueries({ queryKey: ['donor-recommendations'] });
       qc.invalidateQueries({ queryKey: ['donor-groups'] });
@@ -278,7 +279,7 @@ export default function DonorMessageDialog({ open, onOpenChange, channel = 'emai
             </div>
 
             <div className="rounded-md border bg-muted/30 p-3 text-xs text-muted-foreground">
-              This review is a stable snapshot of {review.eligible_count} recipient{review.eligible_count === 1 ? '' : 's'}. Later changes to a dynamic group or donor filters will not change this approved send.
+              This review is a stable snapshot of {review.eligible_count} recipient{review.eligible_count === 1 ? '' : 's'}. Later changes to a dynamic group or donor filters will not change this approved send. Consent, do-not-contact and contact validity are re-checked immediately before each message is sent.
             </div>
 
             {error && <p className="text-sm text-destructive">{error}</p>}

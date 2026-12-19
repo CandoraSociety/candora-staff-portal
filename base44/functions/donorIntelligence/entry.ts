@@ -46,6 +46,7 @@ async function overview(svc: any, config: any) {
   const soon = addDays(today, 14);
   const weekAgo = addDays(today, -30);
   const quarterAgo = addDays(today, -90);
+  const activeCondition = { $or: [{ archived: { $exists: false } }, { archived: { $ne: true } }] };
   const [
     total,
     typeCounts,
@@ -66,14 +67,14 @@ async function overview(svc: any, config: any) {
     recurringDonors,
     totalGivingAgg,
   ] = await Promise.all([
-    svc.entities.Donor.count({}),
-    Promise.all(['individual', 'corporate', 'foundation', 'government', 'other'].map(async (key) => ({ key, count: await svc.entities.Donor.count({ donor_type: key }) }))),
+    svc.entities.Donor.count(activeCondition),
+    Promise.all(['individual', 'corporate', 'foundation', 'government', 'other'].map(async (key) => ({ key, count: await svc.entities.Donor.count({ $and: [activeCondition, { donor_type: key }] }) }))),
     svc.entities.DonorNote.filter({}, { sort: '-created_date', limit: 5 }),
-    Promise.all(['prospect', 'new', 'active', 'lapsed', 'inactive'].map(async (key) => ({ key, count: await svc.entities.Donor.count({ lifecycle_status: key }) }))),
-    Promise.all(['first_time', 'returning', 'recurring', 'major', 'historical', 'needs_review'].map(async (key) => ({ key, count: await svc.entities.Donor.count({ giving_characteristics: key }) }))),
-    Promise.all(['increasing', 'declining', 'stable', 'insufficient_data'].map(async (key) => ({ key, count: await svc.entities.Donor.count({ giving_trend: key }) }))),
-    Promise.all(['approaching_lapse', 'recently_lapsed', 'interrupted_recurring', 'declining_giving', 'resumed_giving', 'first_gift_not_repeated'].map(async (key) => ({ key, count: await svc.entities.Donor.count({ retention_signals: key }) }))),
-    svc.entities.Donor.count({ stewardship_attention: true }),
+    Promise.all(['prospect', 'new', 'active', 'lapsed', 'inactive'].map(async (key) => ({ key, count: await svc.entities.Donor.count({ $and: [activeCondition, { lifecycle_status: key }] }) }))),
+    Promise.all(['first_time', 'returning', 'recurring', 'major', 'historical', 'needs_review'].map(async (key) => ({ key, count: await svc.entities.Donor.count({ $and: [activeCondition, { giving_characteristics: key }] }) }))),
+    Promise.all(['increasing', 'declining', 'stable', 'insufficient_data'].map(async (key) => ({ key, count: await svc.entities.Donor.count({ $and: [activeCondition, { giving_trend: key }] }) }))),
+    Promise.all(['approaching_lapse', 'recently_lapsed', 'interrupted_recurring', 'declining_giving', 'resumed_giving', 'first_gift_not_repeated'].map(async (key) => ({ key, count: await svc.entities.Donor.count({ $and: [activeCondition, { retention_signals: key }] }) }))),
+    svc.entities.Donor.count({ $and: [activeCondition, { stewardship_attention: true }] }),
     svc.entities.DonorRecommendation.count({ status: 'open' }),
     svc.entities.DonorRecommendation.count({ status: 'open', priority: 'high' }),
     svc.entities.DonorTask.count({ status: 'open' }),
@@ -83,10 +84,10 @@ async function overview(svc: any, config: any) {
       status: 'received',
       donation_type: { $nin: ['in_kind', 'pledge'] },
     }, { sort: '-donation_date', limit: 8 }),
-    svc.entities.Donor.filter({ lifecycle_status: 'new' }, { sort: '-recorded_first_date', limit: 5 }),
-    svc.entities.Donor.filter({ retention_signals: 'resumed_giving' }, { sort: '-resumed_giving_date', limit: 5 }),
-    svc.entities.Donor.filter({ giving_characteristics: 'recurring', recorded_last_date: { $gte: weekAgo } }, { sort: '-recorded_last_date', limit: 5 }),
-    svc.entities.Donor.aggregate({ query: {}, sum: ['recorded_total'] }),
+    svc.entities.Donor.filter({ $and: [activeCondition, { lifecycle_status: 'new' }] }, { sort: '-recorded_first_date', limit: 5 }),
+    svc.entities.Donor.filter({ $and: [activeCondition, { retention_signals: 'resumed_giving' }] }, { sort: '-resumed_giving_date', limit: 5 }),
+    svc.entities.Donor.filter({ $and: [activeCondition, { giving_characteristics: 'recurring', recorded_last_date: { $gte: weekAgo } }] }, { sort: '-recorded_last_date', limit: 5 }),
+    svc.entities.Donor.aggregate({ query: activeCondition, sum: ['recorded_total'] }),
   ]);
 
   const typeMap = typeCounts.reduce((acc: any, row: any) => { acc[row.key] = row.count; return acc; }, {});
@@ -101,8 +102,8 @@ async function overview(svc: any, config: any) {
   const reactivationRate = reactivationDenominator > 0 ? ((retentionMap.resumed_giving || 0) / reactivationDenominator) * 100 : null;
 
   const [giftDonors, repeatDonors] = await Promise.all([
-    svc.entities.Donor.count({ recorded_gift_count: { $gte: 1 } }),
-    svc.entities.Donor.count({ recorded_gift_count: { $gte: 2 } }),
+    svc.entities.Donor.count({ $and: [activeCondition, { recorded_gift_count: { $gte: 1 } }] }),
+    svc.entities.Donor.count({ $and: [activeCondition, { recorded_gift_count: { $gte: 2 } }] }),
   ]);
   const firstTimeConversionRate = giftDonors > 0 ? (repeatDonors / giftDonors) * 100 : null;
 
