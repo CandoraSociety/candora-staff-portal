@@ -41,6 +41,28 @@ async function recalcAll(svc: any, config: any) {
   return { donors: donors.length, updated };
 }
 
+async function countActiveFollowups(svc: any, today: string, soon: string, activeCondition: any) {
+  const [tasks, recommendations] = await Promise.all([
+    loadAllPages(svc, 'DonorTask', { status: 'open' }, '-due_date', 500),
+    loadAllPages(svc, 'DonorRecommendation', { status: 'open' }, '-generated_at', 500),
+  ]);
+  const donorIds = Array.from(new Set([...tasks, ...recommendations].map((row: any) => row.donor_id).filter(Boolean)));
+  const activeIds = new Set<string>();
+  for (const part of chunkArray(donorIds, 100)) {
+    const page = await svc.entities.Donor.filter({ $and: [activeCondition, { id: { $in: part } }] }, { limit: 500 });
+    for (const donor of pageItems(page)) activeIds.add(donor.id);
+  }
+  const activeTasks = tasks.filter((task: any) => activeIds.has(task.donor_id));
+  const activeRecs = recommendations.filter((rec: any) => activeIds.has(rec.donor_id));
+  return {
+    openRecommendations: activeRecs.length,
+    highPriorityRecommendations: activeRecs.filter((rec: any) => rec.priority === 'high').length,
+    openTasks: activeTasks.length,
+    overdueTasks: activeTasks.filter((task: any) => task.due_date && task.due_date < today).length,
+    upcomingTasks: activeTasks.filter((task: any) => task.due_date && task.due_date >= today && task.due_date <= soon).length,
+  };
+}
+
 async function overview(svc: any, config: any) {
   const today = orgTodayString();
   const soon = addDays(today, 14);
@@ -56,11 +78,6 @@ async function overview(svc: any, config: any) {
     trends,
     retention,
     stewardshipAttention,
-    openRecommendations,
-    highPriorityRecommendations,
-    openTasks,
-    overdueTasks,
-    upcomingTasks,
     recentActivity,
     newDonors,
     resumedDonors,
@@ -75,11 +92,6 @@ async function overview(svc: any, config: any) {
     Promise.all(['increasing', 'declining', 'stable', 'insufficient_data'].map(async (key) => ({ key, count: await svc.entities.Donor.count({ $and: [activeCondition, { giving_trend: key }] }) }))),
     Promise.all(['approaching_lapse', 'recently_lapsed', 'interrupted_recurring', 'declining_giving', 'resumed_giving', 'first_gift_not_repeated'].map(async (key) => ({ key, count: await svc.entities.Donor.count({ $and: [activeCondition, { retention_signals: key }] }) }))),
     svc.entities.Donor.count({ $and: [activeCondition, { stewardship_attention: true }] }),
-    svc.entities.DonorRecommendation.count({ status: 'open' }),
-    svc.entities.DonorRecommendation.count({ status: 'open', priority: 'high' }),
-    svc.entities.DonorTask.count({ status: 'open' }),
-    svc.entities.DonorTask.count({ status: 'open', due_date: { $exists: true, $ne: '', $lt: today } }),
-    svc.entities.DonorTask.count({ status: 'open', due_date: { $exists: true, $ne: '', $gte: today, $lte: soon } }),
     svc.entities.Donation.filter({
       status: 'received',
       donation_type: { $nin: ['in_kind', 'pledge'] },
@@ -89,6 +101,7 @@ async function overview(svc: any, config: any) {
     svc.entities.Donor.filter({ $and: [activeCondition, { giving_characteristics: 'recurring', recorded_last_date: { $gte: weekAgo } }] }, { sort: '-recorded_last_date', limit: 5 }),
     svc.entities.Donor.aggregate({ query: activeCondition, sum: ['recorded_total'] }),
   ]);
+  const { openRecommendations, highPriorityRecommendations, openTasks, overdueTasks, upcomingTasks } = await countActiveFollowups(svc, today, soon, activeCondition);
 
   const typeMap = typeCounts.reduce((acc: any, row: any) => { acc[row.key] = row.count; return acc; }, {});
   const lifecycleMap = lifecycle.reduce((acc: any, row: any) => { acc[row.key] = row.count; return acc; }, {});
@@ -158,7 +171,7 @@ async function overview(svc: any, config: any) {
     })),
     metrics: {
       retention_rate: retentionRate,
-      retention_definition: 'Active giving donors divided by all donors with recorded or historical giving (active + lapsed + inactive).',
+      retention_definition: 'Active lifecycle donors divided by donors in the active, lapsed or inactive lifecycle stages. New donors are reported separately.',
       reactivation_rate: reactivationRate,
       reactivation_definition: 'Recently resumed donors divided by recently resumed donors plus currently lapsed and inactive giving donors.',
       first_time_conversion_rate: firstTimeConversionRate,

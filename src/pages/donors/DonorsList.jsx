@@ -243,6 +243,11 @@ export default function DonorsList() {
             <div className="flex justify-center py-16">
               <div className="w-8 h-8 border-4 border-border border-t-primary rounded-full animate-spin" />
             </div>
+          ) : listQuery.isError ? (
+            <div className="py-16 text-center text-sm text-muted-foreground">
+              <p>The donor list could not be loaded.</p>
+              <Button variant="outline" size="sm" className="mt-3" onClick={() => listQuery.refetch()}>Try again</Button>
+            </div>
           ) : donors.length === 0 ? (
             <div className="text-center py-16 text-muted-foreground text-sm">No donors match this view.</div>
           ) : (

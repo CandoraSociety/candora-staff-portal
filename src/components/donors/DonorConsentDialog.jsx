@@ -22,8 +22,8 @@ const PURPOSES = [
   { value: 'all', label: 'All purposes' },
   { value: 'transactional', label: 'Transactional' },
   { value: 'relationship_stewardship', label: 'Relationship and stewardship' },
-  { value: 'charitable_fundraising', label: 'Charitable fundraising' },
-  { value: 'fundraising_promotional', label: 'Promotional' },
+  { value: 'charitable_fundraising', label: 'Charitable fundraising (email exemption; text requires express consent)' },
+  { value: 'fundraising_promotional', label: 'Promotional (text requires express consent)' },
   { value: 'other', label: 'Other' },
 ];
 const STATUSES = [

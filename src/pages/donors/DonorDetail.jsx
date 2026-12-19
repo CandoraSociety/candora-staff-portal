@@ -32,7 +32,7 @@ export default function DonorDetail() {
   const [giftOpen, setGiftOpen] = useState(false);
   const [editingGift, setEditingGift] = useState(null);
 
-  const { data: donor, isLoading } = useQuery({
+  const { data: donor, isLoading, isError, refetch } = useQuery({
     queryKey: ['donor', id],
     queryFn: () => base44.entities.Donor.get(id),
     enabled: !!id,
@@ -157,6 +157,22 @@ export default function DonorDetail() {
     return (
       <div className="flex justify-center py-20">
         <div className="w-8 h-8 border-4 border-border border-t-primary rounded-full animate-spin" />
+      </div>
+    );
+  }
+
+  if (isError) {
+    return (
+      <div className="p-6">
+        <Link to="/donors/list" className="text-sm text-muted-foreground hover:text-foreground flex items-center gap-1 mb-4">
+          <ArrowLeft className="w-4 h-4" /> Back to donors
+        </Link>
+        <Card>
+          <CardContent className="py-16 text-center text-muted-foreground space-y-3">
+            <p>The donor profile could not be loaded.</p>
+            <Button variant="outline" size="sm" onClick={() => refetch()}>Try again</Button>
+          </CardContent>
+        </Card>
       </div>
     );
   }

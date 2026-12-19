@@ -87,6 +87,20 @@ export default function DonorGroupDetail() {
     return <div className="p-6"><div className="flex justify-center py-16"><div className="w-8 h-8 border-4 border-border border-t-primary rounded-full animate-spin" /></div></div>;
   }
 
+  if (query.isError && !group) {
+    return (
+      <div className="p-6">
+        <Link to="/donors/groups" className="text-sm text-muted-foreground hover:text-foreground inline-flex items-center gap-1 mb-4"><ArrowLeft className="w-4 h-4" /> Back to groups</Link>
+        <Card>
+          <CardContent className="py-16 text-center text-muted-foreground space-y-3">
+            <p>The donor group could not be loaded.</p>
+            <Button variant="outline" size="sm" onClick={() => query.refetch()}>Try again</Button>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+
   if (!group) {
     return (
       <div className="p-6">

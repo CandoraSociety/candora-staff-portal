@@ -16,7 +16,7 @@ export default function DonorGroups() {
   const [editing, setEditing] = useState(null);
   const [configOpen, setConfigOpen] = useState(false);
 
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ['donor-groups', 'list'],
     queryFn: async () => {
       const res = await base44.functions.invoke('donorGroups', { action: 'list' });
@@ -54,6 +54,19 @@ export default function DonorGroups() {
       custom: (data?.custom || []).filter(keep),
     };
   }, [data, search]);
+
+  if (isError) {
+    return (
+      <div className="p-6">
+        <Card>
+          <CardContent className="py-16 text-center text-sm text-muted-foreground space-y-3">
+            <p>The donor groups could not be loaded.</p>
+            <Button variant="outline" size="sm" onClick={() => refetch()}>Try again</Button>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
 
   if (isLoading || !data) {
     return <div className="p-6"><div className="flex justify-center py-16"><div className="w-8 h-8 border-4 border-border border-t-primary rounded-full animate-spin" /></div></div>;
