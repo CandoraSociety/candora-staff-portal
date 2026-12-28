@@ -132,6 +132,9 @@ export default function CanadaHelpsImportDialog({ open, onOpenChange }) {
                 {result.voided_skipped > 0 && (
                   <li>{result.voided_skipped} voided gift{result.voided_skipped === 1 ? '' : 's'} skipped</li>
                 )}
+                {result.invalid_skipped > 0 && (
+                  <li>{result.invalid_skipped} row{result.invalid_skipped === 1 ? '' : 's'} could not be read and {result.invalid_skipped === 1 ? 'was' : 'were'} skipped</li>
+                )}
               </ul>
               {result.message && <div className="text-muted-foreground">{result.message}</div>}
             </div>

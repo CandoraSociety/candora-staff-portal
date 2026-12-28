@@ -64,7 +64,16 @@ export default async function (req: Request): Promise<Response> {
     if (!signedUrl) return Response.json({ error: 'The report could not be opened.' }, { status: 400 });
     const resp = await fetch(signedUrl, { signal: AbortSignal.timeout(60000) });
     if (!resp.ok) return Response.json({ error: 'The report could not be downloaded.' }, { status: 400 });
-    const text = (await resp.text()).replace(/^\uFEFF/, '');
+    const buffer = await resp.arrayBuffer();
+    const bytes = new Uint8Array(buffer);
+    const utf16le = bytes.length > 1 && ((bytes[0] === 0xFF && bytes[1] === 0xFE) || (bytes[0] !== 0 && bytes[1] === 0));
+    const utf16be = bytes.length > 1 && ((bytes[0] === 0xFE && bytes[1] === 0xFF) || (bytes[0] === 0 && bytes[1] !== 0));
+    const decoded = utf16le
+      ? new TextDecoder('utf-16le').decode(buffer)
+      : utf16be
+        ? new TextDecoder('utf-16be').decode(buffer)
+        : new TextDecoder('utf-8').decode(buffer);
+    const text = decoded.replace(/^\uFEFF/, '').replace(/\u0000/g, '');
 
     const rows = parseCsv(text);
     const headerIndex = rows.findIndex((r) => {
@@ -215,6 +224,14 @@ export default async function (req: Request): Promise<Response> {
     }
 
     if (!groups.size) {
+      let message = 'No donation rows were found in that report.';
+      if (invalidSkipped > 0) {
+        message = `${invalidSkipped} row${invalidSkipped === 1 ? '' : 's'} could not be read because the amount or donation date was missing or invalid.`;
+      } else if (duplicatesSkipped > 0) {
+        message = 'Every gift in that report is already in the gift history.';
+      } else if (voidedSkipped > 0) {
+        message = 'Every gift in that report was voided.';
+      }
       return Response.json({
         gifts_added: 0,
         duplicates_skipped: duplicatesSkipped,
@@ -226,7 +243,7 @@ export default async function (req: Request): Promise<Response> {
         date_from: '',
         date_to: '',
         new_donor_names: [],
-        message: 'Every gift in that report is already in the gift history.',
+        message,
       });
     }
 
