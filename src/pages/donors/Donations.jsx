@@ -139,7 +139,17 @@ export default function Donations() {
                     <TableCell className="text-sm whitespace-nowrap">
                       {gift.donation_date ? moment(gift.donation_date).format('MMM D, YYYY') : '—'}
                     </TableCell>
-                    <TableCell className="text-sm font-medium">{gift.donor_name || '—'}</TableCell>
+                    <TableCell className="text-sm font-medium">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span>{gift.donor_name || '—'}</span>
+                        {gift.donation_type === 'recurring_monthly' && (
+                          <Badge className="bg-blue-100 text-blue-700 border-blue-200">Monthly</Badge>
+                        )}
+                        {gift.source === 'canadahelps' && (
+                          <Badge className="bg-purple-100 text-purple-700 border-purple-200">CanadaHelps</Badge>
+                        )}
+                      </div>
+                    </TableCell>
                     <TableCell className="text-sm">{gift.campaign_name || 'General'}</TableCell>
                     <TableCell className="text-sm">{labelFor(DONATION_TYPES, gift.donation_type)}</TableCell>
                     <TableCell className="text-sm">{labelFor(PAYMENT_METHODS, gift.payment_method)}</TableCell>
